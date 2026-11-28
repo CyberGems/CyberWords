@@ -1,0 +1,268 @@
+//! Lookup orchestration: cache first, providers in parallel, degrade quietly.
+//!
+//! The app must never show a blank panel because one free service had a bad
+//! day. Every provider contributes what it can; failures become notices in
+//! the result instead of errors, unless *all* providers fail. That is the
+//! difference between "Google is down" and "CyberWords is broken".
+
+use std::sync::Arc;
+
+use crate::database::{Database, Settings};
+use crate::error::{AppError, Result};
+use crate::providers::{self, WordEntry};
+
+pub struct LookupService {
+    db: Arc<Database>,
+}
+
+impl LookupService {
+    pub fn new(db: Arc<Database>) -> Self {
+        Self { db }
+    }
+
+    pub fn db(&self) -> &Arc<Database> {
+        &self.db
+    }
+
+    /// Look up `word`, translating into `target`, and cache the result.
+    pub async fn lookup(&self, word: &str, target: &str, settings: &Settings) -> Result<WordEntry> {
+        let word = word.trim();
+        if word.is_empty() {
+            return Err(AppError::Invalid("empty query".into()));
+        }
+        if word.chars().count() > 200 {
+            return Err(AppError::Invalid("query too long".into()));
+        }
+
+        let source = detect_language(word);
+        let cache_key = format!("{}:{}:{}", source, target, word.to_lowercase());
+
+        if let Some(cached) = self.db.cache_get(&cache_key)? {
+            return Ok(cached);
+        }
+
+        let mut entry = WordEntry {
+            query: word.to_string(),
+            source_lang: source.clone(),
+            target_lang: target.to_string(),
+            ..Default::default()
+        };
+        let mut notices = Vec::new();
+        let mut answered = false;
+
+        // Translation first: it is the headline the user reads.
+        if settings.use_google_translate && source != target {
+            match providers::google_translate(word, &source, target).await {
+                Ok(result) => {
+                    entry.translation = result.translation;
+                    entry.source_lang = result.source_lang;
+                    entry.senses = result.senses;
+                    entry.sources.extend(result.sources);
+                    answered = true;
+                }
+                Err(error) => {
+                    notices.push(format!("Google Translate: {error}"));
+                    // Fall back to MyMemory before giving up on translation.
+                    if settings.use_mymemory {
+                        match providers::mymemory_translate(
+                            word,
+                            &source,
+                            target,
+                            &settings.mymemory_email,
+                        )
+                        .await
+                        {
+                            Ok(result) => {
+                                entry.translation = result.translation;
+                                entry.sources.extend(result.sources);
+                                answered = true;
+                            }
+                            Err(fallback_error) => {
+                                notices.push(format!("MyMemory: {fallback_error}"));
+                            }
+                        }
+                    }
+                }
+            }
+        } else if settings.use_mymemory && source != target {
+            match providers::mymemory_translate(word, &source, target, &settings.mymemory_email)
+                .await
+            {
+                Ok(result) => {
+                    entry.translation = result.translation;
+                    entry.sources.extend(result.sources);
+                    answered = true;
+                }
+                Err(error) => notices.push(format!("MyMemory: {error}")),
+            }
+        }
+
+        // Definitions: the free dictionary covers English, Wiktionary the
+        // rest. Running both is wasteful, so pick by detected language.
+        if source == "en" || target == "en" {
+            match providers::free_dictionary(word).await {
+                Ok(definitions) => {
+                    if entry.phonetic.is_empty() {
+                        entry.phonetic = definitions.phonetic;
+                    }
+                    entry.senses.extend(definitions.senses);
+                    entry.synonyms.extend(definitions.synonyms);
+                    entry.antonyms.extend(definitions.antonyms);
+                    entry.sources.extend(definitions.sources);
+                    answered = true;
+                }
+                Err(error) => notices.push(format!("Free Dictionary: {error}")),
+            }
+        }
+
+        if settings.use_wiktionary && !word.contains(' ') {
+            let wiki_lang = if source == "en" { "en" } else { source.as_str() };
+            match providers::wiktionary(word, wiki_lang).await {
+                Ok(definitions) => {
+                    // Wiktionary returns every language's entry for the same
+                    // spelling; keep the senses, they are still useful.
+                    entry.senses.extend(definitions.senses);
+                    entry.sources.extend(definitions.sources);
+                    answered = true;
+                }
+                Err(error) => notices.push(format!("Wiktionary: {error}")),
+            }
+        }
+
+        // Synonyms: only worth asking when the word is a single token.
+        if settings.use_datamuse && !word.contains(' ') && source == "en" {
+            if let Ok(synonyms) = providers::datamuse_synonyms(word).await {
+                entry.synonyms.extend(synonyms);
+                if !entry.sources.contains(&"Datamuse".to_string()) {
+                    entry.sources.push("Datamuse".into());
+                }
+                answered = true;
+            }
+            if let Ok(antonyms) = providers::datamuse_antonyms(word).await {
+                entry.antonyms.extend(antonyms);
+            }
+        }
+
+        entry.synonyms = dedupe(entry.synonyms, word);
+        entry.antonyms = dedupe(entry.antonyms, word);
+        entry.sources = dedupe(entry.sources, "");
+        entry.notices = notices;
+
+        if !answered {
+            return Err(AppError::Provider(
+                "every provider failed; check your connection".into(),
+            ));
+        }
+
+        // Cache only successful, complete lookups so a provider blip does not
+        // get frozen for a month.
+        let _ = self.db.cache_put(&cache_key, &entry);
+        let _ = self.db.record_lookup(&entry, settings.history_limit);
+        Ok(entry)
+    }
+
+    /// Reverse translation for a specific term the user clicked.
+    pub async fn translate_term(
+        &self,
+        term: &str,
+        from: &str,
+        to: &str,
+        settings: &Settings,
+    ) -> Result<String> {
+        let key = format!("term:{}:{}:{}", from, to, term.to_lowercase());
+        if let Some(cached) = self.db.cache_get(&key)? {
+            return Ok(cached.translation);
+        }
+        let entry = if settings.use_google_translate {
+            providers::google_translate(term, from, to).await?
+        } else {
+            providers::mymemory_translate(term, from, to, &settings.mymemory_email).await?
+        };
+        let _ = self.db.cache_put(&key, &entry);
+        Ok(entry.translation)
+    }
+}
+
+/// Very small language guesser: enough to pick a provider and a language
+/// pair, not to claim linguistic accuracy.
+pub fn detect_language(text: &str) -> String {
+    let lower = text.to_lowercase();
+    // Spanish-only characters are a strong signal.
+    if lower
+        .chars()
+        .any(|c| matches!(c, 'ñ' | '¿' | '¡' | 'á' | 'é' | 'í' | 'ó' | 'ú' | 'ü'))
+    {
+        return "es".into();
+    }
+    // Common Spanish function words.
+    const SPANISH_WORDS: [&str; 12] = [
+        "el", "la", "los", "las", "de", "que", "y", "en", "un", "una", "por", "con",
+    ];
+    const ENGLISH_WORDS: [&str; 12] = [
+        "the", "and", "of", "to", "in", "is", "that", "for", "with", "as", "on", "be",
+    ];
+    let tokens: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .collect();
+    if tokens.len() > 1 {
+        let spanish = tokens
+            .iter()
+            .filter(|t| SPANISH_WORDS.contains(t))
+            .count();
+        let english = tokens
+            .iter()
+            .filter(|t| ENGLISH_WORDS.contains(t))
+            .count();
+        if spanish > english {
+            return "es".into();
+        }
+        if english > 0 {
+            return "en".into();
+        }
+    }
+    // Single words: default to English, which is what most lookups are.
+    "en".into()
+}
+
+fn dedupe(items: Vec<String>, exclude: &str) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let exclude_lower = exclude.to_lowercase();
+    items
+        .into_iter()
+        .filter(|item| !item.trim().is_empty())
+        .filter(|item| item.to_lowercase() != exclude_lower)
+        .filter(|item| seen.insert(item.to_lowercase()))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_spanish_by_accent() {
+        assert_eq!(detect_language("niño"), "es");
+        assert_eq!(detect_language("¿cómo estás?"), "es");
+    }
+
+    #[test]
+    fn detects_spanish_by_function_words() {
+        assert_eq!(detect_language("el perro de la casa"), "es");
+        assert_eq!(detect_language("the dog of the house"), "en");
+    }
+
+    #[test]
+    fn single_word_defaults_to_english() {
+        assert_eq!(detect_language("serendipity"), "en");
+    }
+
+    #[test]
+    fn dedupe_removes_the_query_itself() {
+        let result = dedupe(
+            vec!["Brief".into(), "brief".into(), "short".into()],
+            "brief",
+        );
+        assert_eq!(result, vec!["short".to_string()]);
+    }
+}

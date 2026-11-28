@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Bookmark, BookmarkCheck, Trash2 } from 'lucide-react';
+import { invoke } from '@tauri-apps/api/core';
+import type { HistoryRow } from '../types';
+import { TextField } from './TextField';
+
+interface HistoryViewProps {
+  onSelect: (word: string) => void;
+}
+
+function relativeTime(seconds: number, language: string): string {
+  const now = Date.now() / 1000;
+  const delta = Math.max(0, now - seconds);
+  const formatter = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+  if (delta < 60) return formatter.format(-Math.round(delta), 'second');
+  if (delta < 3600) return formatter.format(-Math.round(delta / 60), 'minute');
+  if (delta < 86400) return formatter.format(-Math.round(delta / 3600), 'hour');
+  return formatter.format(-Math.round(delta / 86400), 'day');
+}
+
+/**
+ * Compact history list, mirroring the density of CyberPaste's Compact mode:
+ * one line per lookup with the word prominent and the translation muted.
+ */
+export function HistoryView({ onSelect }: HistoryViewProps) {
+  const { t, i18n } = useTranslation();
+  const [rows, setRows] = useState<HistoryRow[]>([]);
+  const [filter, setFilter] = useState('');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = async (query: string) => {
+    setLoading(true);
+    try {
+      const result = await invoke<HistoryRow[]>('get_history', {
+        query,
+        limit: 300,
+      });
+      setRows(result);
+    } catch {
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load('');
+  }, []);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => void load(filter), 120);
+    return () => window.clearTimeout(timeout);
+  }, [filter]);
+
+  const visible = useMemo(
+    () => (savedOnly ? rows.filter((row) => row.saved) : rows),
+    [rows, savedOnly]
+  );
+
+  const toggleSaved = async (row: HistoryRow) => {
+    const next = !row.saved;
+    setRows((current) =>
+      current.map((item) => (item.id === row.id ? { ...item, saved: next } : item))
+    );
+    try {
+      await invoke('set_history_saved', { id: row.id, saved: next });
+    } catch {
+      // Revert when the write fails so the row never lies about its state.
+      setRows((current) =>
+        current.map((item) => (item.id === row.id ? { ...item, saved: row.saved } : item))
+      );
+    }
+  };
+
+  const deleteRow = async (row: HistoryRow) => {
+    setRows((current) => current.filter((item) => item.id !== row.id));
+    try {
+      await invoke('delete_history_row', { id: row.id });
+    } catch {
+      void load(filter);
+    }
+  };
+
+  const clearAll = async () => {
+    if (!window.confirm(t('history.clearConfirm'))) return;
+    try {
+      await invoke('clear_history');
+      void load(filter);
+    } catch {
+      /* keep the list as it was */
+    }
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2">
+        <TextField
+          value={filter}
+          onChange={setFilter}
+          placeholder={t('history.searchPlaceholder')}
+          className="search-input"
+          autoFocus
+        />
+        <button
+          type="button"
+          className={`icon-button${savedOnly ? 'is-active' : ''}`}
+          onClick={() => setSavedOnly((current) => !current)}
+          title={t('history.savedOnly')}
+          aria-label={t('history.savedOnly')}
+          aria-pressed={savedOnly}
+        >
+          <BookmarkCheck size={13} />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={clearAll}
+          title={t('history.clearAll')}
+          aria-label={t('history.clearAll')}
+        >
+          <Trash2 size={13} />
+        </button>
+      </div>
+
+      <div className="scroll-area space-y-0.5">
+        {loading && (
+          <p className="py-6 text-center text-[11px] text-muted-foreground">
+            {t('common.loading')}
+          </p>
+        )}
+        {!loading && visible.length === 0 && (
+          <p className="py-6 text-center text-[11px] text-muted-foreground">{t('history.empty')}</p>
+        )}
+        {visible.map((row) => (
+          <div key={row.id} className="row-item group">
+            <button
+              type="button"
+              className="min-w-0 flex-1 text-left"
+              onClick={() => onSelect(row.word)}
+            >
+              <div className="flex items-baseline gap-1.5">
+                <span className="truncate text-[13px] font-medium">{row.word}</span>
+                <span className="shrink-0 text-[10px] uppercase text-muted-foreground/70">
+                  {row.source_lang}→{row.target_lang}
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="truncate text-[11px] text-muted-foreground">
+                  {row.translation || '—'}
+                </span>
+                <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/60">
+                  {relativeTime(row.looked_up_at, i18n.language)}
+                </span>
+              </div>
+            </button>
+            <button
+              type="button"
+              className={`icon-button shrink-0${row.saved ? 'is-active' : ''}`}
+              onClick={() => void toggleSaved(row)}
+              title={row.saved ? t('history.unsaveWord') : t('history.saveWord')}
+              aria-label={row.saved ? t('history.unsaveWord') : t('history.saveWord')}
+              aria-pressed={row.saved}
+            >
+              {row.saved ? <BookmarkCheck size={12} /> : <Bookmark size={12} />}
+            </button>
+            <button
+              type="button"
+              className="icon-button shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+              onClick={() => void deleteRow(row)}
+              title={t('history.deleteRow')}
+              aria-label={t('history.deleteRow')}
+            >
+              <Trash2 size={12} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

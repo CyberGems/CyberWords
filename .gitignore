@@ -1,0 +1,12 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+*.log
+.DS_Store
+
+# Generated at build time from the user's machine
+src-tauri/icons/*.bmp
+
+# Local scratch (never committed)
+artifacts/

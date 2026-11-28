@@ -1,0 +1,64 @@
+/** Shared types mirroring the Rust payloads. */
+
+export type CaptureSource = 'uia' | 'edit' | 'msaa' | 'none';
+
+export interface Capture {
+  word: string;
+  source: CaptureSource;
+  elapsed_ms: number;
+  process: string;
+}
+
+export interface Sense {
+  part_of_speech: string;
+  terms: string[];
+  reverse: string[];
+  definition: string;
+  example: string;
+}
+
+export interface WordEntry {
+  query: string;
+  source_lang: string;
+  target_lang: string;
+  translation: string;
+  phonetic: string;
+  senses: Sense[];
+  synonyms: string[];
+  antonyms: string[];
+  sources: string[];
+  notices: string[];
+}
+
+export interface HistoryRow {
+  id: number;
+  word: string;
+  source_lang: string;
+  target_lang: string;
+  translation: string;
+  looked_up_at: number;
+  saved: boolean;
+}
+
+export interface Settings {
+  ui_language: string;
+  target_language: string;
+  theme: string;
+  lookup_shortcut: string;
+  search_shortcut: string;
+  shift_click_enabled: boolean;
+  shift_click_modifier: string;
+  use_google_translate: boolean;
+  use_mymemory: boolean;
+  use_datamuse: boolean;
+  use_wiktionary: boolean;
+  mymemory_email: string;
+  pin_by_default: boolean;
+  copy_on_click: boolean;
+  history_limit: number;
+}
+
+/** Panel views. The panel is a single window that swaps views. */
+export type PanelView = 'lookup' | 'search' | 'history' | 'settings';
+
+export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';

@@ -1,0 +1,448 @@
+#![allow(non_snake_case)] // Crate name CyberWords is intentional
+//! CyberWords: instant dictionary and translator for the word under the cursor.
+//!
+//! The window is a borderless panel with no taskbar presence, shown next to
+//! the cursor on demand. Two global shortcuts drive it: one captures the word
+//! under the pointer, the other opens a search field for typing a word.
+//! Everything is local except the provider requests the user triggers.
+
+pub mod capture;
+pub mod database;
+pub mod error;
+pub mod lookup;
+pub mod providers;
+#[cfg(desktop)]
+pub mod shortcuts;
+
+use std::sync::Arc;
+
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow,
+};
+
+use database::{Database, HistoryRow, Settings};
+use error::{AppError, Result};
+use lookup::LookupService;
+use providers::WordEntry;
+
+/// Shared application state.
+pub struct AppState {
+    pub db: Arc<Database>,
+    pub lookup: LookupService,
+    pub settings: parking_lot::Mutex<Settings>,
+    /// Capture waiting to be rendered. The panel window may not have its
+    /// listeners attached when a hotkey fires, so the value lives here and
+    /// the frontend asks for it on mount instead of relying on the event.
+    pub pending_capture: parking_lot::Mutex<Option<capture::Capture>>,
+}
+
+impl AppState {
+    pub fn settings_snapshot(&self) -> Settings {
+        self.settings.lock().clone()
+    }
+}
+
+const MAIN_WINDOW: &str = "main";
+
+// ---------------------------------------------------------------------------
+// Commands
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+async fn get_settings(state: tauri::State<'_, AppState>) -> Result<Settings> {
+    Ok(state.settings_snapshot())
+}
+
+#[tauri::command]
+async fn save_settings(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    settings: Settings,
+) -> Result<Settings> {
+    state.db.save_settings(&settings)?;
+    let previous = {
+        let mut guard = state.settings.lock();
+        let previous = guard.clone();
+        *guard = settings.clone();
+        previous
+    };
+    // Re-register shortcuts only when they actually changed; doing it on
+    // every save would briefly drop the user's key while typing in Settings.
+    if previous.lookup_shortcut != settings.lookup_shortcut
+        || previous.search_shortcut != settings.search_shortcut
+    {
+        shortcuts::reregister(&app, &settings);
+    }
+    let _ = app.emit("settings-changed", &settings);
+    Ok(settings)
+}
+
+/// Capture the word under the pointer and return it with its metadata.
+#[tauri::command]
+async fn capture_under_cursor(state: tauri::State<'_, AppState>) -> Result<capture::Capture> {
+    let (x, y) = capture::cursor_position();
+    let mut captured = capture::capture_at(x, y);
+    if captured.word.is_empty() {
+        return Err(AppError::Invalid("no word under the cursor".into()));
+    }
+    let settings = state.settings_snapshot();
+    captured.process = if captured.process.is_empty() {
+        "unknown".into()
+    } else {
+        captured.process
+    };
+    let _ = settings;
+    Ok(captured)
+}
+
+/// Look up a word. `target` empty means "use the configured target language".
+#[tauri::command]
+async fn lookup_word(
+    state: tauri::State<'_, AppState>,
+    word: String,
+    source: Option<String>,
+    target: Option<String>,
+) -> Result<WordEntry> {
+    let settings = state.settings_snapshot();
+    let target_lang = target.unwrap_or_else(|| settings.target_language.clone());
+    let _ = source;
+    state.lookup.lookup(&word, &target_lang, &settings).await
+}
+
+#[tauri::command]
+async fn translate_term(
+    state: tauri::State<'_, AppState>,
+    term: String,
+    from: String,
+    to: String,
+) -> Result<String> {
+    let settings = state.settings_snapshot();
+    state.lookup.translate_term(&term, &from, &to, &settings).await
+}
+
+#[tauri::command]
+async fn get_history(
+    state: tauri::State<'_, AppState>,
+    query: Option<String>,
+    limit: Option<i64>,
+) -> Result<Vec<HistoryRow>> {
+    state
+        .db
+        .history(limit.unwrap_or(200), &query.unwrap_or_default())
+}
+
+#[tauri::command]
+async fn set_history_saved(
+    state: tauri::State<'_, AppState>,
+    id: i64,
+    saved: bool,
+) -> Result<()> {
+    state.db.set_saved(id, saved)
+}
+
+#[tauri::command]
+async fn delete_history_row(state: tauri::State<'_, AppState>, id: i64) -> Result<()> {
+    state.db.delete_history_row(id)
+}
+
+#[tauri::command]
+async fn clear_history(state: tauri::State<'_, AppState>) -> Result<()> {
+    state.db.clear_history()
+}
+
+#[tauri::command]
+async fn clear_cache(state: tauri::State<'_, AppState>) -> Result<()> {
+    state.db.cache_clear()
+}
+
+#[tauri::command]
+async fn copy_to_clipboard(app: AppHandle, text: String) -> Result<()> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard()
+        .write_text(text)
+        .map_err(|e| AppError::Storage(e.to_string()))
+}
+
+#[tauri::command]
+async fn read_clipboard(app: AppHandle) -> Result<String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard()
+        .read_text()
+        .map_err(|e| AppError::Storage(e.to_string()))
+}
+
+#[tauri::command]
+async fn profiles_path(state: tauri::State<'_, AppState>) -> Result<String> {
+    Ok(state.db.path().to_string_lossy().to_string())
+}
+
+/// Take the pending capture, if any. Consumed once so a re-render does not
+/// replay an old word.
+#[tauri::command]
+async fn take_pending_capture(state: tauri::State<'_, AppState>) -> Result<Option<capture::Capture>> {
+    Ok(state.pending_capture.lock().take())
+}
+
+#[tauri::command]
+async fn hide_panel(app: AppHandle) -> Result<()> {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        window.hide().ok();
+    }
+    Ok(())
+}
+
+/// Resize and position the panel next to the cursor, staying on screen.
+#[tauri::command]
+async fn place_panel(app: AppHandle, width: f64, height: f64) -> Result<()> {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return Ok(());
+    };
+    position_panel(&window, width, height);
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Window placement
+// ---------------------------------------------------------------------------
+
+/// Place the panel near the pointer, flipping it when it would overflow the
+/// monitor work area. The cursor is kept just outside the panel so the word it
+/// points at stays visible while the panel is open.
+fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
+    let (cursor_x, cursor_y) = capture::cursor_position();
+    let offset = 18.0;
+
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|m| {
+            let pos = m.position();
+            let size = m.size();
+            (
+                pos.x as f64,
+                pos.y as f64,
+                size.width as f64,
+                size.height as f64,
+            )
+        })
+        .unwrap_or((0.0, 0.0, 1920.0 * scale, 1080.0 * scale));
+
+    let (mx, my, mw, mh) = monitor;
+    // Panel extent in physical pixels, for the on-screen overflow test.
+    let physical_width = width * scale;
+    let physical_height = height * scale;
+    let cx = cursor_x as f64;
+    let cy = cursor_y as f64;
+
+    let mut x = cx + offset;
+    let mut y = cy + offset;
+
+    if x + physical_width > mx + mw {
+        x = cx - physical_width - offset;
+    }
+    if y + physical_height > my + mh {
+        y = cy - physical_height - offset;
+    }
+    x = x.max(mx);
+    y = y.max(my);
+
+    // width/height arrive in logical (CSS) pixels while the cursor and monitor
+    // bounds are physical. Mixing them shrinks the panel on any display that
+    // is not at 100% scale, so the size is set on the logical scale.
+    let _ = window.set_size(tauri::LogicalSize::new(width, height));
+    let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
+/// Show the panel and tell the frontend which mode to run.
+fn show_panel(app: &AppHandle, mode: &str) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        log::error!("show_panel: window {MAIN_WINDOW} not found");
+        return;
+    };
+    log::info!("show_panel: mode={mode}");
+    // Start small; the frontend asks for the real size once it has content.
+    let _ = window.set_size(tauri::PhysicalSize::new(420, 300));
+    position_panel(&window, 420.0, 300.0);
+    let _ = window.show();
+    let _ = window.set_focus();
+    let _ = window.emit("panel-mode", mode);
+}
+
+// ---------------------------------------------------------------------------
+// Tray
+// ---------------------------------------------------------------------------
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let lookup = MenuItem::with_id(app, "lookup", "Look up word under cursor", true, None::<&str>)?;
+    let search = MenuItem::with_id(app, "search", "Search a word…", true, None::<&str>)?;
+    let settings_item = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit CyberWords", true, None::<&str>)?;
+    let items: [&dyn tauri::menu::IsMenuItem<_>; 5] = [
+        &lookup,
+        &search,
+        &settings_item,
+        &separator,
+        &quit,
+    ];
+    let menu = Menu::with_items(app, &items)?;
+
+    let mut builder = TrayIconBuilder::with_id("main")
+        .tooltip("CyberWords")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "lookup" => trigger_capture(app),
+            "search" => show_panel(app, "search"),
+            "settings" => show_panel(app, "settings"),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_panel(tray.app_handle(), "search");
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        builder = builder.icon(icon);
+    }
+    builder.build(app)?;
+    Ok(())
+}
+
+/// Capture the word under the pointer and open the panel with it.
+fn trigger_capture(app: &AppHandle) {
+    // Do the capture on a blocking thread: UIA calls can take tens of
+    // milliseconds and must not stall the async runtime.
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let (x, y) = capture::cursor_position();
+        let captured = capture::capture_at(x, y);
+        log::info!(
+            "capture at ({x},{y}): word={:?} source={:?} {}ms process={}",
+            captured.word,
+            captured.source,
+            captured.elapsed_ms,
+            captured.process
+        );
+        if captured.word.is_empty() {
+            // Still surface the panel: a silent failure looks like a
+            // dead hotkey. The frontend explains what happened and offers
+            // the search field instead.
+            let _ = handle.emit("capture-failed", ());
+            show_panel(&handle, "search");
+            return;
+        }
+        // Publish the capture before showing the panel: a freshly created
+        // webview has no listeners yet, so it reads this on mount. The event
+        // still fires for an already-open panel.
+        if let Some(state) = handle.try_state::<AppState>() {
+            *state.pending_capture.lock() = Some(captured.clone());
+        }
+        show_panel(&handle, "lookup");
+        let _ = handle.emit("capture-word", &captured);
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Bootstrap
+// ---------------------------------------------------------------------------
+
+pub fn run_app() {
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                // The builder ships with default targets; adding one without
+                // clearing them logs every line twice.
+                .clear_targets()
+                .target(tauri_plugin_log::Target::new(
+                    tauri_plugin_log::TargetKind::LogDir { file_name: None },
+                ))
+                // A panel this small has no console; the file is the only
+                // way to diagnose a capture or shortcut problem after the fact.
+                .level(log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            // A second launch just surfaces the existing panel.
+            show_panel(app, "search");
+        }))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if event.state() != tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        return;
+                    }
+                    let state = app.state::<AppState>();
+                    let settings = state.settings_snapshot();
+                    // The plugin reports "shift+control+KeyD" while settings
+                    // hold "Ctrl+Shift+D"; both are folded to one form or the
+                    // comparison silently never matches.
+                    let triggered = shortcuts::normalize_accelerator(&shortcut.to_string());
+                    let lookup_key = shortcuts::normalize_accelerator(&settings.lookup_shortcut);
+                    let search_key = shortcuts::normalize_accelerator(&settings.search_shortcut);
+                    log::info!("shortcut fired: {triggered} (lookup={lookup_key})");
+                    if triggered == lookup_key {
+                        trigger_capture(app);
+                    } else if triggered == search_key {
+                        show_panel(app, "search");
+                    }
+                })
+                .build(),
+        )
+        .setup(|app| {
+            let db_path = database::data_dir()?.join("cyberwords.db");
+            let db = Database::open(&db_path)?;
+            let settings = db.load_settings()?;
+
+            app.manage(AppState {
+                lookup: LookupService::new(db.clone()),
+                db,
+                settings: parking_lot::Mutex::new(settings.clone()),
+                pending_capture: parking_lot::Mutex::new(None),
+            });
+
+            shortcuts::register_all(app.handle(), &settings);
+            log::info!(
+                "startup: lookup={} search={} db={}",
+                settings.lookup_shortcut,
+                settings.search_shortcut,
+                db_path.display()
+            );
+            build_tray(app.handle())?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_settings,
+            save_settings,
+            capture_under_cursor,
+            lookup_word,
+            translate_term,
+            get_history,
+            set_history_saved,
+            delete_history_row,
+            clear_history,
+            clear_cache,
+            copy_to_clipboard,
+            read_clipboard,
+            profiles_path,
+            hide_panel,
+            place_panel,
+            take_pending_capture,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running CyberWords");
+}

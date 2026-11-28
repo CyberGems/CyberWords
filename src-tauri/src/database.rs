@@ -1,0 +1,497 @@
+//! Local persistence: settings, lookup cache and history.
+//!
+//! Everything lives in one SQLite file inside the profile directory. The
+//! cache is not an optimisation detail: it is what makes a repeated lookup
+//! instant, what keeps the app useful when a free provider is down, and what
+//! lets the app avoid re-querying a service the user has looked a word up in
+//! twice already.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+
+use crate::error::{AppError, Result};
+use crate::providers::WordEntry;
+
+/// How long a cached entry stays fresh. Free providers change rarely and a
+/// day-old translation is still correct; this also caps how stale a fixed
+/// typo upstream can stay visible.
+const CACHE_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Settings {
+    /// Language the user reads.
+    pub ui_language: String,
+    /// Language to translate into.
+    pub target_language: String,
+    /// Theme id: "cyberwords", "gray" or "light".
+    pub theme: String,
+    /// Global shortcut that captures the word under the cursor.
+    pub lookup_shortcut: String,
+    /// Global shortcut that opens the search bar.
+    pub search_shortcut: String,
+    /// Whether Shift+Click capture is enabled. Off by default because
+    /// Shift+Click already extends selections in most editors.
+    pub shift_click_enabled: bool,
+    /// Which modifier enables click capture. Empty when disabled.
+    pub shift_click_modifier: String,
+    /// Use the unofficial Google endpoint for translation cards.
+    pub use_google_translate: bool,
+    /// Use MyMemory as a translation fallback.
+    pub use_mymemory: bool,
+    /// Use Datamuse for synonyms and antonyms.
+    pub use_datamuse: bool,
+    /// Use Wiktionary for definitions outside English.
+    pub use_wiktionary: bool,
+    /// Optional email that raises the MyMemory daily quota.
+    pub mymemory_email: String,
+    /// Keep the popup open until dismissed.
+    pub pin_by_default: bool,
+    /// Copy the selected term when clicking it.
+    pub copy_on_click: bool,
+    /// How many history rows to keep.
+    pub history_limit: i64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            ui_language: detect_system_language(),
+            target_language: if detect_system_language() == "es" {
+                "es".into()
+            } else {
+                "en".into()
+            },
+            theme: "cyberwords".into(),
+            lookup_shortcut: "Ctrl+Shift+D".into(),
+            search_shortcut: "Ctrl+Shift+F".into(),
+            shift_click_enabled: false,
+            shift_click_modifier: "Shift".into(),
+            use_google_translate: true,
+            use_mymemory: true,
+            use_datamuse: true,
+            use_wiktionary: true,
+            mymemory_email: String::new(),
+            pin_by_default: false,
+            copy_on_click: true,
+            history_limit: 500,
+        }
+    }
+}
+
+/// Spanish or English, matching the suite's bilingual scope.
+fn detect_system_language() -> String {
+    let locale = sys_locale();
+    if locale.to_lowercase().starts_with("es") {
+        "es".into()
+    } else {
+        "en".into()
+    }
+}
+
+fn sys_locale() -> String {
+    // Kept dependency-free: the Windows locale comes from the environment
+    // that the shell also exposes, and the frontend re-detects on first run.
+    std::env::var("LANG")
+        .or_else(|_| std::env::var("LC_ALL"))
+        .unwrap_or_else(|_| "en".into())
+}
+
+/// One row of lookup history.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HistoryRow {
+    pub id: i64,
+    pub word: String,
+    pub source_lang: String,
+    pub target_lang: String,
+    pub translation: String,
+    /// Unix seconds.
+    pub looked_up_at: i64,
+    /// Whether the user saved this word.
+    pub saved: bool,
+}
+
+pub struct Database {
+    connection: Mutex<Connection>,
+    path: PathBuf,
+}
+
+impl Database {
+    pub fn open(path: &Path) -> Result<Arc<Self>> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let connection = Connection::open(path)?;
+        // WAL keeps reads fast while a lookup writes history.
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+        connection.pragma_update(None, "synchronous", "NORMAL")?;
+        connection.pragma_update(None, "foreign_keys", "ON")?;
+
+        let db = Arc::new(Self {
+            connection: Mutex::new(connection),
+            path: path.to_path_buf(),
+        });
+        db.migrate()?;
+        Ok(db)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn migrate(&self) -> Result<()> {
+        let connection = self.connection.lock();
+        connection.execute_batch(
+            r#"
+            CREATE TABLE IF NOT EXISTS cache (
+                cache_key   TEXT PRIMARY KEY,
+                payload     TEXT NOT NULL,
+                created_at  INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS history (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                word         TEXT NOT NULL,
+                source_lang  TEXT NOT NULL,
+                target_lang  TEXT NOT NULL,
+                translation  TEXT NOT NULL,
+                looked_up_at INTEGER NOT NULL,
+                saved        INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_history_time ON history (looked_up_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_history_word ON history (word);
+
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            "#,
+        )?;
+        Ok(())
+    }
+
+    // -- settings ----------------------------------------------------------
+
+    pub fn load_settings(&self) -> Result<Settings> {
+        let connection = self.connection.lock();
+        let raw: Option<String> = connection
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'main'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        match raw {
+            Some(json) => {
+                // A settings row written by an older build may miss fields;
+                // serde defaults keep the app usable instead of failing hard.
+                let parsed: Settings = serde_json::from_str(&json).unwrap_or_default();
+                Ok(parsed)
+            }
+            None => Ok(Settings::default()),
+        }
+    }
+
+    pub fn save_settings(&self, settings: &Settings) -> Result<()> {
+        let json = serde_json::to_string(settings)?;
+        let connection = self.connection.lock();
+        connection.execute(
+            "INSERT INTO settings (key, value) VALUES ('main', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![json],
+        )?;
+        Ok(())
+    }
+
+    // -- cache -------------------------------------------------------------
+
+    pub fn cache_get(&self, key: &str) -> Result<Option<WordEntry>> {
+        let connection = self.connection.lock();
+        let row: Option<(String, i64)> = connection
+            .query_row(
+                "SELECT payload, created_at FROM cache WHERE cache_key = ?1",
+                params![key],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+
+        let Some((payload, created_at)) = row else {
+            return Ok(None);
+        };
+        if now_seconds() - created_at > CACHE_TTL_SECONDS {
+            connection.execute("DELETE FROM cache WHERE cache_key = ?1", params![key])?;
+            return Ok(None);
+        }
+        Ok(serde_json::from_str(&payload).ok())
+    }
+
+    pub fn cache_put(&self, key: &str, entry: &WordEntry) -> Result<()> {
+        let payload = serde_json::to_string(entry)?;
+        let connection = self.connection.lock();
+        connection.execute(
+            "INSERT INTO cache (cache_key, payload, created_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(cache_key) DO UPDATE SET
+                payload = excluded.payload,
+                created_at = excluded.created_at",
+            params![key, payload, now_seconds()],
+        )?;
+        Ok(())
+    }
+
+    pub fn cache_clear(&self) -> Result<()> {
+        let connection = self.connection.lock();
+        connection.execute("DELETE FROM cache", [])?;
+        Ok(())
+    }
+
+    // -- history -----------------------------------------------------------
+
+    pub fn record_lookup(&self, entry: &WordEntry, history_limit: i64) -> Result<()> {
+        if entry.query.trim().is_empty() {
+            return Ok(());
+        }
+        let connection = self.connection.lock();
+        let translation = if entry.translation.is_empty() {
+            entry
+                .senses
+                .first()
+                .map(|s| s.terms.join(", "))
+                .unwrap_or_default()
+        } else {
+            entry.translation.clone()
+        };
+        connection.execute(
+            "INSERT INTO history (word, source_lang, target_lang, translation, looked_up_at, saved)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0)",
+            params![
+                entry.query,
+                entry.source_lang,
+                entry.target_lang,
+                translation,
+                now_seconds()
+            ],
+        )?;
+        // Trim oldest unsaved rows beyond the limit.
+        connection.execute(
+            "DELETE FROM history WHERE saved = 0 AND id NOT IN (
+                SELECT id FROM history ORDER BY looked_up_at DESC LIMIT ?1
+             )",
+            params![history_limit.max(50)],
+        )?;
+        Ok(())
+    }
+
+    pub fn history(&self, limit: i64, query: &str) -> Result<Vec<HistoryRow>> {
+        let connection = self.connection.lock();
+        let pattern = format!("%{}%", query.trim().to_lowercase());
+        let mut statement = connection.prepare(
+            "SELECT id, word, source_lang, target_lang, translation, looked_up_at, saved
+             FROM history
+             WHERE ?1 = '' OR lower(word) LIKE ?2
+             ORDER BY saved DESC, looked_up_at DESC
+             LIMIT ?3",
+        )?;
+        let rows = statement
+            .query_map(params![query.trim(), pattern, limit], |row| {
+                Ok(HistoryRow {
+                    id: row.get(0)?,
+                    word: row.get(1)?,
+                    source_lang: row.get(2)?,
+                    target_lang: row.get(3)?,
+                    translation: row.get(4)?,
+                    looked_up_at: row.get(5)?,
+                    saved: row.get::<_, i64>(6)? != 0,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn set_saved(&self, id: i64, saved: bool) -> Result<()> {
+        let connection = self.connection.lock();
+        connection.execute(
+            "UPDATE history SET saved = ?1 WHERE id = ?2",
+            params![if saved { 1 } else { 0 }, id],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_history_row(&self, id: i64) -> Result<()> {
+        let connection = self.connection.lock();
+        connection.execute("DELETE FROM history WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn clear_history(&self) -> Result<()> {
+        let connection = self.connection.lock();
+        connection.execute("DELETE FROM history WHERE saved = 0", [])?;
+        Ok(())
+    }
+}
+
+fn now_seconds() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+/// Resolve the profile directory, honouring the portable feature.
+pub fn data_dir() -> Result<PathBuf> {
+    #[cfg(feature = "portable")]
+    {
+        // Portable builds keep everything beside the executable.
+        let exe = std::env::current_exe()?;
+        let base = exe
+            .parent()
+            .ok_or_else(|| AppError::Storage("executable has no parent".into()))?;
+        Ok(base.join("data"))
+    }
+    #[cfg(not(feature = "portable"))]
+    {
+        let base = dirs::data_dir()
+            .ok_or_else(|| AppError::Storage("no data directory available".into()))?;
+        Ok(base.join("CyberWords"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_db() -> (Arc<Database>, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("cyberwords-test-{}", uuid_like()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("test.db");
+        (Database::open(&path).unwrap(), dir)
+    }
+
+    fn uuid_like() -> String {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        format!("{nanos}")
+    }
+
+    #[test]
+    fn settings_round_trip() {
+        let (db, dir) = temp_db();
+        let mut settings = db.load_settings().unwrap();
+        settings.theme = "light".into();
+        settings.history_limit = 42;
+        db.save_settings(&settings).unwrap();
+
+        let reloaded = db.load_settings().unwrap();
+        assert_eq!(reloaded.theme, "light");
+        assert_eq!(reloaded.history_limit, 42);
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn cache_round_trip_and_clear() {
+        let (db, dir) = temp_db();
+        let entry = WordEntry {
+            query: "brief".into(),
+            translation: "breve".into(),
+            ..Default::default()
+        };
+        db.cache_put("en:es:brief", &entry).unwrap();
+        let cached = db.cache_get("en:es:brief").unwrap().unwrap();
+        assert_eq!(cached.translation, "breve");
+
+        db.cache_clear().unwrap();
+        assert!(db.cache_get("en:es:brief").unwrap().is_none());
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn history_records_and_searches() {
+        let (db, dir) = temp_db();
+        let entry = WordEntry {
+            query: "Serendipity".into(),
+            source_lang: "en".into(),
+            target_lang: "es".into(),
+            translation: "casualidad".into(),
+            ..Default::default()
+        };
+        db.record_lookup(&entry, 500).unwrap();
+
+        let all = db.history(10, "").unwrap();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].word, "Serendipity");
+
+        let matched = db.history(10, "seren").unwrap();
+        assert_eq!(matched.len(), 1);
+
+        let missing = db.history(10, "zzz").unwrap();
+        assert!(missing.is_empty());
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn saved_rows_survive_history_trim() {
+        let (db, dir) = temp_db();
+        for word in ["first", "second", "third"] {
+            let entry = WordEntry {
+                query: word.into(),
+                translation: word.into(),
+                ..Default::default()
+            };
+            db.record_lookup(&entry, 500).unwrap();
+        }
+        let rows = db.history(10, "").unwrap();
+        let keep = rows.last().unwrap().id;
+        db.set_saved(keep, true).unwrap();
+
+        // Trim to the minimum allowed window; the saved row must remain.
+        db.record_lookup(
+            &WordEntry {
+                query: "newer".into(),
+                translation: "newer".into(),
+                ..Default::default()
+            },
+            50,
+        )
+        .unwrap();
+        let after = db.history(100, "").unwrap();
+        assert!(after.iter().any(|row| row.id == keep && row.saved));
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn clear_history_keeps_saved_rows() {
+        let (db, dir) = temp_db();
+        let entry = WordEntry {
+            query: "kept".into(),
+            translation: "kept".into(),
+            ..Default::default()
+        };
+        db.record_lookup(&entry, 500).unwrap();
+        let id = db.history(10, "").unwrap()[0].id;
+        db.set_saved(id, true).unwrap();
+        db.record_lookup(
+            &WordEntry {
+                query: "dropped".into(),
+                translation: "dropped".into(),
+                ..Default::default()
+            },
+            500,
+        )
+        .unwrap();
+
+        db.clear_history().unwrap();
+        let left = db.history(10, "").unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].word, "kept");
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

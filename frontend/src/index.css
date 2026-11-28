@@ -1,0 +1,275 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* ── Light: warm off-whites, never pure white ─────────────────────── */
+  :root {
+    --background: 40 24% 96%; /* #F7F5F1 */
+    --foreground: 30 10% 15%;
+    --card: 40 20% 98%;
+    --card-foreground: 30 10% 15%;
+    --popover: 40 21% 97%;
+    --popover-foreground: 30 10% 15%;
+    --primary: 200 85% 34%; /* deep, readable teal-blue */
+    --primary-foreground: 40 24% 97%;
+    --secondary: 38 16% 91%;
+    --secondary-foreground: 30 10% 32%;
+    --muted: 38 16% 91%;
+    --muted-foreground: 32 8% 44%;
+    --accent: 38 18% 89%;
+    --accent-foreground: 30 10% 15%;
+    --destructive: 5 70% 45%;
+    --destructive-foreground: 40 24% 97%;
+    --border: 36 13% 85%;
+    --input: 36 13% 88%;
+    --ring: 200 85% 34%;
+    --primary-rgb: 13, 138, 175;
+    --surface-shadow: 0 18px 48px -16px rgba(60, 48, 30, 0.28);
+  }
+
+  /* ── Gray: sober monochrome, no branding tint ─────────────────────── */
+  .gray {
+    --background: 220 6% 18%;
+    --foreground: 220 8% 90%;
+    --card: 220 6% 22%;
+    --card-foreground: 220 8% 90%;
+    --popover: 220 6% 21%;
+    --popover-foreground: 220 8% 90%;
+    --primary: 220 7% 72%;
+    --primary-foreground: 220 8% 16%;
+    --secondary: 220 6% 26%;
+    --secondary-foreground: 220 7% 76%;
+    --muted: 220 6% 26%;
+    --muted-foreground: 220 5% 58%;
+    --accent: 220 6% 29%;
+    --accent-foreground: 220 8% 92%;
+    --destructive: 0 45% 52%;
+    --destructive-foreground: 220 8% 95%;
+    --border: 220 6% 31%;
+    --input: 220 6% 24%;
+    --ring: 220 7% 72%;
+    --primary-rgb: 176, 182, 190;
+    --surface-shadow: 0 20px 48px -18px rgba(0, 0, 0, 0.62);
+  }
+
+  /* ── CyberWords: the app's own dark identity (default) ────────────── */
+  .cyberwords {
+    --background: 230 26% 8%; /* #0F1220 */
+    --foreground: 214 40% 94%;
+    --card: 230 24% 12%; /* #181B2B */
+    --card-foreground: 214 40% 94%;
+    --popover: 230 24% 12%;
+    --popover-foreground: 214 40% 94%;
+    --primary: 187 95% 55%; /* luminous cyan */
+    --primary-foreground: 230 26% 8%;
+    --secondary: 230 20% 18%;
+    --secondary-foreground: 214 26% 76%;
+    --muted: 230 20% 17%;
+    --muted-foreground: 217 16% 56%;
+    --accent: 230 22% 20%;
+    --accent-foreground: 214 40% 94%;
+    --destructive: 344 85% 58%;
+    --destructive-foreground: 214 40% 96%;
+    --border: 230 18% 20%;
+    --input: 230 20% 15%;
+    --ring: 187 95% 55%;
+    --primary-rgb: 51, 222, 240;
+    --surface-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.78);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    @apply m-0 h-full w-full overflow-hidden p-0;
+    background: transparent;
+  }
+
+  body {
+    @apply text-foreground antialiased;
+    font-family:
+      'Segoe UI Variable Text',
+      'Segoe UI',
+      system-ui,
+      -apple-system,
+      'Inter',
+      sans-serif;
+  }
+
+  /* The panel never shows native scrollbars; the list scrolls on its own. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-foreground/15;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-foreground/25;
+  }
+
+  ::selection {
+    @apply bg-primary/30;
+  }
+
+  input[type='password']::-ms-reveal,
+  input[type='password']::-ms-clear {
+    display: none;
+  }
+}
+
+@layer components {
+  /* The floating panel surface: one rounded card with a hairline edge,
+     matching the glass treatment used across the suite. */
+  .panel-surface {
+    @apply flex h-full w-full flex-col overflow-hidden rounded-2xl border;
+    background-color: hsl(var(--card) / 0.97);
+    border-color: hsl(var(--border) / 0.9);
+    box-shadow: var(--surface-shadow);
+    backdrop-filter: blur(24px) saturate(150%);
+  }
+
+  .panel-header {
+    @apply flex h-9 shrink-0 items-center gap-2 border-b px-3;
+    border-color: hsl(var(--border) / 0.7);
+  }
+
+  .word-heading {
+    @apply truncate text-[15px] font-semibold tracking-tight;
+  }
+
+  .lang-chip {
+    @apply shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide;
+    background-color: hsl(var(--primary) / 0.12);
+    color: hsl(var(--primary));
+  }
+
+  .section-label {
+    @apply mb-1 text-[10px] font-semibold uppercase tracking-[0.08em];
+    color: hsl(var(--muted-foreground));
+  }
+
+  .pos-label {
+    @apply mb-1 text-[10px] font-medium italic;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .term-chip {
+    @apply cursor-pointer rounded-lg border px-2 py-1 text-[12px] leading-tight transition-colors;
+    border-color: hsl(var(--border) / 0.8);
+    background-color: hsl(var(--secondary) / 0.55);
+  }
+
+  .term-chip:hover {
+    border-color: hsl(var(--primary) / 0.5);
+    background-color: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+  }
+
+  .icon-button {
+    @apply flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .icon-button:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--foreground));
+  }
+
+  .icon-button.is-active {
+    background-color: hsl(var(--primary) / 0.16);
+    color: hsl(var(--primary));
+  }
+
+  .search-input {
+    @apply w-full bg-transparent text-[13px] outline-none;
+    color: hsl(var(--foreground));
+  }
+
+  .search-input::placeholder {
+    color: hsl(var(--muted-foreground));
+  }
+
+  .row-item {
+    @apply flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors;
+  }
+
+  .row-item:hover {
+    background-color: hsl(var(--accent) / 0.7);
+  }
+
+  .row-item.is-selected {
+    background-color: hsl(var(--primary) / 0.14);
+  }
+
+  .divider {
+    @apply h-px w-full;
+    background-color: hsl(var(--border) / 0.6);
+  }
+
+  /* Context menu -------------------------------------------------------- */
+  .context-menu {
+    @apply fixed z-[100] min-w-[184px] overflow-hidden rounded-xl border p-1;
+    background-color: hsl(var(--popover));
+    border-color: hsl(var(--border));
+    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.5);
+  }
+
+  .context-menu-item {
+    @apply flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors;
+    color: hsl(var(--foreground));
+  }
+
+  .context-menu-item:hover:not(:disabled) {
+    background-color: hsl(var(--accent));
+  }
+
+  .context-menu-item:disabled {
+    @apply cursor-default opacity-40;
+  }
+
+  .context-menu-item.is-danger {
+    color: hsl(var(--destructive));
+  }
+
+  .context-menu-separator {
+    @apply my-1 h-px;
+    background-color: hsl(var(--border) / 0.7);
+  }
+
+  .context-menu-shortcut {
+    @apply ml-auto pl-4 text-[10px] tabular-nums;
+    color: hsl(var(--muted-foreground));
+  }
+}
+
+@layer utilities {
+  .scroll-area {
+    @apply min-h-0 flex-1 overflow-y-auto px-3 py-2;
+  }
+
+  .fade-in {
+    animation: fade-in 0.12s ease-out both;
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

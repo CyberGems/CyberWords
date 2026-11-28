@@ -1,0 +1,394 @@
+//! Word capture under the mouse cursor.
+//!
+//! Windows exposes text through several unrelated mechanisms, and no single
+//! one covers every application. The cascade below is ordered by how much
+//! information each route returns, not by speed:
+//!
+//! 1. UI Automation `TextPattern` — browsers, Office, WinUI, Electron.
+//!    Returns the real word with its text range, so selection is exact.
+//! 2. Classic Win32 `Edit`/`RichEdit` — `EM_CHARFROMPOS`. Notepad, older
+//!    dialogs and anything built on raw common controls. Verified: UIA
+//!    reports no TextPattern for these, so this route is not optional.
+//! 3. MSAA `accValue`/`accName` — last resort for legacy accessibility
+//!    providers. Often returns a whole field instead of a word, so the
+//!    caller must treat it as a fallback and trim aggressively.
+//!
+//! Every route is best-effort: a failure returns `None` and the next one
+//! runs. Nothing here raises a dialog or blocks the caller for long.
+
+use serde::Serialize;
+
+/// Where a captured word came from, so the UI can be honest about confidence.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptureSource {
+    /// UI Automation text range: exact word.
+    Uia,
+    /// Win32 edit control: exact word.
+    Edit,
+    /// MSAA value/name: may be a whole field, needs review.
+    Msaa,
+    /// Nothing usable was under the cursor.
+    None,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Capture {
+    /// The resolved word, already trimmed.
+    pub word: String,
+    /// Which route produced it.
+    pub source: CaptureSource,
+    /// How long the winning route took, in milliseconds.
+    pub elapsed_ms: u128,
+    /// Foreground process name, for diagnostics and future exclusions.
+    pub process: String,
+}
+
+/// Strip punctuation that word-range expansion includes but a dictionary
+/// lookup must not see. Keeps internal apostrophes and hyphens because those
+/// are part of real words ("don't", "well-known").
+pub fn clean_word(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let cleaned = trimmed.trim_matches(|c: char| {
+        !c.is_alphanumeric() && c != '\u{27}' && c != '\u{2019}' && c != '-'
+    });
+    // A lone hyphen or apostrophe is not a word.
+    if cleaned.chars().any(|c| c.is_alphanumeric()) {
+        cleaned.to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// Extract the word that contains `offset` inside a single line of text.
+///
+/// `offset` may point at whitespace or punctuation when the cursor sits
+/// between words; in that case we walk outward a few characters to find the
+/// nearest word character, which is what a user means by "the word here".
+pub fn word_at_offset(line: &str, offset: usize) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    if chars.is_empty() {
+        return String::new();
+    }
+    let is_word = |c: char| c.is_alphanumeric() || c == '\u{27}' || c == '\u{2019}' || c == '-';
+
+    let mut i = offset.min(chars.len() - 1);
+    if !is_word(chars[i]) {
+        let mut found = None;
+        for distance in 1..40usize {
+            if i >= distance && is_word(chars[i - distance]) {
+                found = Some(i - distance);
+                break;
+            }
+            if i + distance < chars.len() && is_word(chars[i + distance]) {
+                found = Some(i + distance);
+                break;
+            }
+        }
+        match found {
+            Some(j) => i = j,
+            None => return String::new(),
+        }
+    }
+
+    let mut start = i;
+    while start > 0 && is_word(chars[start - 1]) {
+        start -= 1;
+    }
+    let mut end = i + 1;
+    while end < chars.len() && is_word(chars[end]) {
+        end += 1;
+    }
+    clean_word(&chars[start..end].iter().collect::<String>())
+}
+
+/// Name of the executable owning the foreground window.
+pub fn foreground_process() -> String {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        use windows::Win32::System::Threading::{
+            OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT,
+            PROCESS_QUERY_LIMITED_INFORMATION,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() {
+            return String::new();
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == 0 {
+            return String::new();
+        }
+        let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return String::new();
+        };
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(
+            handle,
+            PROCESS_NAME_FORMAT(0),
+            windows::core::PWSTR(buf.as_mut_ptr()),
+            &mut len,
+        );
+        let _ = windows::Win32::Foundation::CloseHandle(handle);
+        if ok.is_err() {
+            return String::new();
+        }
+        let full = String::from_utf16_lossy(&buf[..len as usize]);
+        full.rsplit(['\\', '/']).next().unwrap_or("").to_string()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        String::new()
+    }
+}
+
+#[cfg(target_os = "windows")]
+mod win {
+    use super::{clean_word, word_at_offset, Capture, CaptureSource};
+    use std::time::Instant;
+
+    use uiautomation::patterns::UITextPattern;
+    use uiautomation::types::{Point as UiaPoint, TextUnit};
+    use uiautomation::UIAutomation;
+    use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
+    use windows::Win32::Graphics::Gdi::ScreenToClient;
+    use windows::Win32::UI::Controls::{
+        EM_CHARFROMPOS, EM_GETLINE, EM_LINEINDEX, EM_LINEFROMCHAR,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, SendMessageW, WindowFromPoint, WM_GETTEXTLENGTH,
+    };
+
+    /// Route 1: UI Automation text range at the cursor.
+    pub fn via_uia(x: i32, y: i32) -> Option<Capture> {
+        let started = Instant::now();
+        let automation = UIAutomation::new().ok()?;
+        let element = automation.element_from_point(UiaPoint::new(x, y)).ok()?;
+        let pattern = element.get_pattern::<UITextPattern>().ok()?;
+        let range = pattern.get_range_from_point(UiaPoint::new(x, y)).ok()?;
+        range.expand_to_enclosing_unit(TextUnit::Word).ok()?;
+        let text = range.get_text(-1).ok()?;
+        let word = clean_word(&text);
+        if word.is_empty() {
+            return None;
+        }
+        Some(Capture {
+            word,
+            source: CaptureSource::Uia,
+            elapsed_ms: started.elapsed().as_millis(),
+            process: String::new(),
+        })
+    }
+
+    /// Route 2: classic Win32 edit controls, which expose no UIA TextPattern.
+    ///
+    /// `EM_CHARFROMPOS` expects the coordinates PACKED into lParam through
+    /// MAKELPARAM, not a pointer to POINTL. Passing a pointer silently
+    /// returns -1 for every point; this was verified against a self-hosted
+    /// EDIT control before being used here.
+    pub fn via_edit_control(x: i32, y: i32) -> Option<Capture> {
+        let started = Instant::now();
+        unsafe {
+            let hwnd = WindowFromPoint(POINT { x, y });
+            if hwnd.0.is_null() {
+                return None;
+            }
+            let mut name_buf = [0u16; 256];
+            let name_len = GetClassNameW(hwnd, &mut name_buf);
+            let class = String::from_utf16_lossy(&name_buf[..name_len.max(0) as usize]);
+            if !class.eq_ignore_ascii_case("Edit") && !class.contains("RichEdit") {
+                return None;
+            }
+
+            let text_len = SendMessageW(hwnd, WM_GETTEXTLENGTH, None, None).0;
+            if text_len <= 0 {
+                return None;
+            }
+
+            let mut client = POINT { x, y };
+            if !ScreenToClient(hwnd, &mut client).as_bool() {
+                return None;
+            }
+            let packed = (((client.y as u32) & 0xFFFF) << 16) | ((client.x as u32) & 0xFFFF);
+            let index = SendMessageW(
+                hwnd,
+                EM_CHARFROMPOS,
+                Some(WPARAM(0)),
+                Some(LPARAM(packed as isize)),
+            )
+            .0;
+            if index < 0 {
+                return None;
+            }
+
+            let line_index =
+                SendMessageW(hwnd, EM_LINEFROMCHAR, Some(WPARAM(index as usize)), None).0;
+            let line_start =
+                SendMessageW(hwnd, EM_LINEINDEX, Some(WPARAM(line_index as usize)), None).0;
+
+            // EM_GETLINE wants the buffer capacity in its first element and
+            // does not count that element in the returned length.
+            let mut buffer = vec![0u16; 8192];
+            buffer[0] = 8192;
+            let copied = SendMessageW(
+                hwnd,
+                EM_GETLINE,
+                Some(WPARAM(line_index as usize)),
+                Some(LPARAM(buffer.as_mut_ptr() as isize)),
+            )
+            .0 as usize;
+            if copied == 0 {
+                return None;
+            }
+            let line = String::from_utf16_lossy(&buffer[1..copied.min(buffer.len())]);
+
+            let offset = (index - line_start).max(0) as usize;
+            let word = word_at_offset(&line, offset);
+            if word.is_empty() {
+                return None;
+            }
+            Some(Capture {
+                word,
+                source: CaptureSource::Edit,
+                elapsed_ms: started.elapsed().as_millis(),
+                process: String::new(),
+            })
+        }
+    }
+
+    /// Route 3: MSAA value or name. Last resort.
+    pub fn via_msaa(x: i32, y: i32) -> Option<Capture> {
+        use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+        use windows::Win32::System::Variant::VARIANT;
+        use windows::Win32::UI::Accessibility::{AccessibleObjectFromPoint, IAccessible};
+
+        let started = Instant::now();
+        unsafe {
+            // COM may already be initialised on this thread; both answers are
+            // acceptable and the matching uninit only matters for balance.
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let mut accessible: Option<IAccessible> = None;
+            let mut child = VARIANT::default();
+            let mut result = None;
+            if AccessibleObjectFromPoint(POINT { x, y }, &mut accessible, &mut child).is_ok() {
+                if let Some(acc) = accessible {
+                    let mut text = String::new();
+                    if let Ok(value) = acc.get_accValue(&child) {
+                        text.push_str(&value.to_string());
+                    }
+                    if text.trim().is_empty() {
+                        if let Ok(name) = acc.get_accName(&child) {
+                            text.push_str(&name.to_string());
+                        }
+                    }
+                    let word = clean_word(&text);
+                    // A single MSAA "word" longer than a phrase is really a
+                    // whole field; keep it only when it looks like a word.
+                    if !word.is_empty() && word.chars().count() <= 64 && !word.contains('\n') {
+                        result = Some(Capture {
+                            word,
+                            source: CaptureSource::Msaa,
+                            elapsed_ms: started.elapsed().as_millis(),
+                            process: String::new(),
+                        });
+                    }
+                }
+            }
+            CoUninitialize();
+            result
+        }
+    }
+}
+
+/// Resolve the word under the given screen point, trying each route in order.
+#[cfg(target_os = "windows")]
+pub fn capture_at(x: i32, y: i32) -> Capture {
+    let process = foreground_process();
+    let attempt = win::via_uia(x, y)
+        .or_else(|| win::via_edit_control(x, y))
+        .or_else(|| win::via_msaa(x, y));
+
+    match attempt {
+        Some(mut capture) => {
+            capture.process = process;
+            capture
+        }
+        None => Capture {
+            word: String::new(),
+            source: CaptureSource::None,
+            elapsed_ms: 0,
+            process,
+        },
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn capture_at(_x: i32, _y: i32) -> Capture {
+    Capture {
+        word: String::new(),
+        source: CaptureSource::None,
+        elapsed_ms: 0,
+        process: String::new(),
+    }
+}
+
+/// Current cursor position in physical screen pixels.
+#[cfg(target_os = "windows")]
+pub fn cursor_position() -> (i32, i32) {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut point = POINT { x: 0, y: 0 };
+    unsafe {
+        let _ = GetCursorPos(&mut point);
+    }
+    (point.x, point.y)
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn cursor_position() -> (i32, i32) {
+    (0, 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_word_strips_surrounding_punctuation() {
+        assert_eq!(clean_word(" (serendipity), "), "serendipity");
+        assert_eq!(clean_word("\"quoted\""), "quoted");
+        assert_eq!(clean_word("..."), "");
+    }
+
+    #[test]
+    fn clean_word_keeps_internal_apostrophe_and_hyphen() {
+        assert_eq!(clean_word("don't"), "don't");
+        assert_eq!(clean_word("well-known"), "well-known");
+        assert_eq!(clean_word("don\u{2019}t"), "don\u{2019}t");
+    }
+
+    #[test]
+    fn word_at_offset_finds_the_containing_word() {
+        let line = "The serendipity of discovery";
+        assert_eq!(word_at_offset(line, 0), "The");
+        assert_eq!(word_at_offset(line, 6), "serendipity");
+        assert_eq!(word_at_offset(line, 12), "serendipity");
+        assert_eq!(word_at_offset(line, 23), "discovery");
+    }
+
+    #[test]
+    fn word_at_offset_walks_out_of_whitespace() {
+        let line = "The serendipity of discovery";
+        // Offset 15 is the space after "serendipity".
+        assert_eq!(word_at_offset(line, 15), "serendipity");
+    }
+
+    #[test]
+    fn word_at_offset_handles_empty_and_out_of_range() {
+        assert_eq!(word_at_offset("", 0), "");
+        assert_eq!(word_at_offset("hello", 999), "hello");
+    }
+}

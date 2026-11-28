@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+/**
+ * Fast, isolated checks that do not need the app running.
+ *
+ * These cover the invariants that broke silently in other projects of this
+ * suite: translation key parity, unreachable provider URLs, and the presence
+ * of the capture routes the app depends on. They are deterministic and finish
+ * in a second, so they can run on every change.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+let failures = 0;
+
+function check(name, fn) {
+  try {
+    fn();
+    console.log(`  ok   ${name}`);
+  } catch (error) {
+    failures += 1;
+    console.log(`  FAIL ${name}: ${error.message}`);
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+console.log('CyberWords smoke checks');
+
+// -- locale parity -------------------------------------------------------
+check('en.json and es.json have identical key sets', () => {
+  const flatten = (value, prefix = '', acc = []) => {
+    for (const [key, child] of Object.entries(value)) {
+      if (child && typeof child === 'object') flatten(child, `${prefix}${key}.`, acc);
+      else acc.push(`${prefix}${key}`);
+    }
+    return acc;
+  };
+  const en = flatten(
+    JSON.parse(fs.readFileSync(path.join(root, 'frontend/src/i18n/locales/en.json'), 'utf8'))
+  );
+  const es = flatten(
+    JSON.parse(fs.readFileSync(path.join(root, 'frontend/src/i18n/locales/es.json'), 'utf8'))
+  );
+  const onlyEn = en.filter((key) => !es.includes(key));
+  const onlyEs = es.filter((key) => !en.includes(key));
+  assert(
+    onlyEn.length === 0 && onlyEs.length === 0,
+    `drift: en-only ${JSON.stringify(onlyEn)}, es-only ${JSON.stringify(onlyEs)}`
+  );
+});
+
+// -- capture cascade ----------------------------------------------------
+check('capture cascade implements all three routes', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
+  assert(source.includes('via_uia'), 'missing UIA route');
+  assert(source.includes('via_edit_control'), 'missing Win32 edit route');
+  assert(source.includes('via_msaa'), 'missing MSAA route');
+  // The packed-lParam detail is easy to "fix" back into a pointer and break
+  // every classic edit control; guard it.
+  assert(
+    /MAKELPARAM|packed/.test(source),
+    'EM_CHARFROMPOS must receive packed coordinates, not a POINTER'
+  );
+});
+
+// -- providers ----------------------------------------------------------
+check('providers use keyless endpoints only', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/providers.rs'), 'utf8');
+  const urls = [...source.matchAll(/https:\/\/[^"'`\s]+/g)].map((match) => match[0]);
+  assert(urls.length >= 4, `expected at least 4 provider URLs, found ${urls.length}`);
+  for (const url of urls) {
+    assert(!/api[_-]?key|apikey|token=/i.test(url), `keyed endpoint slipped in: ${url}`);
+  }
+  assert(
+    urls.some((url) => url.includes('translate.googleapis.com')),
+    'Google translate endpoint missing'
+  );
+  assert(urls.some((url) => url.includes('datamuse')), 'Datamuse endpoint missing');
+  assert(urls.some((url) => url.includes('dictionaryapi.dev')), 'Free Dictionary missing');
+  assert(urls.some((url) => url.includes('mymemory')), 'MyMemory missing');
+});
+
+// -- theme coverage -----------------------------------------------------
+check('all three themes are defined', () => {
+  const css = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
+  for (const selector of [':root', '.gray', '.cyberwords']) {
+    assert(css.includes(selector), `theme block ${selector} missing`);
+  }
+  const themeHook = fs.readFileSync(path.join(root, 'frontend/src/hooks/useTheme.ts'), 'utf8');
+  for (const theme of ['cyberwords', 'gray', 'light']) {
+    assert(themeHook.includes(theme), `theme id ${theme} not handled in useTheme`);
+  }
+});
+
+// -- text field context menu -------------------------------------------
+check('text fields route through the shared context menu', () => {
+  const shared = fs.readFileSync(path.join(root, 'frontend/src/components/ContextMenu.tsx'), 'utf8');
+  for (const label of ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'delete']) {
+    assert(shared.includes(`contextMenu.${label}`), `missing menu entry: ${label}`);
+  }
+  const field = fs.readFileSync(path.join(root, 'frontend/src/components/TextField.tsx'), 'utf8');
+  assert(field.includes('useTextFieldContextMenu'), 'TextField does not use the shared hook');
+  assert(field.includes('onContextMenu'), 'TextField does not wire onContextMenu');
+});
+
+// -- settings surface --------------------------------------------------
+check('every settings field is exposed in both languages', () => {
+  const en = JSON.parse(
+    fs.readFileSync(path.join(root, 'frontend/src/i18n/locales/en.json'), 'utf8')
+  );
+  const settingsView = fs.readFileSync(
+    path.join(root, 'frontend/src/components/SettingsView.tsx'),
+    'utf8'
+  );
+  const referenced = [...settingsView.matchAll(/t\('(settings\.[a-zA-Z.]+)'/g)].map((m) => m[1]);
+  for (const key of referenced) {
+    const resolved = key.split('.').reduce((acc, part) => (acc ? acc[part] : undefined), en);
+    assert(resolved !== undefined, `SettingsView references missing key: ${key}`);
+  }
+});
+
+if (failures > 0) {
+  console.error(`\n${failures} smoke check(s) failed`);
+  process.exit(1);
+}
+console.log('\nall smoke checks passed');

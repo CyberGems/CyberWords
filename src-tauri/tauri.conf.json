@@ -1,0 +1,74 @@
+{
+  "$schema": "https://schema.tauri.app/config/2.0.0",
+  "productName": "CyberWords",
+  "version": "0.1.0",
+  "identifier": "me.cybergems.cyberwords",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1425",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "CyberWords",
+        "width": 420,
+        "height": 320,
+        "minWidth": 340,
+        "minHeight": 180,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": false,
+        "transparent": true,
+        "backgroundColor": [10, 12, 20, 255],
+        "shadow": false,
+        "visible": false,
+        "center": false,
+        "skipTaskbar": true,
+        "alwaysOnTop": true,
+        "label": "main"
+      }
+    ],
+    "security": {
+      "csp": null,
+      "capabilities": ["default"]
+    },
+    "withGlobalTauri": true
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "CyberGems",
+    "homepage": "https://cybergems.org",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "languages": ["English", "Spanish"]
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/CyberGems/CyberWords/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERDRjI2OTg0QzEwREJCMkQKUldRdHV3M0JoR255M0p1MkRWbGQ3K2V6VkZza0Nkck53UE5JYUdmQklSbnhFQW00eVZKN21BM0QK"
+    }
+  }
+}

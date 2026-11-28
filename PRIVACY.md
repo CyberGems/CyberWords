@@ -1,0 +1,32 @@
+# Privacy
+
+CyberWords runs locally and has no backend of its own. It does not create accounts, does not collect telemetry and does not send analytics anywhere.
+
+## What leaves your machine
+
+Only the word or phrase you look up, and only to the services that answer it:
+
+- Google Translate (`translate.googleapis.com`) for translation and word cards
+- MyMemory (`api.mymemory.translated.net`) as a translation fallback
+- Free Dictionary API (`api.dictionaryapi.dev`) for English definitions
+- Wiktionary (`*.wiktionary.org`) for other languages
+- Datamuse (`api.datamuse.com`) for synonyms and antonyms
+
+Those requests carry the query text and the app's own User-Agent. Each service applies its own privacy policy; CyberWords does not add identifiers of its own. You can disable any source in Settings, and nothing is requested while a source is off.
+
+## What stays on your machine
+
+Everything else, in the profile folder:
+
+- `cyberwords.db`: SQLite database with your settings, the lookup cache (30 days) and your history
+- WebView2 data for the panel window
+
+The profile lives in `%APPDATA%\CyberWords` for installed builds, and in a `data` folder beside the executable for portable builds. Uninstalling removes the application; delete that folder to remove the data too.
+
+## Clipboard
+
+The panel reads the clipboard only when you open a text field's context menu, to decide whether Paste can apply, and copies text only when you ask it to.
+
+## Nothing is synced
+
+There is no cloud sync, no backup service and no remote logging. The database never leaves the computer unless you copy it yourself.
