@@ -57,6 +57,7 @@ impl ClickModifier {
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static MODIFIER: AtomicI32 = AtomicI32::new(0); // 0 ctrl, 1 alt, 2 shift
+static RIGHT_BUTTON: AtomicBool = AtomicBool::new(false);
 static PRESS_X: AtomicI32 = AtomicI32::new(0);
 static PRESS_Y: AtomicI32 = AtomicI32::new(0);
 static PRESSED: AtomicBool = AtomicBool::new(false);
@@ -112,7 +113,8 @@ where
 unsafe extern "system" fn mouse_proc(code: i32, wparam: windows::Win32::Foundation::WPARAM, lparam: windows::Win32::Foundation::LPARAM) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::Foundation::LRESULT;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, MSLLHOOKSTRUCT, WM_LBUTTONDOWN, WM_LBUTTONUP,
+        CallNextHookEx, MSLLHOOKSTRUCT, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN,
+        WM_RBUTTONUP,
     };
 
     if code < 0 || !ENABLED.load(Ordering::Relaxed) {
@@ -131,7 +133,14 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: windows::Win32::Foundati
         return CallNextHookEx(None, code, wparam, lparam);
     }
 
-    if message == WM_LBUTTONDOWN {
+    let right = RIGHT_BUTTON.load(Ordering::Relaxed);
+    let (down_msg, up_msg) = if right {
+        (WM_RBUTTONDOWN, WM_RBUTTONUP)
+    } else {
+        (WM_LBUTTONDOWN, WM_LBUTTONUP)
+    };
+
+    if message == down_msg {
         PRESS_X.store(info.pt.x, Ordering::Relaxed);
         PRESS_Y.store(info.pt.y, Ordering::Relaxed);
         PRESSED.store(true, Ordering::Relaxed);
@@ -139,7 +148,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: windows::Win32::Foundati
         return CallNextHookEx(None, code, wparam, lparam);
     }
 
-    if message == WM_LBUTTONUP && PRESSED.swap(false, Ordering::Relaxed) {
+    if message == up_msg && PRESSED.swap(false, Ordering::Relaxed) {
         let dx = (info.pt.x - PRESS_X.load(Ordering::Relaxed)).abs();
         let dy = (info.pt.y - PRESS_Y.load(Ordering::Relaxed)).abs();
         // A drag is a selection, not a lookup.
@@ -173,8 +182,33 @@ fn is_down(vk: i32) -> bool {
     unsafe { (GetAsyncKeyState(vk) & 0x8000u16 as i16) != 0 }
 }
 
+/// Which mouse button triggers the gesture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClickButton {
+    Left,
+    Right,
+}
+
+impl ClickButton {
+    pub fn parse(raw: &str) -> Self {
+        if raw.trim().eq_ignore_ascii_case("right") {
+            ClickButton::Right
+        } else {
+            ClickButton::Left
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ClickButton::Left => "Left",
+            ClickButton::Right => "Right",
+        }
+    }
+}
+
 /// Turn the gesture on or off without reinstalling the hook.
-pub fn set_enabled(enabled: bool, modifier: ClickModifier) {
+pub fn set_enabled(enabled: bool, modifier: ClickModifier, button: ClickButton) {
+    RIGHT_BUTTON.store(button == ClickButton::Right, Ordering::Relaxed);
     MODIFIER.store(
         match modifier {
             ClickModifier::Ctrl => 0,
@@ -184,7 +218,12 @@ pub fn set_enabled(enabled: bool, modifier: ClickModifier) {
         Ordering::Relaxed,
     );
     ENABLED.store(enabled, Ordering::Relaxed);
-    log::info!("click capture {} ({} click)", if enabled { "enabled" } else { "disabled" }, modifier.as_str());
+    log::info!(
+        "click capture {} ({} + {} button)",
+        if enabled { "enabled" } else { "disabled" },
+        modifier.as_str(),
+        button.as_str().to_lowercase()
+    );
 }
 
 pub fn is_enabled() -> bool {

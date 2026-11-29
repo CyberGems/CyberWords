@@ -31,9 +31,22 @@ Pulsa el botón del altavoz para oír la palabra. Dos vías, en orden:
 
 El `speechSynthesis` de WebView2 se evita a propósito: en Windows dice una frase dos veces en cuanto se le asigna una voz.
 
+## Referencia visual
+
+Cuando se captura una palabra de otra aplicación, CyberWords la selecciona allí
+mediante UI Automation, así que la palabra queda resaltada mientras el panel
+está abierto. Ese es el comportamiento de Babylon: siempre ves lo que se
+capturó.
+
+El resaltado depende de que la aplicación de origen soporte rangos de texto
+accesibles. Funciona en Chromium y Edge (verificado en pantalla). Firefox suele
+exponer su texto sin un rango seleccionable, y los controles Win32 clásicos no
+tienen ninguno, así que esos simplemente no muestran resaltado. En ese caso no
+falla nada ni se muestra un error.
+
 ## Buscar al hacer clic (opcional)
 
-Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía Babylon.
+Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía Babylon. **Alt es el valor por defecto** porque Ctrl+clic y Shift+clic ya significan algo en navegadores y editores; se pueden elegir Ctrl, Alt o Shift, y botón izquierdo o derecho.
 
 Es opcional porque el gesto tiene un coste real, verificado en Windows 11: un clic que dispara una búsqueda es un clic que la aplicación de debajo nunca recibe. Con Ctrl seleccionado, Ctrl+clic en un enlace ya no lo abre en pestaña nueva, porque el hook consume el clic. Los clics sin modificador no se tocan, y un par pulsar-soltar que se movió más de unos píxeles se trata como arrastre y se ignora, así que las selecciones siguen funcionando.
 

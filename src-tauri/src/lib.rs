@@ -79,10 +79,12 @@ async fn save_settings(
     }
     if previous.shift_click_enabled != settings.shift_click_enabled
         || previous.shift_click_modifier != settings.shift_click_modifier
+        || previous.shift_click_button != settings.shift_click_button
     {
         click_capture::set_enabled(
             settings.shift_click_enabled,
             click_capture::ClickModifier::parse(&settings.shift_click_modifier),
+            click_capture::ClickButton::parse(&settings.shift_click_button),
         );
     }
     let _ = app.emit("settings-changed", &settings);
@@ -117,8 +119,12 @@ async fn lookup_word(
 ) -> Result<WordEntry> {
     let settings = state.settings_snapshot();
     let target_lang = target.unwrap_or_else(|| settings.target_language.clone());
-    let _ = source;
-    state.lookup.lookup(&word, &target_lang, &settings).await
+    // "auto" is the default: let the detector decide the source language.
+    let source_lang = source.unwrap_or_else(|| "auto".into());
+    state
+        .lookup
+        .lookup(&word, &source_lang, &target_lang, &settings)
+        .await
 }
 
 #[tauri::command]
@@ -222,6 +228,16 @@ async fn pronounce(text: String, language: String) -> Result<pronounce::Pronunci
             })
         }
     }
+}
+
+/// Highlight the captured word in its source application, when that app
+/// exposes a selectable text range. Returns false when the platform cannot,
+/// which is the common case for some apps and must not be shown as an error.
+#[tauri::command]
+async fn select_source_word(x: i32, y: i32) -> Result<bool> {
+    let selected = capture::select_word_at(x, y);
+    log::info!("select source word at ({x},{y}): {selected}");
+    Ok(selected)
 }
 
 #[tauri::command]
@@ -512,6 +528,7 @@ pub fn run_app() {
             click_capture::set_enabled(
                 settings.shift_click_enabled,
                 click_capture::ClickModifier::parse(&settings.shift_click_modifier),
+                click_capture::ClickButton::parse(&settings.shift_click_button),
             );
             log::info!(
                 "startup: lookup={} search={} db={}",
@@ -540,6 +557,7 @@ pub fn run_app() {
             place_panel,
             take_pending_capture,
             pronounce,
+            select_source_word,
         ])
         .run(tauri::generate_context!())
         .expect("error while running CyberWords");

@@ -7,6 +7,8 @@ export interface Capture {
   source: CaptureSource;
   elapsed_ms: number;
   process: string;
+  /** Screen point the word was captured from, when it can be re-selected. */
+  point?: [number, number];
 }
 
 export interface Sense {
@@ -42,12 +44,14 @@ export interface HistoryRow {
 
 export interface Settings {
   ui_language: string;
+  source_language: string;
   target_language: string;
   theme: string;
   lookup_shortcut: string;
   search_shortcut: string;
   shift_click_enabled: boolean;
   shift_click_modifier: string;
+  shift_click_button: string;
   use_google_translate: boolean;
   use_mymemory: boolean;
   use_datamuse: boolean;

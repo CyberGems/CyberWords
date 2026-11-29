@@ -4,6 +4,7 @@ import { Check, Copy, Trash2 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import type { Settings } from '../types';
 import { TextField } from './TextField';
+import { SOURCE_LANGUAGES } from '../data/languages';
 import { ContextMenu, useTextFieldContextMenu } from './ContextMenu';
 
 interface SettingsViewProps {
@@ -16,6 +17,8 @@ const LANGUAGES = [
   { value: 'es', label: 'Español' },
   { value: 'en', label: 'English' },
 ];
+
+const CLICK_BUTTONS = ['left', 'right'] as const;
 // The hook supports exactly these three; the list drives what Settings offers.
 const MODIFIERS = ['Ctrl', 'Alt', 'Shift'];
 
@@ -176,13 +179,14 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <div className="text-[12px]">{t('settings.uiLanguage')}</div>
+            <div className="text-[12px]">{t('panel.sourceLanguage')}</div>
             <select
-              value={settings.ui_language}
-              onChange={(event) => update({ ui_language: event.target.value })}
+              value={settings.source_language}
+              onChange={(event) => update({ source_language: event.target.value })}
               className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
             >
-              {LANGUAGES.map((language) => (
+              <option value="auto">{t('panel.autoDetect')}</option>
+              {SOURCE_LANGUAGES.map((language) => (
                 <option key={language.value} value={language.value}>
                   {language.label}
                 </option>
@@ -196,13 +200,28 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
               onChange={(event) => update({ target_language: event.target.value })}
               className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
             >
-              {LANGUAGES.map((language) => (
+              {SOURCE_LANGUAGES.filter((language) => language.value !== 'auto').map((language) => (
                 <option key={language.value} value={language.value}>
                   {language.label}
                 </option>
               ))}
             </select>
           </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="text-[12px]">{t('settings.uiLanguage')}</div>
+          <select
+            value={settings.ui_language}
+            onChange={(event) => update({ ui_language: event.target.value })}
+            className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
+          >
+            {LANGUAGES.map((language) => (
+              <option key={language.value} value={language.value}>
+                {language.label}
+              </option>
+            ))}
+          </select>
         </div>
       </Section>
 
@@ -251,6 +270,32 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
               ))}
             </div>
           </div>
+        )}
+        {settings.shift_click_enabled && (
+          <div className="flex items-center gap-2 pl-6">
+            <span className="text-[11px] text-muted-foreground">{t('settings.clickButton')}</span>
+            <div className="flex gap-1">
+              {CLICK_BUTTONS.map((button) => (
+                <button
+                  key={button}
+                  type="button"
+                  onClick={() => update({ shift_click_button: button })}
+                  className={`rounded-md border px-1.5 py-0.5 text-[10px] transition-colors ${
+                    settings.shift_click_button === button
+                      ? 'border-primary/60 bg-primary/15 text-primary'
+                      : 'border-border hover:bg-accent/60'
+                  }`}
+                >
+                  {t(button === 'left' ? 'settings.clickButtonLeft' : 'settings.clickButtonRight')}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {settings.shift_click_enabled && (
+          <p className="pl-6 text-[10px] leading-snug text-muted-foreground">
+            {t('settings.clickCost')}
+          </p>
         )}
         {settings.shift_click_enabled && !isWindows && (
           <p className="pl-6 text-[10px] leading-snug text-destructive">

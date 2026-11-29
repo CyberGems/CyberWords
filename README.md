@@ -31,9 +31,21 @@ Press the speaker button to hear the word. Two routes, in order:
 
 WebView2's own `speechSynthesis` is deliberately avoided: on Windows it speaks an utterance twice once a voice is assigned.
 
+## Visual reference
+
+When a word is captured from another application, CyberWords selects it there
+through UI Automation, so the word stays highlighted while the panel is open.
+That is the Babylon behaviour: you always see what was picked up.
+
+The highlight depends on the source application supporting accessible text
+ranges. It works in Chromium and Edge (verified on screen). Firefox often
+exposes its text without a selectable range, and classic Win32 controls have no
+range at all, so those simply keep no highlight. Nothing fails or reports an
+error in that case.
+
 ## Click to capture (opt-in)
 
-Hold Ctrl, Alt or Shift and click a word to look it up, the way Babylon did it.
+Hold Ctrl, Alt or Shift and click a word to look it up, the way Babylon did it. **Alt is the default** because Ctrl+Click and Shift+Click already mean something in browsers and editors; Ctrl, Alt and Shift, plus left or right button, are all selectable.
 
 This is opt-in because the gesture has a real cost, verified on Windows 11: a click that triggers a lookup is a click the application behind it never receives. With Ctrl selected, Ctrl+Click on a link no longer opens it in a new tab, because the hook consumes the click. Unmodified clicks are never touched, and a press-release pair that moved more than a few pixels is treated as a drag and ignored, so selections keep working.
 

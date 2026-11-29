@@ -27,6 +27,9 @@ pub struct Settings {
     pub ui_language: String,
     /// Language to translate into.
     pub target_language: String,
+    /// Language to translate from. "auto" detects it per query.
+    #[serde(default = "default_auto")]
+    pub source_language: String,
     /// Theme id: "cyberwords", "gray" or "light".
     pub theme: String,
     /// Global shortcut that captures the word under the cursor.
@@ -38,6 +41,9 @@ pub struct Settings {
     pub shift_click_enabled: bool,
     /// Which modifier enables click capture. Empty when disabled.
     pub shift_click_modifier: String,
+    /// Which mouse button triggers capture: "left" or "right".
+    #[serde(default = "default_left")]
+    pub shift_click_button: String,
     /// Use the unofficial Google endpoint for translation cards.
     pub use_google_translate: bool,
     /// Use MyMemory as a translation fallback.
@@ -65,11 +71,13 @@ impl Default for Settings {
             } else {
                 "en".into()
             },
+            source_language: "auto".into(),
             theme: "cyberwords".into(),
             lookup_shortcut: "Ctrl+Shift+D".into(),
             search_shortcut: "Ctrl+Shift+F".into(),
             shift_click_enabled: false,
-            shift_click_modifier: "Ctrl".into(),
+            shift_click_modifier: "Alt".into(),
+            shift_click_button: "left".into(),
             use_google_translate: true,
             use_mymemory: true,
             use_datamuse: true,
@@ -83,6 +91,14 @@ impl Default for Settings {
 }
 
 /// Spanish or English, matching the suite's bilingual scope.
+fn default_auto() -> String {
+    "auto".into()
+}
+
+fn default_left() -> String {
+    "left".into()
+}
+
 fn detect_system_language() -> String {
     let locale = sys_locale();
     if locale.to_lowercase().starts_with("es") {
