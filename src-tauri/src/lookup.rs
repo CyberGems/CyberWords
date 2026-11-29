@@ -25,7 +25,16 @@ impl LookupService {
     }
 
     /// Look up `word`, translating into `target`, and cache the result.
-    pub async fn lookup(&self, word: &str, target: &str, settings: &Settings) -> Result<WordEntry> {
+    /// `source` empty or "auto" means "detect it". An explicit source skips
+    /// detection, which matters for short words that look like several
+    /// languages ("bar", "son").
+    pub async fn lookup(
+        &self,
+        word: &str,
+        source: &str,
+        target: &str,
+        settings: &Settings,
+    ) -> Result<WordEntry> {
         let word = word.trim();
         if word.is_empty() {
             return Err(AppError::Invalid("empty query".into()));
@@ -34,7 +43,11 @@ impl LookupService {
             return Err(AppError::Invalid("query too long".into()));
         }
 
-        let source = detect_language(word);
+        let source = if source.trim().is_empty() || source.eq_ignore_ascii_case("auto") {
+            detect_language(word)
+        } else {
+            source.trim().to_lowercase()
+        };
         let cache_key = format!("{}:{}:{}", source, target, word.to_lowercase());
 
         if let Some(cached) = self.db.cache_get(&cache_key)? {

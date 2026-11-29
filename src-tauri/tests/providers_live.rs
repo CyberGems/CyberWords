@@ -114,12 +114,12 @@ async fn lookup_service_caches_and_records_history() {
     let settings = db.load_settings().unwrap();
     let service = CyberWords::lookup::LookupService::new(Arc::clone(&db));
 
-    let first = service.lookup("brief", "es", &settings).await.unwrap();
+    let first = service.lookup("brief", "auto", "es", &settings).await.unwrap();
     assert!(!first.translation.is_empty());
 
     // Second call must come from cache: the history grows once, not twice.
     let before = db.history(50, "").unwrap().len();
-    let second = service.lookup("brief", "es", &settings).await.unwrap();
+    let second = service.lookup("brief", "auto", "es", &settings).await.unwrap();
     let after = db.history(50, "").unwrap().len();
     assert_eq!(second.translation, first.translation);
     assert_eq!(before, after, "cached lookups must not duplicate history");
