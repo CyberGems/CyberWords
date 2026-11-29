@@ -20,7 +20,24 @@ Windows exposes text through several unrelated mechanisms, and no single one cov
 
 If all three fail, the panel still opens with the search field and says what happened, instead of appearing to do nothing.
 
-The panel is a borderless, always-on-top window placed next to the cursor and flipped when it would overflow the monitor. It never steals focus from the app you were reading.
+The panel is a borderless, always-on-top window placed next to the cursor, on the monitor the cursor is on, and flipped when it would overflow that monitor's work area. Multi-monitor desks with mixed scale factors are handled per monitor. It never steals focus from the app you were reading.
+
+## Pronunciation
+
+Press the speaker button to hear the word. Two routes, in order:
+
+1. **Google Translate TTS**, the same keyless endpoint the web translator uses. It returns a real MP3 in the target accent, which is what a learner wants.
+2. **Windows system voices** when the network is down or the endpoint refuses, so pronunciation still works offline.
+
+WebView2's own `speechSynthesis` is deliberately avoided: on Windows it speaks an utterance twice once a voice is assigned.
+
+## Click to capture (opt-in)
+
+Hold Ctrl, Alt or Shift and click a word to look it up, the way Babylon did it.
+
+This is opt-in because the gesture has a real cost, verified on Windows 11: a click that triggers a lookup is a click the application behind it never receives. With Ctrl selected, Ctrl+Click on a link no longer opens it in a new tab, because the hook consumes the click. Unmodified clicks are never touched, and a press-release pair that moved more than a few pixels is treated as a drag and ignored, so selections keep working.
+
+If that trade is not worth it, the global shortcut reaches the same result with no interference.
 
 ## Sources
 

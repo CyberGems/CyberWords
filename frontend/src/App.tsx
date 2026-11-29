@@ -2,7 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
-import { ArrowLeft, BookOpen, History, Pin, PinOff, Search, Settings2, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  History,
+  Pin,
+  PinOff,
+  Search,
+  Settings2,
+  Volume2,
+  X,
+} from 'lucide-react';
 
 import { useTheme } from './hooks/useTheme';
 import { TextField } from './components/TextField';
@@ -47,6 +57,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [pinned, setPinned] = useState(false);
   const [captureInfo, setCaptureInfo] = useState<Capture | null>(null);
+  const [speaking, setSpeaking] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
   const focusSearch = () => setFocusSignal((current) => current + 1);
   // The event subscription below must always call the latest lookup closure;
@@ -205,6 +216,22 @@ export default function App() {
     setPinned((current) => !current);
   }, []);
 
+  // Pronunciation uses the entry's own source language when the providers
+  // detected one, so the accent matches the word.
+  const pronounceWord = useCallback(async () => {
+    const word = entry?.query ?? query;
+    if (!word.trim()) return;
+    const language = entry?.source_lang || settings.target_language;
+    setSpeaking(true);
+    try {
+      await invoke('pronounce', { text: word, language });
+    } catch {
+      /* the backend already fell back; nothing else to show */
+    } finally {
+      window.setTimeout(() => setSpeaking(false), 600);
+    }
+  }, [entry, query, settings.target_language]);
+
   const headerTitle = useMemo(() => {
     if (view === 'settings') return t('settings.title');
     if (view === 'history') return t('history.title');
@@ -249,6 +276,17 @@ export default function App() {
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {view === 'lookup' && (
+            <button
+              type="button"
+              className={`icon-button${speaking ? 'is-active' : ''}`}
+              onClick={() => void pronounceWord()}
+              title={t('panel.pronounce')}
+              aria-label={t('panel.pronounce')}
+            >
+              <Volume2 size={12} />
+            </button>
+          )}
           {view === 'lookup' && (
             <button
               type="button"

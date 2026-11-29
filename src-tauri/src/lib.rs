@@ -10,6 +10,7 @@ pub mod capture;
 pub mod database;
 pub mod error;
 pub mod lookup;
+pub mod pronounce;
 pub mod providers;
 #[cfg(desktop)]
 pub mod shortcuts;
@@ -183,6 +184,35 @@ async fn profiles_path(state: tauri::State<'_, AppState>) -> Result<String> {
 #[tauri::command]
 async fn take_pending_capture(state: tauri::State<'_, AppState>) -> Result<Option<capture::Capture>> {
     Ok(state.pending_capture.lock().take())
+}
+
+/// Speak `text` in `language`. Tries the online voice first because it sounds
+/// better and matches the target accent, then falls back to an installed
+/// system voice so pronunciation still works offline.
+#[tauri::command]
+async fn pronounce(text: String, language: String) -> Result<pronounce::Pronunciation> {
+    match pronounce::fetch_audio(&text, &language).await {
+        Ok(bytes) => {
+            // Playback blocks until the clip ends, so keep it off the runtime.
+            std::thread::spawn(move || {
+                if let Err(error) = pronounce::play_mp3(bytes) {
+                    log::warn!("pronunciation playback failed: {error}");
+                }
+            });
+            Ok(pronounce::Pronunciation {
+                source: pronounce::PronounceSource::Online,
+                language,
+            })
+        }
+        Err(error) => {
+            log::warn!("online pronunciation unavailable ({error}); using the system voice");
+            pronounce::speak_system(&text, &language)?;
+            Ok(pronounce::Pronunciation {
+                source: pronounce::PronounceSource::System,
+                language,
+            })
+        }
+    }
 }
 
 #[tauri::command]
@@ -442,6 +472,7 @@ pub fn run_app() {
             });
 
             shortcuts::register_all(app.handle(), &settings);
+
             log::info!(
                 "startup: lookup={} search={} db={}",
                 settings.lookup_shortcut,
@@ -468,6 +499,7 @@ pub fn run_app() {
             hide_panel,
             place_panel,
             take_pending_capture,
+            pronounce,
         ])
         .run(tauri::generate_context!())
         .expect("error while running CyberWords");

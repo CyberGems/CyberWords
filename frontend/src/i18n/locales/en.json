@@ -46,7 +46,8 @@
     "copiedTerm": "Copied “{{term}}”",
     "noDefinitions": "No definitions found for this word.",
     "translationOnly": "Translation only",
-    "phonetic": "Pronunciation"
+    "phonetic": "Pronunciation",
+    "pronounce": "Pronounce"
   },
   "history": {
     "title": "History",
@@ -85,8 +86,8 @@
     "shortcutHint": "Click the field and press the combination you want.",
     "shortcutInvalid": "That combination is not valid here.",
     "shortcutTaken": "Another app is already using that combination.",
-    "shiftClick": "Capture on click",
-    "shiftClickHint": "Hold a modifier and click any word to look it up. Shift+Click already extends selections in most editors, so this is off by default.",
+    "shiftClick": "Look up on click",
+    "shiftClickHint": "Hold Ctrl, Alt or Shift and click a word to look it up. The app consumes that click, so the application underneath does not receive it: Ctrl+Click stops opening links in a new tab, and Ctrl+wheel still zooms. Unmodified clicks are untouched.",
     "modifier": "Modifier",
     "pinByDefault": "Keep the panel open until dismissed",
     "copyOnClick": "Copy a term when clicking it",
@@ -108,6 +109,7 @@
     "copyPath": "Copy path",
     "version": "Version {{version}}",
     "license": "Licensed under GPLv3",
-    "madeBy": "Part of the CyberGems suite"
+    "madeBy": "Part of the CyberGems suite",
+    "shiftClickUnavailable": "This gesture works on Windows only."
   }
 }

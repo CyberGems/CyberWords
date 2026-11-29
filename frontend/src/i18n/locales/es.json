@@ -46,7 +46,8 @@
     "copiedTerm": "Copiado «{{term}}»",
     "noDefinitions": "No se encontraron definiciones para esta palabra.",
     "translationOnly": "Solo traducción",
-    "phonetic": "Pronunciación"
+    "phonetic": "Pronunciación",
+    "pronounce": "Pronunciar"
   },
   "history": {
     "title": "Historial",
@@ -85,8 +86,8 @@
     "shortcutHint": "Haz clic en el campo y pulsa la combinación que quieras.",
     "shortcutInvalid": "Esa combinación no es válida aquí.",
     "shortcutTaken": "Otra aplicación ya usa esa combinación.",
-    "shiftClick": "Capturar al hacer clic",
-    "shiftClickHint": "Mantén un modificador y haz clic en cualquier palabra para buscarla. Shift+clic ya extiende selecciones en la mayoría de editores, por eso está desactivado.",
+    "shiftClick": "Buscar al hacer clic",
+    "shiftClickHint": "Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla. La app consume ese clic, así que la aplicación de debajo no lo recibe: Ctrl+clic deja de abrir enlaces en pestaña nueva, y Ctrl+rueda sigue haciendo zoom. Los clics sin modificador no se tocan.",
     "modifier": "Modificador",
     "pinByDefault": "Mantener el panel abierto hasta cerrarlo",
     "copyOnClick": "Copiar el término al hacer clic",
@@ -108,6 +109,7 @@
     "copyPath": "Copiar ruta",
     "version": "Versión {{version}}",
     "license": "Bajo licencia GPLv3",
-    "madeBy": "Parte del suite CyberGems"
+    "madeBy": "Parte del suite CyberGems",
+    "shiftClickUnavailable": "Este gesto solo funciona en Windows."
   }
 }

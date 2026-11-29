@@ -127,3 +127,28 @@ async fn lookup_service_caches_and_records_history() {
     drop(db);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[tokio::test]
+#[ignore = "hits translate.googleapis.com (tts)"]
+async fn pronunciation_returns_real_mp3() {
+    let bytes = CyberWords::pronounce::fetch_audio("concatenation", "en")
+        .await
+        .expect("tts should answer");
+    assert!(bytes.len() > 2000, "audio too small: {} bytes", bytes.len());
+    assert!(
+        bytes.starts_with(b"ID3") || (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0),
+        "payload is not an MP3: first bytes {:?}",
+        &bytes[..3.min(bytes.len())]
+    );
+}
+
+#[tokio::test]
+#[ignore = "hits translate.googleapis.com (tts)"]
+async fn pronunciation_covers_several_languages() {
+    for (word, lang) in [("hola", "es"), ("bonjour", "fr"), ("ciao", "it")] {
+        let bytes = CyberWords::pronounce::fetch_audio(word, lang)
+            .await
+            .unwrap_or_else(|e| panic!("{lang} failed: {e}"));
+        assert!(bytes.len() > 1000, "{lang}: only {} bytes", bytes.len());
+    }
+}

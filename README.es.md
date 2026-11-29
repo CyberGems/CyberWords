@@ -20,7 +20,24 @@ Windows expone texto mediante mecanismos que no tienen relación entre sí, y ni
 
 Si las tres fallan, el panel se abre igualmente con el campo de búsqueda y explica qué pasó, en lugar de parecer que no hace nada.
 
-El panel es una ventana sin bordes, siempre visible, colocada junto al cursor y volteada cuando se saldría del monitor. Nunca roba el foco a la aplicación que estabas leyendo.
+El panel es una ventana sin bordes, siempre visible, colocada junto al cursor, en el monitor donde está el cursor, y volteada cuando se saldría del área de trabajo de ese monitor. Los escritorios multimonitor con escalas distintas se resuelven monitor a monitor. Nunca roba el foco a la aplicación que estabas leyendo.
+
+## Pronunciación
+
+Pulsa el botón del altavoz para oír la palabra. Dos vías, en orden:
+
+1. **Google Translate TTS**, el mismo endpoint sin clave que usa el traductor web. Devuelve un MP3 real con el acento del idioma destino, que es lo que busca quien aprende.
+2. **Las voces del sistema de Windows** cuando no hay red o el endpoint rechaza, así la pronunciación funciona sin conexión.
+
+El `speechSynthesis` de WebView2 se evita a propósito: en Windows dice una frase dos veces en cuanto se le asigna una voz.
+
+## Buscar al hacer clic (opcional)
+
+Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía Babylon.
+
+Es opcional porque el gesto tiene un coste real, verificado en Windows 11: un clic que dispara una búsqueda es un clic que la aplicación de debajo nunca recibe. Con Ctrl seleccionado, Ctrl+clic en un enlace ya no lo abre en pestaña nueva, porque el hook consume el clic. Los clics sin modificador no se tocan, y un par pulsar-soltar que se movió más de unos píxeles se trata como arrastre y se ignora, así que las selecciones siguen funcionando.
+
+Si ese intercambio no compensa, el atajo global llega al mismo resultado sin interferir.
 
 ## Fuentes
 
