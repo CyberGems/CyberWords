@@ -42,6 +42,10 @@ pub struct Capture {
     pub elapsed_ms: u128,
     /// Foreground process name, for diagnostics and future exclusions.
     pub process: String,
+    /// Screen point the capture came from, so the word can be re-selected
+    /// there later. `None` when the route cannot support that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub point: Option<(i32, i32)>,
 }
 
 /// Strip punctuation that word-range expansion includes but a dictionary
@@ -180,6 +184,9 @@ mod win {
             source: CaptureSource::Uia,
             elapsed_ms: started.elapsed().as_millis(),
             process: String::new(),
+            // UIA text ranges can be selected again, which is what makes the
+            // Babylon-style highlight possible.
+            point: Some((x, y)),
         })
     }
 
@@ -255,6 +262,7 @@ mod win {
                 source: CaptureSource::Edit,
                 elapsed_ms: started.elapsed().as_millis(),
                 process: String::new(),
+                point: None,
             })
         }
     }
@@ -293,6 +301,7 @@ mod win {
                             source: CaptureSource::Msaa,
                             elapsed_ms: started.elapsed().as_millis(),
                             process: String::new(),
+                            point: None,
                         });
                     }
                 }
@@ -321,6 +330,7 @@ pub fn capture_at(x: i32, y: i32) -> Capture {
             source: CaptureSource::None,
             elapsed_ms: 0,
             process,
+            point: None,
         },
     }
 }
@@ -332,7 +342,76 @@ pub fn capture_at(_x: i32, _y: i32) -> Capture {
         source: CaptureSource::None,
         elapsed_ms: 0,
         process: String::new(),
+        point: None,
     }
+}
+
+/// Re-select the word at `x,y` in the application it came from.
+///
+/// This is the Babylon touch: the source text stays highlighted while the
+/// panel is open, so the user sees exactly what was picked up.
+///
+/// It only works where the application supports UIA text selection. Measured
+/// against real windows, which is why the return value is deliberately soft:
+///
+/// - Chromium and Edge: `select()` succeeds and the word is painted with the
+///   normal blue selection, confirmed on screen. Chromium does not report that
+///   selection back through its own `TextPattern`, so a read-back check would
+///   wrongly call it a failure; the highlight is still there, which is what the
+///   user sees.
+/// - Firefox: many text nodes expose no usable `TextPattern`, so nothing
+///   happens.
+/// - Classic Win32 edit controls: no UIA range at all, so nothing to select.
+///
+/// A `false` return means "the platform refused", not "the app broke", and the
+/// caller must treat it as normal.
+#[cfg(target_os = "windows")]
+pub fn select_word_at(x: i32, y: i32) -> bool {
+    use uiautomation::patterns::UITextPattern;
+    use uiautomation::types::{Point as UiaPoint, TextUnit};
+    use uiautomation::UIAutomation;
+
+    let Ok(automation) = UIAutomation::new() else {
+        return false;
+    };
+    let point = UiaPoint::new(x, y);
+    let Ok(element) = automation.element_from_point(point) else {
+        return false;
+    };
+
+    // The element under the pointer is often a bare text node; the pattern
+    // lives on the document above it.
+    let walker = automation.get_control_view_walker().ok();
+    let mut pattern = element.get_pattern::<UITextPattern>().ok();
+    let mut node = element.clone();
+    let mut depth = 0;
+    while pattern.is_none() && depth < 6 {
+        let Some(walker) = walker.as_ref() else {
+            break;
+        };
+        let Ok(parent) = walker.get_parent(&node) else {
+            break;
+        };
+        pattern = parent.get_pattern::<UITextPattern>().ok();
+        node = parent;
+        depth += 1;
+    }
+    let Some(pattern) = pattern else {
+        return false;
+    };
+
+    let Ok(range) = pattern.get_range_from_point(point) else {
+        return false;
+    };
+    if range.expand_to_enclosing_unit(TextUnit::Word).is_err() {
+        return false;
+    }
+    range.select().is_ok()
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn select_word_at(_x: i32, _y: i32) -> bool {
+    false
 }
 
 /// Current cursor position in physical screen pixels.
