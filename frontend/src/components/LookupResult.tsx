@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, BookOpen, Languages, Tag } from 'lucide-react';
+import { AlertCircle, BookOpen, Languages, Tag, Volume2 } from 'lucide-react';
 import type { WordEntry } from '../types';
 
 interface LookupResultProps {
@@ -7,6 +7,47 @@ interface LookupResultProps {
   loading: boolean;
   error: string | null;
   onTermClick: (term: string) => void;
+  /** Speak a term in the given language. */
+  onPronounce: (text: string, language: string) => void;
+  /** True while a clip is playing, so the button can show it. */
+  speaking?: boolean;
+}
+
+/**
+ * Small speaker button that sits inline with text, as in imTranslator. It is
+ * separate from the header control: the header has no text next to it, so an
+ * inline button is what makes the association obvious.
+ */
+function SpeakButton({
+  text,
+  language,
+  active,
+  onPronounce,
+  label,
+}: {
+  text: string;
+  language: string;
+  active?: boolean;
+  onPronounce: (text: string, language: string) => void;
+  label: string;
+}) {
+  if (!text.trim()) return null;
+  return (
+    <button
+      type="button"
+      className={`inline-flex shrink-0 items-center justify-center rounded-md p-0.5 transition-colors${
+        active ? 'bg-primary/15 text-primary' : 'text-primary/70 hover:text-primary'
+      }`}
+      onClick={(event) => {
+        event.stopPropagation();
+        onPronounce(text, language);
+      }}
+      title={label}
+      aria-label={label}
+    >
+      <Volume2 size={13} />
+    </button>
+  );
 }
 
 /** Language code to a readable short label; falls back to the upper-case code. */
@@ -30,7 +71,14 @@ function langLabel(code: string): string {
  * honest when a provider contributed nothing: a translation-only card is
  * labelled as such instead of pretending there are definitions.
  */
-export function LookupResult({ entry, loading, error, onTermClick }: LookupResultProps) {
+export function LookupResult({
+  entry,
+  loading,
+  error,
+  onTermClick,
+  onPronounce,
+  speaking,
+}: LookupResultProps) {
   const { t } = useTranslation();
 
   if (loading) {
@@ -72,14 +120,35 @@ export function LookupResult({ entry, loading, error, onTermClick }: LookupResul
             <Languages size={10} />
             {t('panel.translation')}
           </div>
-          <button
-            type="button"
-            onClick={() => onTermClick(entry.translation)}
-            className="w-full rounded-lg px-2 py-1.5 text-left text-[15px] font-medium leading-snug transition-colors hover:bg-primary/10 hover:text-primary"
-            title={t('panel.clickToCopy')}
-          >
-            {entry.translation}
-          </button>
+          <div className="flex items-start gap-1.5 px-2 py-1">
+            <button
+              type="button"
+              onClick={() => onTermClick(entry.translation)}
+              className="min-w-0 text-left text-[15px] font-medium leading-snug transition-colors hover:text-primary"
+              title={t('panel.clickToCopy')}
+            >
+              {entry.translation}
+            </button>
+            <SpeakButton
+              text={entry.translation}
+              language={entry.target_lang}
+              active={speaking}
+              onPronounce={onPronounce}
+              label={t('panel.pronounce')}
+            />
+          </div>
+          {entry.phonetic && (
+            <div className="flex items-center gap-1.5 px-2">
+              <span className="text-[11px] italic text-muted-foreground">{entry.phonetic}</span>
+              <SpeakButton
+                text={entry.query}
+                language={entry.source_lang}
+                active={speaking}
+                onPronounce={onPronounce}
+                label={t('panel.pronounce')}
+              />
+            </div>
+          )}
         </section>
       )}
 
