@@ -191,13 +191,63 @@
     color: hsl(var(--primary));
   }
 
+  /* Framed search field, matching CyberPaste's Compact mode: a bordered
+     container that lifts on focus and brightens its icon and text. */
+  .search-box {
+    @apply flex min-w-0 flex-1 items-center rounded-lg border transition-all;
+    border-color: hsl(var(--border));
+    background-color: hsl(var(--input));
+  }
+
+  .search-box:focus-within {
+    border-color: hsl(var(--primary) / 0.5);
+    background-color: hsl(var(--background));
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.12);
+  }
+
   .search-input {
     @apply w-full bg-transparent text-[13px] outline-none;
     color: hsl(var(--foreground));
   }
 
+  /* A focused field must never look emptier than an idle one: this was the
+     low-contrast bug, where the placeholder sat on the panel background. */
   .search-input::placeholder {
     color: hsl(var(--muted-foreground));
+    opacity: 1;
+  }
+
+  /* Compact language pickers. Native selects are used on purpose: the
+     popup list is the OS one, which is what users expect for languages. */
+  .lang-select {
+    @apply min-w-0 max-w-[46%] flex-1 cursor-pointer truncate rounded-md border-0 px-1.5 py-1 text-[10px] font-medium outline-none transition-colors;
+    background-color: hsl(var(--secondary) / 0.6);
+    color: hsl(var(--muted-foreground));
+  }
+
+  .lang-select:hover {
+    background-color: hsl(var(--primary) / 0.14);
+    color: hsl(var(--primary));
+  }
+
+  .lang-select:focus {
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.2);
+  }
+
+  /* The closed select does not always have room for a long label; the two
+     letter codes above are deliberate, so the arrow is the only affordance. */
+  .lang-select option {
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+    text-transform: none;
+  }
+
+  .search-icon {
+    color: hsl(var(--muted-foreground) / 0.6);
+  }
+
+  .search-box:focus-within .search-icon {
+    color: hsl(var(--primary));
   }
 
   .row-item {

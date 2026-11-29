@@ -47,7 +47,10 @@
     "noDefinitions": "No se encontraron definiciones para esta palabra.",
     "translationOnly": "Solo traducción",
     "phonetic": "Pronunciación",
-    "pronounce": "Pronunciar"
+    "pronounce": "Pronunciar",
+    "sourceLanguage": "Idioma de la palabra que buscas",
+    "targetLanguage": "Idioma al que traducir",
+    "autoDetect": "Auto"
   },
   "history": {
     "title": "Historial",
@@ -110,6 +113,11 @@
     "version": "Versión {{version}}",
     "license": "Bajo licencia GPLv3",
     "madeBy": "Parte del suite CyberGems",
-    "shiftClickUnavailable": "Este gesto solo funciona en Windows."
+    "shiftClickUnavailable": "Este gesto solo funciona en Windows.",
+    "clickButton": "Botón del ratón",
+    "clickButtonLeft": "Izquierdo",
+    "clickButtonRight": "Derecho",
+    "clickCost": "La app consume ese clic, así que la aplicación de debajo no lo recibe. Con Derecho seleccionado, no se abrirá el menú de contexto de la app donde hagas clic.",
+    "selectSourceHint": "Seleccionar la palabra en la app de origen requiere soporte de accesibilidad; los navegadores y Office lo ofrecen, otras apps no."
   }
 }

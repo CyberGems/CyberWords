@@ -4,17 +4,19 @@ import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
+  Globe,
   History,
   Pin,
   PinOff,
   Search,
   Settings2,
-  Volume2,
   X,
 } from 'lucide-react';
 
 import { useTheme } from './hooks/useTheme';
+import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { TextField } from './components/TextField';
 import { LookupResult, langLabel } from './components/LookupResult';
 import { HistoryView } from './components/HistoryView';
@@ -31,12 +33,14 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
 
 const DEFAULT_SETTINGS: Settings = {
   ui_language: 'en',
+  source_language: 'auto',
   target_language: 'es',
   theme: 'cyberwords',
   lookup_shortcut: 'Ctrl+Shift+D',
   search_shortcut: 'Ctrl+Shift+F',
   shift_click_enabled: false,
-  shift_click_modifier: 'Shift',
+  shift_click_modifier: 'Alt',
+  shift_click_button: 'left',
   use_google_translate: true,
   use_mymemory: true,
   use_datamuse: true,
@@ -104,6 +108,7 @@ export default function App() {
       try {
         const result = await invoke<WordEntry>('lookup_word', {
           word: clean,
+          source: settings.source_language,
           target: settings.target_language,
         });
         setEntry(result);
@@ -113,7 +118,7 @@ export default function App() {
         setLoading(false);
       }
     },
-    [settings.target_language]
+    [settings.target_language, settings.source_language]
   );
 
   useEffect(() => {
@@ -216,21 +221,19 @@ export default function App() {
     setPinned((current) => !current);
   }, []);
 
-  // Pronunciation uses the entry's own source language when the providers
-  // detected one, so the accent matches the word.
-  const pronounceWord = useCallback(async () => {
-    const word = entry?.query ?? query;
-    if (!word.trim()) return;
-    const language = entry?.source_lang || settings.target_language;
+  // Speak anything: the headword in its own language, or the translation in
+  // the target language. The inline buttons pass what they need.
+  const pronounceText = useCallback(async (text: string, language: string) => {
+    if (!text.trim()) return;
     setSpeaking(true);
     try {
-      await invoke('pronounce', { text: word, language });
+      await invoke('pronounce', { text, language });
     } catch {
       /* the backend already fell back; nothing else to show */
     } finally {
       window.setTimeout(() => setSpeaking(false), 600);
     }
-  }, [entry, query, settings.target_language]);
+  }, []);
 
   const headerTitle = useMemo(() => {
     if (view === 'settings') return t('settings.title');
@@ -279,17 +282,6 @@ export default function App() {
           {view === 'lookup' && (
             <button
               type="button"
-              className={`icon-button${speaking ? 'is-active' : ''}`}
-              onClick={() => void pronounceWord()}
-              title={t('panel.pronounce')}
-              aria-label={t('panel.pronounce')}
-            >
-              <Volume2 size={12} />
-            </button>
-          )}
-          {view === 'lookup' && (
-            <button
-              type="button"
               className={`icon-button${pinned ? 'is-active' : ''}`}
               onClick={() => void togglePin()}
               title={pinned ? t('panel.unpin') : t('panel.pin')}
@@ -331,19 +323,21 @@ export default function App() {
 
       {/* Search bar --------------------------------------------------- */}
       {(view === 'search' || view === 'lookup') && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2">
-          <Search size={13} className="shrink-0 text-muted-foreground" />
-          <TextField
-            value={query}
-            onChange={setQuery}
-            placeholder={t('panel.lookupPlaceholder')}
-            className="search-input"
-            autoFocus={view === 'search'}
-            focusSignal={focusSignal}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void runLookup(query);
-            }}
-          />
+        <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-2 py-2">
+          <div className="search-box group px-2.5 py-1.5">
+            <Search size={14} className="search-icon mr-2 shrink-0" />
+            <TextField
+              value={query}
+              onChange={setQuery}
+              placeholder={t('panel.lookupPlaceholder')}
+              className="search-input"
+              autoFocus={view === 'search'}
+              focusSignal={focusSignal}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void runLookup(query);
+              }}
+            />
+          </div>
           {query && (
             <button
               type="button"
@@ -363,6 +357,44 @@ export default function App() {
         </div>
       )}
 
+      {/* Language pair ------------------------------------------------- */}
+      {(view === 'search' || view === 'lookup') && (
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-border/60 px-3 py-1.5">
+          <Globe size={10} className="shrink-0 text-muted-foreground/70" />
+          <select
+            value={settings.source_language}
+            onChange={(event) =>
+              void persistSettings({ ...settings, source_language: event.target.value })
+            }
+            aria-label={t('panel.sourceLanguage')}
+            title={t('panel.sourceLanguage')}
+            className="lang-select"
+          >
+            {SOURCE_LANGUAGES.map((language) => (
+              <option key={language.value} value={language.value}>
+                {language.value === 'auto' ? t('panel.autoDetect') : language.label}
+              </option>
+            ))}
+          </select>
+          <ArrowRight size={9} className="shrink-0 text-muted-foreground/50" />
+          <select
+            value={settings.target_language}
+            onChange={(event) =>
+              void persistSettings({ ...settings, target_language: event.target.value })
+            }
+            aria-label={t('panel.targetLanguage')}
+            title={t('panel.targetLanguage')}
+            className="lang-select"
+          >
+            {TARGET_LANGUAGES.map((language) => (
+              <option key={language.value} value={language.value}>
+                {language.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {/* Body --------------------------------------------------------- */}
       {view === 'lookup' && (
         <LookupResult
@@ -370,6 +402,8 @@ export default function App() {
           loading={loading}
           error={error}
           onTermClick={(term) => void copyTerm(term)}
+          onPronounce={(text, language) => void pronounceText(text, language)}
+          speaking={speaking}
         />
       )}
 
