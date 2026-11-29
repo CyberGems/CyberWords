@@ -7,6 +7,7 @@
 //! Everything is local except the provider requests the user triggers.
 
 pub mod capture;
+pub mod click_capture;
 pub mod database;
 pub mod error;
 pub mod lookup;
@@ -75,6 +76,14 @@ async fn save_settings(
         || previous.search_shortcut != settings.search_shortcut
     {
         shortcuts::reregister(&app, &settings);
+    }
+    if previous.shift_click_enabled != settings.shift_click_enabled
+        || previous.shift_click_modifier != settings.shift_click_modifier
+    {
+        click_capture::set_enabled(
+            settings.shift_click_enabled,
+            click_capture::ClickModifier::parse(&settings.shift_click_modifier),
+        );
     }
     let _ = app.emit("settings-changed", &settings);
     Ok(settings)
@@ -473,6 +482,37 @@ pub fn run_app() {
 
             shortcuts::register_all(app.handle(), &settings);
 
+            // The click hook is installed once and then toggled through
+            // settings, so enabling or disabling it never needs a restart.
+            let click_app = app.handle().clone();
+            if let Err(error) = click_capture::install(move |click| {
+                let handle = click_app.clone();
+                std::thread::spawn(move || {
+                    let captured = capture::capture_at(click.x, click.y);
+                    log::info!(
+                        "click capture ({} click) at ({},{}): word={:?} source={:?}",
+                        click.modifier,
+                        click.x,
+                        click.y,
+                        captured.word,
+                        captured.source
+                    );
+                    if captured.word.is_empty() {
+                        return;
+                    }
+                    if let Some(state) = handle.try_state::<AppState>() {
+                        *state.pending_capture.lock() = Some(captured.clone());
+                    }
+                    show_panel(&handle, "lookup");
+                    let _ = handle.emit("capture-word", &captured);
+                });
+            }) {
+                log::warn!("click capture unavailable: {error}");
+            }
+            click_capture::set_enabled(
+                settings.shift_click_enabled,
+                click_capture::ClickModifier::parse(&settings.shift_click_modifier),
+            );
             log::info!(
                 "startup: lookup={} search={} db={}",
                 settings.lookup_shortcut,

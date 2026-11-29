@@ -16,7 +16,11 @@ const LANGUAGES = [
   { value: 'es', label: 'Español' },
   { value: 'en', label: 'English' },
 ];
-const MODIFIERS = ['Shift', 'Ctrl', 'Alt'];
+// The hook supports exactly these three; the list drives what Settings offers.
+const MODIFIERS = ['Ctrl', 'Alt', 'Shift'];
+
+/** The click hook is Win32-only, so other platforms see why it is inert. */
+const isWindows = navigator.userAgent.includes('Windows');
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -247,6 +251,11 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
               ))}
             </div>
           </div>
+        )}
+        {settings.shift_click_enabled && !isWindows && (
+          <p className="pl-6 text-[10px] leading-snug text-destructive">
+            {t('settings.shiftClickUnavailable')}
+          </p>
         )}
         <Toggle
           checked={settings.pin_by_default}

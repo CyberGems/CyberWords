@@ -69,7 +69,7 @@ impl Default for Settings {
             lookup_shortcut: "Ctrl+Shift+D".into(),
             search_shortcut: "Ctrl+Shift+F".into(),
             shift_click_enabled: false,
-            shift_click_modifier: "Shift".into(),
+            shift_click_modifier: "Ctrl".into(),
             use_google_translate: true,
             use_mymemory: true,
             use_datamuse: true,
