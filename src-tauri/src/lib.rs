@@ -210,29 +210,46 @@ async fn place_panel(app: AppHandle, width: f64, height: f64) -> Result<()> {
 /// Place the panel near the pointer, flipping it when it would overflow the
 /// monitor work area. The cursor is kept just outside the panel so the word it
 /// points at stays visible while the panel is open.
+///
+/// Three details matter here, and getting any of them wrong misplaces the
+/// panel on a multi-monitor desk:
+///
+/// - The monitor is the one under the CURSOR, not the one under the window.
+///   `current_monitor()` follows the window, which is still at its previous
+///   position when the panel is being placed.
+/// - Each monitor reports its own scale factor. A 125% laptop beside a 100%
+///   external display has two different factors, and the panel must be sized
+///   on the factor of the monitor it is about to land on.
+/// - The bounds are the WORK AREA, so the panel does not slide under the
+///   taskbar or behind an auto-hide dock.
 fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
     let (cursor_x, cursor_y) = capture::cursor_position();
     let offset = 18.0;
 
-    let scale = window.scale_factor().unwrap_or(1.0);
+    // The monitor under the pointer, falling back to the window's own monitor
+    // and finally to a single 1920x1080 screen at 100%.
     let monitor = window
-        .current_monitor()
+        .app_handle()
+        .monitor_from_point(cursor_x as f64, cursor_y as f64)
         .ok()
         .flatten()
-        .map(|m| {
-            let pos = m.position();
-            let size = m.size();
-            (
-                pos.x as f64,
-                pos.y as f64,
-                size.width as f64,
-                size.height as f64,
-            )
-        })
-        .unwrap_or((0.0, 0.0, 1920.0 * scale, 1080.0 * scale));
+        .or_else(|| window.current_monitor().ok().flatten());
 
-    let (mx, my, mw, mh) = monitor;
-    // Panel extent in physical pixels, for the on-screen overflow test.
+    let (area_x, area_y, area_w, area_h, scale) = match monitor {
+        Some(monitor) => {
+            let area = monitor.work_area();
+            (
+                area.position.x as f64,
+                area.position.y as f64,
+                area.size.width as f64,
+                area.size.height as f64,
+                monitor.scale_factor(),
+            )
+        }
+        None => (0.0, 0.0, 1920.0, 1080.0, 1.0),
+    };
+
+    // Logical size arrives from the frontend; the work area is physical.
     let physical_width = width * scale;
     let physical_height = height * scale;
     let cx = cursor_x as f64;
@@ -241,18 +258,26 @@ fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
     let mut x = cx + offset;
     let mut y = cy + offset;
 
-    if x + physical_width > mx + mw {
+    // Flip horizontally when the panel would run off the right edge, and
+    // vertically when it would run off the bottom.
+    if x + physical_width > area_x + area_w {
         x = cx - physical_width - offset;
     }
-    if y + physical_height > my + mh {
+    if y + physical_height > area_y + area_h {
         y = cy - physical_height - offset;
     }
-    x = x.max(mx);
-    y = y.max(my);
 
-    // width/height arrive in logical (CSS) pixels while the cursor and monitor
-    // bounds are physical. Mixing them shrinks the panel on any display that
-    // is not at 100% scale, so the size is set on the logical scale.
+    // Clamp into the work area, never above the monitor's own origin: with a
+    // monitor to the left or above the primary one, that origin is negative.
+    x = x.max(area_x).min(area_x + area_w - physical_width).max(area_x);
+    y = y
+        .max(area_y)
+        .min(area_y + area_h - physical_height)
+        .max(area_y);
+
+    // Keep the size logical so the webview renders at the monitor's scale.
+    // The window may move to a monitor with a different DPI, so set the size
+    // after the position and let the shell re-clamp it.
     let _ = window.set_size(tauri::LogicalSize::new(width, height));
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
 }
@@ -264,8 +289,9 @@ fn show_panel(app: &AppHandle, mode: &str) {
         return;
     };
     log::info!("show_panel: mode={mode}");
-    // Start small; the frontend asks for the real size once it has content.
-    let _ = window.set_size(tauri::PhysicalSize::new(420, 300));
+    // Pre-size on the logical scale so the first frame is not a sliver. The
+    // frontend asks for the real size once it knows which view it renders.
+    let _ = window.set_size(tauri::LogicalSize::new(420.0, 300.0));
     position_panel(&window, 420.0, 300.0);
     let _ = window.show();
     let _ = window.set_focus();
