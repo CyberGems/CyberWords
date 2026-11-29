@@ -55,7 +55,10 @@ export function TextField({
       <input
         ref={inputRef}
         type="text"
-        className={`${className}${focused ? 'is-focused' : ''}`}
+        // The joining space matters: without it the caller's last class and
+        // the focus state fuse into one invalid token and the field loses its
+        // styling entirely.
+        className={focused ? `${className} is-focused` : className}
         value={value}
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
