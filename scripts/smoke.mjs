@@ -77,6 +77,18 @@ check('capture never looks up a whole title or field', () => {
   assert(/one_word\(&text\)/.test(source), 'MSAA fallback does not reject multi-word values');
 });
 
+check('click capture never leaves a half gesture', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/click_capture.rs'), 'utf8');
+  // Swallowing only the release left the source application with a mouse
+  // button it never saw come up: the selection followed the pointer and the
+  // panel stopped receiving hover. Both halves must belong to the lookup.
+  const down = source.slice(
+    source.indexOf('if message == down_msg'),
+    source.indexOf('if message == up_msg')
+  );
+  assert(/return LRESULT\(1\)/.test(down), 'the press is forwarded to the application');
+});
+
 check('the panel highlights the captured word in its source', () => {
   const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
   assert(app.includes('select_source_word'), 'App never asks the backend to highlight the word');

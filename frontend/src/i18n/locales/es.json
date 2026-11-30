@@ -90,7 +90,7 @@
     "shortcutInvalid": "Esa combinación no es válida aquí.",
     "shortcutTaken": "Otra aplicación ya usa esa combinación.",
     "shiftClick": "Buscar al hacer clic",
-    "shiftClickHint": "Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla. La app consume ese clic, así que la aplicación de debajo no lo recibe: Ctrl+clic deja de abrir enlaces en pestaña nueva, y Ctrl+rueda sigue haciendo zoom. Los clics sin modificador no se tocan.",
+    "shiftClickHint": "Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla. La app consume ese clic, la pulsación y su suelta, así que la aplicación de debajo no recibe nada y arrastrar con el modificador tampoco hace nada: Ctrl+clic deja de abrir enlaces en pestaña nueva, y Ctrl+rueda sigue haciendo zoom. Los clics sin modificador no se tocan.",
     "modifier": "Modificador",
     "pinByDefault": "Mantener el panel abierto hasta cerrarlo",
     "copyOnClick": "Copiar el término al hacer clic",

@@ -5,15 +5,20 @@
 //! is opt-in for a reason:
 //!
 //! A click that triggers a lookup is a click the application behind it never
-//! receives, because the hook swallows it. Verified on Windows 11 with Firefox:
-//! intercepting `mousedown` turns Ctrl+Click on a link into a click whose
-//! target is the document body, so the link does not open and the browser's
-//! own Ctrl+Click (open in new tab) is gone. That is the cost of the gesture,
-//! and the settings page states it.
+//! receives: the hook swallows the press as well as the release. Swallowing
+//! only the release left the application with a mouse button it never saw come
+//! up, so it kept the mouse captured, a text selection kept following the
+//! pointer, and every other window, the panel included, stopped receiving
+//! hover. Verified on Windows 11 with Firefox: intercepting `mousedown` turns
+//! Ctrl+Click on a link into a click whose target is the document body, so the
+//! link does not open and the browser's own Ctrl+Click (open in new tab) is
+//! gone. That is the cost of the gesture, and the settings page states it.
 //!
 //! Unmodified clicks are never swallowed, so normal use of every application is
-//! unaffected while the feature is on. Double-checks a click is not a drag
-//! either: the hook only fires on a press-release pair that stayed still.
+//! unaffected while the feature is on. A modifier-held press and its release
+//! belong to the lookup whole, so a drag with the modifier held does nothing:
+//! that is the price of never leaving an application with half a gesture. The
+//! hook still only fires a lookup for a press-release pair that stayed still.
 
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::OnceLock;
@@ -123,16 +128,6 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: windows::Win32::Foundati
     let info = &*(lparam.0 as *const MSLLHOOKSTRUCT);
     let message = wparam.0 as u32;
 
-    // Only the left button, and only when the chosen modifier is held.
-    let modifier_down = match MODIFIER.load(Ordering::Relaxed) {
-        1 => is_down(0x12), // VK_MENU
-        2 => is_down(0x10), // VK_SHIFT
-        _ => is_down(0x11), // VK_CONTROL
-    };
-    if !modifier_down {
-        return CallNextHookEx(None, code, wparam, lparam);
-    }
-
     let right = RIGHT_BUTTON.load(Ordering::Relaxed);
     let (down_msg, up_msg) = if right {
         (WM_RBUTTONDOWN, WM_RBUTTONUP)
@@ -141,19 +136,34 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: windows::Win32::Foundati
     };
 
     if message == down_msg {
+        // Only the configured button, and only when the chosen modifier is
+        // held. Checked at press time so the matching release is decided by
+        // `PRESSED`, not by whether the modifier is still down.
+        let modifier_down = match MODIFIER.load(Ordering::Relaxed) {
+            1 => is_down(0x12), // VK_MENU
+            2 => is_down(0x10), // VK_SHIFT
+            _ => is_down(0x11), // VK_CONTROL
+        };
+        if !modifier_down {
+            return CallNextHookEx(None, code, wparam, lparam);
+        }
         PRESS_X.store(info.pt.x, Ordering::Relaxed);
         PRESS_Y.store(info.pt.y, Ordering::Relaxed);
         PRESSED.store(true, Ordering::Relaxed);
-        // Do not swallow the press: the user may be starting a drag.
-        return CallNextHookEx(None, code, wparam, lparam);
+        // Swallow the press together with the release. Delivering only the
+        // press let the application start a drag it never saw end, which kept
+        // the mouse captured: the selection followed the pointer and no other
+        // window received hover.
+        return LRESULT(1);
     }
 
     if message == up_msg && PRESSED.swap(false, Ordering::Relaxed) {
         let dx = (info.pt.x - PRESS_X.load(Ordering::Relaxed)).abs();
         let dy = (info.pt.y - PRESS_Y.load(Ordering::Relaxed)).abs();
-        // A drag is a selection, not a lookup.
+        // The press was swallowed, so the release must be too, or the
+        // application would receive an up it never saw come down.
         if dx > 4 || dy > 4 {
-            return CallNextHookEx(None, code, wparam, lparam);
+            return LRESULT(1);
         }
         let modifier = match MODIFIER.load(Ordering::Relaxed) {
             1 => "Alt",

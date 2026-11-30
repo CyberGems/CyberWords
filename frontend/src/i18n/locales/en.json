@@ -90,7 +90,7 @@
     "shortcutInvalid": "That combination is not valid here.",
     "shortcutTaken": "Another app is already using that combination.",
     "shiftClick": "Look up on click",
-    "shiftClickHint": "Hold Ctrl, Alt or Shift and click a word to look it up. The app consumes that click, so the application underneath does not receive it: Ctrl+Click stops opening links in a new tab, and Ctrl+wheel still zooms. Unmodified clicks are untouched.",
+    "shiftClickHint": "Hold Ctrl, Alt or Shift and click a word to look it up. The app consumes that click, press and release alike, so the application underneath receives nothing and a modifier-held drag does nothing either: Ctrl+Click stops opening links in a new tab, and Ctrl+wheel still zooms. Unmodified clicks are untouched.",
     "modifier": "Modifier",
     "pinByDefault": "Keep the panel open until dismissed",
     "copyOnClick": "Copy a term when clicking it",
