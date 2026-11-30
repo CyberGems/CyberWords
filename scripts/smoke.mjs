@@ -68,6 +68,12 @@ check('capture cascade implements all three routes', () => {
   );
 });
 
+check('the panel highlights the captured word in its source', () => {
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  assert(app.includes('select_source_word'), 'App never asks the backend to highlight the word');
+  assert(/captured\.point/.test(app), 'highlight is not gated on the capture point');
+});
+
 // -- providers ----------------------------------------------------------
 check('providers use keyless endpoints only', () => {
   const source = fs.readFileSync(path.join(root, 'src-tauri/src/providers.rs'), 'utf8');

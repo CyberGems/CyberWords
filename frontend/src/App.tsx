@@ -137,6 +137,15 @@ export default function App() {
     setView('lookup');
     // The field must show what was captured, not the previous query.
     setQuery(captured.word);
+    // Keep the word highlighted in the application it came from, so the user
+    // sees exactly what was picked up. Only the UIA route reports a point;
+    // apps without a selectable range simply refuse and that is normal.
+    if (captured.point) {
+      const [x, y] = captured.point;
+      void invoke('select_source_word', { x, y }).catch(() => {
+        /* the source application may not support selection */
+      });
+    }
     void lookupRef.current(captured.word);
   }, []);
 
