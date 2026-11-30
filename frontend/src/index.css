@@ -301,6 +301,59 @@
     @apply ml-auto pl-4 text-[10px] tabular-nums;
     color: hsl(var(--muted-foreground));
   }
+
+  /* Tooltips ------------------------------------------------------------ */
+  /* The suite's glass card: the same treatment CyberPaste uses, driven by the
+     active theme's tokens so it matches the panel in every theme. */
+  .tooltip-card {
+    @apply fixed z-[200] rounded-lg px-2.5 py-1.5 text-[11px] font-semibold leading-tight;
+    background-color: hsl(var(--popover) / 0.97);
+    border: 1px solid rgba(var(--primary-rgb), 0.12);
+    color: hsl(var(--popover-foreground));
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.4),
+      0 0 3px rgba(var(--primary-rgb), 0.08);
+    backdrop-filter: blur(10px) saturate(150%);
+    max-width: calc(100vw - 16px);
+    white-space: nowrap;
+    pointer-events: none;
+    animation: tooltip-pop 0.14s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  .tooltip-arrow {
+    @apply absolute h-2 w-2 rotate-45;
+    background-color: hsl(var(--popover) / 0.97);
+    border: 1px solid rgba(var(--primary-rgb), 0.12);
+  }
+
+  /* Only the two edges that form the point stay visible. */
+  .tooltip-arrow--bottom {
+    border-right-color: transparent;
+    border-bottom-color: transparent;
+  }
+
+  .tooltip-arrow--top {
+    border-left-color: transparent;
+    border-top-color: transparent;
+  }
+
+  .tooltip-arrow--right {
+    border-bottom-color: transparent;
+    border-left-color: transparent;
+  }
+
+  .tooltip-arrow--left {
+    border-top-color: transparent;
+    border-right-color: transparent;
+  }
+
+  /* A tooltip that advertises a shortcut shows its chip on the same line. */
+  .tooltip-shortcut-key {
+    @apply ml-1 inline-flex items-center rounded px-1 py-px text-[10px] font-semibold tabular-nums;
+    border: 1px solid hsl(var(--popover-foreground) / 0.18);
+    background-color: hsl(var(--popover-foreground) / 0.08);
+    color: hsl(var(--popover-foreground));
+  }
 }
 
 @layer utilities {
@@ -313,6 +366,17 @@
   }
 
   @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes tooltip-pop {
     from {
       opacity: 0;
       transform: translateY(-2px);

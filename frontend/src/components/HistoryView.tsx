@@ -4,6 +4,7 @@ import { Bookmark, BookmarkCheck, Trash2 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import type { HistoryRow } from '../types';
 import { TextField } from './TextField';
+import { Tooltip } from './Tooltip';
 
 interface HistoryViewProps {
   onSelect: (word: string) => void;
@@ -103,25 +104,27 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
           className="search-input"
           autoFocus
         />
-        <button
-          type="button"
-          className={`icon-button${savedOnly ? 'is-active' : ''}`}
-          onClick={() => setSavedOnly((current) => !current)}
-          title={t('history.savedOnly')}
-          aria-label={t('history.savedOnly')}
-          aria-pressed={savedOnly}
-        >
-          <BookmarkCheck size={13} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          onClick={clearAll}
-          title={t('history.clearAll')}
-          aria-label={t('history.clearAll')}
-        >
-          <Trash2 size={13} />
-        </button>
+        <Tooltip label={t('history.savedOnly')}>
+          <button
+            type="button"
+            className={`icon-button${savedOnly ? 'is-active' : ''}`}
+            onClick={() => setSavedOnly((current) => !current)}
+            aria-label={t('history.savedOnly')}
+            aria-pressed={savedOnly}
+          >
+            <BookmarkCheck size={13} />
+          </button>
+        </Tooltip>
+        <Tooltip label={t('history.clearAll')}>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={clearAll}
+            aria-label={t('history.clearAll')}
+          >
+            <Trash2 size={13} />
+          </button>
+        </Tooltip>
       </div>
 
       <div className="scroll-area space-y-0.5">
@@ -155,25 +158,27 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
                 </span>
               </div>
             </button>
-            <button
-              type="button"
-              className={`icon-button shrink-0${row.saved ? 'is-active' : ''}`}
-              onClick={() => void toggleSaved(row)}
-              title={row.saved ? t('history.unsaveWord') : t('history.saveWord')}
-              aria-label={row.saved ? t('history.unsaveWord') : t('history.saveWord')}
-              aria-pressed={row.saved}
-            >
-              {row.saved ? <BookmarkCheck size={12} /> : <Bookmark size={12} />}
-            </button>
-            <button
-              type="button"
-              className="icon-button shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-              onClick={() => void deleteRow(row)}
-              title={t('history.deleteRow')}
-              aria-label={t('history.deleteRow')}
-            >
-              <Trash2 size={12} />
-            </button>
+            <Tooltip label={row.saved ? t('history.unsaveWord') : t('history.saveWord')}>
+              <button
+                type="button"
+                className={`icon-button shrink-0${row.saved ? 'is-active' : ''}`}
+                onClick={() => void toggleSaved(row)}
+                aria-label={row.saved ? t('history.unsaveWord') : t('history.saveWord')}
+                aria-pressed={row.saved}
+              >
+                {row.saved ? <BookmarkCheck size={12} /> : <Bookmark size={12} />}
+              </button>
+            </Tooltip>
+            <Tooltip label={t('history.deleteRow')}>
+              <button
+                type="button"
+                className="icon-button shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                onClick={() => void deleteRow(row)}
+                aria-label={t('history.deleteRow')}
+              >
+                <Trash2 size={12} />
+              </button>
+            </Tooltip>
           </div>
         ))}
       </div>

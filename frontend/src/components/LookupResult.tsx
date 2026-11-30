@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, BookOpen, Languages, Tag, Volume2 } from 'lucide-react';
 import type { WordEntry } from '../types';
+import { Tooltip } from './Tooltip';
 
 interface LookupResultProps {
   entry: WordEntry | null;
@@ -33,20 +34,21 @@ function SpeakButton({
 }) {
   if (!text.trim()) return null;
   return (
-    <button
-      type="button"
-      className={`inline-flex shrink-0 items-center justify-center rounded-md p-0.5 transition-colors${
-        active ? 'bg-primary/15 text-primary' : 'text-primary/70 hover:text-primary'
-      }`}
-      onClick={(event) => {
-        event.stopPropagation();
-        onPronounce(text, language);
-      }}
-      title={label}
-      aria-label={label}
-    >
-      <Volume2 size={13} />
-    </button>
+    <Tooltip label={label}>
+      <button
+        type="button"
+        className={`inline-flex shrink-0 items-center justify-center rounded-md p-0.5 transition-colors${
+          active ? 'bg-primary/15 text-primary' : 'text-primary/70 hover:text-primary'
+        }`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onPronounce(text, language);
+        }}
+        aria-label={label}
+      >
+        <Volume2 size={13} />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -121,14 +123,15 @@ export function LookupResult({
             {t('panel.translation')}
           </div>
           <div className="flex items-start gap-1.5 px-2 py-1">
-            <button
-              type="button"
-              onClick={() => onTermClick(entry.translation)}
-              className="min-w-0 text-left text-[15px] font-medium leading-snug transition-colors hover:text-primary"
-              title={t('panel.clickToCopy')}
-            >
-              {entry.translation}
-            </button>
+            <Tooltip label={t('panel.clickToCopy')}>
+              <button
+                type="button"
+                onClick={() => onTermClick(entry.translation)}
+                className="min-w-0 text-left text-[15px] font-medium leading-snug transition-colors hover:text-primary"
+              >
+                {entry.translation}
+              </button>
+            </Tooltip>
             <SpeakButton
               text={entry.translation}
               language={entry.target_lang}
@@ -166,7 +169,6 @@ export function LookupResult({
                     type="button"
                     className="term-chip"
                     onClick={() => onTermClick(term)}
-                    title={t('panel.clickToCopy')}
                   >
                     {term}
                   </button>
@@ -230,7 +232,6 @@ export function LookupResult({
                 type="button"
                 className="term-chip"
                 onClick={() => onTermClick(word)}
-                title={t('panel.clickToCopy')}
               >
                 {word}
               </button>
@@ -249,7 +250,6 @@ export function LookupResult({
                 type="button"
                 className="term-chip"
                 onClick={() => onTermClick(word)}
-                title={t('panel.clickToCopy')}
               >
                 {word}
               </button>

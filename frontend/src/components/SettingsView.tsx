@@ -4,6 +4,7 @@ import { Check, Copy, Trash2 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import type { Settings } from '../types';
 import { TextField } from './TextField';
+import { Tooltip } from './Tooltip';
 import { SOURCE_LANGUAGES } from '../data/languages';
 import { ContextMenu, useTextFieldContextMenu } from './ContextMenu';
 
@@ -387,15 +388,16 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
             <code className="min-w-0 flex-1 truncate rounded-md bg-input px-1.5 py-1 text-[10px]">
               {profilePath || '—'}
             </code>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => void copyPath()}
-              title={t('settings.copyPath')}
-              aria-label={t('settings.copyPath')}
-            >
-              {pathCopied ? <Check size={11} /> : <Copy size={11} />}
-            </button>
+            <Tooltip label={t('settings.copyPath')}>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => void copyPath()}
+                aria-label={t('settings.copyPath')}
+              >
+                {pathCopied ? <Check size={11} /> : <Copy size={11} />}
+              </button>
+            </Tooltip>
           </div>
         </div>
       </Section>

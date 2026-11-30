@@ -18,6 +18,7 @@ import {
 import { useTheme } from './hooks/useTheme';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { TextField } from './components/TextField';
+import { Tooltip } from './components/Tooltip';
 import { LookupResult, langLabel } from './components/LookupResult';
 import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
@@ -258,15 +259,16 @@ export default function App() {
       {/* Header ------------------------------------------------------- */}
       <header className="panel-header" data-tauri-drag-region="deep">
         {showBack && (
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => setView('search')}
-            title={t('common.back')}
-            aria-label={t('common.back')}
-          >
-            <ArrowLeft size={13} />
-          </button>
+          <Tooltip label={t('common.back')}>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setView('search')}
+              aria-label={t('common.back')}
+            >
+              <ArrowLeft size={13} />
+            </button>
+          </Tooltip>
         )}
 
         {view === 'lookup' && entry ? (
@@ -289,44 +291,48 @@ export default function App() {
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {view === 'lookup' && (
+            <Tooltip label={pinned ? t('panel.unpin') : t('panel.pin')}>
+              <button
+                type="button"
+                className={`icon-button${pinned ? 'is-active' : ''}`}
+                onClick={() => void togglePin()}
+                aria-label={pinned ? t('panel.unpin') : t('panel.pin')}
+                aria-pressed={pinned}
+              >
+                {pinned ? <Pin size={12} /> : <PinOff size={12} />}
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip label={t('history.title')}>
             <button
               type="button"
-              className={`icon-button${pinned ? 'is-active' : ''}`}
-              onClick={() => void togglePin()}
-              title={pinned ? t('panel.unpin') : t('panel.pin')}
-              aria-label={pinned ? t('panel.unpin') : t('panel.pin')}
-              aria-pressed={pinned}
+              className="icon-button"
+              onClick={() => setView('history')}
+              aria-label={t('history.title')}
             >
-              {pinned ? <Pin size={12} /> : <PinOff size={12} />}
+              <History size={12} />
             </button>
-          )}
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => setView('history')}
-            title={t('history.title')}
-            aria-label={t('history.title')}
-          >
-            <History size={12} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => setView('settings')}
-            title={t('settings.title')}
-            aria-label={t('settings.title')}
-          >
-            <Settings2 size={12} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => void invoke('hide_panel')}
-            title={t('common.close')}
-            aria-label={t('common.close')}
-          >
-            <X size={12} />
-          </button>
+          </Tooltip>
+          <Tooltip label={t('settings.title')}>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setView('settings')}
+              aria-label={t('settings.title')}
+            >
+              <Settings2 size={12} />
+            </button>
+          </Tooltip>
+          <Tooltip label={t('common.close')}>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => void invoke('hide_panel')}
+              aria-label={t('common.close')}
+            >
+              <X size={12} />
+            </button>
+          </Tooltip>
         </div>
       </header>
 
@@ -348,20 +354,21 @@ export default function App() {
             />
           </div>
           {query && (
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => {
-                setQuery('');
-                setEntry(null);
-                setError(null);
-                focusSearch();
-              }}
-              title={t('common.clear')}
-              aria-label={t('common.clear')}
-            >
-              <X size={11} />
-            </button>
+            <Tooltip label={t('common.clear')}>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => {
+                  setQuery('');
+                  setEntry(null);
+                  setError(null);
+                  focusSearch();
+                }}
+                aria-label={t('common.clear')}
+              >
+                <X size={11} />
+              </button>
+            </Tooltip>
           )}
         </div>
       )}
@@ -370,37 +377,39 @@ export default function App() {
       {(view === 'search' || view === 'lookup') && (
         <div className="flex shrink-0 items-center gap-1.5 border-b border-border/60 px-3 py-1.5">
           <Globe size={10} className="shrink-0 text-muted-foreground/70" />
-          <select
-            value={settings.source_language}
-            onChange={(event) =>
-              void persistSettings({ ...settings, source_language: event.target.value })
-            }
-            aria-label={t('panel.sourceLanguage')}
-            title={t('panel.sourceLanguage')}
-            className="lang-select"
-          >
-            {SOURCE_LANGUAGES.map((language) => (
-              <option key={language.value} value={language.value}>
-                {language.value === 'auto' ? t('panel.autoDetect') : language.label}
-              </option>
-            ))}
-          </select>
+          <Tooltip label={t('panel.sourceLanguage')}>
+            <select
+              value={settings.source_language}
+              onChange={(event) =>
+                void persistSettings({ ...settings, source_language: event.target.value })
+              }
+              aria-label={t('panel.sourceLanguage')}
+              className="lang-select"
+            >
+              {SOURCE_LANGUAGES.map((language) => (
+                <option key={language.value} value={language.value}>
+                  {language.value === 'auto' ? t('panel.autoDetect') : language.label}
+                </option>
+              ))}
+            </select>
+          </Tooltip>
           <ArrowRight size={9} className="shrink-0 text-muted-foreground/50" />
-          <select
-            value={settings.target_language}
-            onChange={(event) =>
-              void persistSettings({ ...settings, target_language: event.target.value })
-            }
-            aria-label={t('panel.targetLanguage')}
-            title={t('panel.targetLanguage')}
-            className="lang-select"
-          >
-            {TARGET_LANGUAGES.map((language) => (
-              <option key={language.value} value={language.value}>
-                {language.label}
-              </option>
-            ))}
-          </select>
+          <Tooltip label={t('panel.targetLanguage')}>
+            <select
+              value={settings.target_language}
+              onChange={(event) =>
+                void persistSettings({ ...settings, target_language: event.target.value })
+              }
+              aria-label={t('panel.targetLanguage')}
+              className="lang-select"
+            >
+              {TARGET_LANGUAGES.map((language) => (
+                <option key={language.value} value={language.value}>
+                  {language.label}
+                </option>
+              ))}
+            </select>
+          </Tooltip>
         </div>
       )}
 

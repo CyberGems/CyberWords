@@ -89,6 +89,14 @@ check('click capture never leaves a half gesture', () => {
   assert(/return LRESULT\(1\)/.test(down), 'the press is forwarded to the application');
 });
 
+check('tooltips use the shared glass card', () => {
+  const tooltip = fs.readFileSync(path.join(root, 'frontend/src/components/Tooltip.tsx'), 'utf8');
+  assert(tooltip.includes('role="tooltip"'), 'tooltip is not exposed to assistive technology');
+  const css = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
+  assert(css.includes('.tooltip-card'), 'tooltip glass card class is missing');
+  assert(css.includes('hsl(var(--popover)'), 'tooltip does not use the theme tokens');
+});
+
 check('the panel highlights the captured word in its source', () => {
   const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
   assert(app.includes('select_source_word'), 'App never asks the backend to highlight the word');
