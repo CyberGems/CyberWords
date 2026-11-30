@@ -167,9 +167,6 @@ export default function App() {
   }, [drainPendingCapture]);
 
   useEffect(() => {
-    const unlistenWord = listen<Capture>('capture-word', (event) => {
-      acceptCapture(event.payload);
-    });
     const unlistenFail = listen('capture-failed', () => {
       setView('search');
       setError(t('panel.noWordUnderCursor'));
@@ -184,11 +181,10 @@ export default function App() {
       }
     });
     return () => {
-      void unlistenWord.then((off) => off());
       void unlistenFail.then((off) => off());
       void unlistenMode.then((off) => off());
     };
-  }, [t, acceptCapture, drainPendingCapture]);
+  }, [t, drainPendingCapture]);
 
   // -- keyboard ----------------------------------------------------------
   useEffect(() => {

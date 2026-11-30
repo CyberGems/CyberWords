@@ -424,14 +424,14 @@ fn trigger_capture(app: &AppHandle) {
             show_panel(&handle, "search");
             return;
         }
-        // Publish the capture before showing the panel: a freshly created
-        // webview has no listeners yet, so it reads this on mount. The event
-        // still fires for an already-open panel.
+        // Publish the capture before showing the panel. Delivery goes through
+        // this slot only: a freshly created webview reads it on mount and an
+        // already-open one drains it on the panel-mode event, so the capture is
+        // accepted exactly once.
         if let Some(state) = handle.try_state::<AppState>() {
             *state.pending_capture.lock() = Some(captured.clone());
         }
         show_panel(&handle, "lookup");
-        let _ = handle.emit("capture-word", &captured);
     });
 }
 
@@ -520,7 +520,6 @@ pub fn run_app() {
                         *state.pending_capture.lock() = Some(captured.clone());
                     }
                     show_panel(&handle, "lookup");
-                    let _ = handle.emit("capture-word", &captured);
                 });
             }) {
                 log::warn!("click capture unavailable: {error}");
