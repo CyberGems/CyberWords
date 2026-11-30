@@ -346,14 +346,6 @@
     border-top-color: transparent;
     border-right-color: transparent;
   }
-
-  /* A tooltip that advertises a shortcut shows its chip on the same line. */
-  .tooltip-shortcut-key {
-    @apply ml-1 inline-flex items-center rounded px-1 py-px text-[10px] font-semibold tabular-nums;
-    border: 1px solid hsl(var(--popover-foreground) / 0.18);
-    background-color: hsl(var(--popover-foreground) / 0.08);
-    color: hsl(var(--popover-foreground));
-  }
 }
 
 @layer utilities {

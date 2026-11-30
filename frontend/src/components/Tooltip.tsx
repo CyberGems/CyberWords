@@ -220,12 +220,3 @@ export function Tooltip({
     </>
   );
 }
-
-/**
- * Hidden until it is needed: a tooltip that advertises a shortcut must show its
- * chip, so labels carry the combination in parentheses and this keeps it on the
- * same line as the text.
- */
-export function TooltipShortcut({ children }: { children: ReactNode }) {
-  return <kbd className="tooltip-shortcut-key">{children}</kbd>;
-}
