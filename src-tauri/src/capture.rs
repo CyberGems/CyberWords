@@ -83,15 +83,17 @@ pub fn one_word(raw: &str) -> Option<String> {
     Some(word)
 }
 
-/// Extract the word that contains `offset` inside a single line of text.
+/// Locate the word that contains `offset` inside a single line of text.
 ///
-/// `offset` may point at whitespace or punctuation when the cursor sits
-/// between words; in that case we walk outward a few characters to find the
-/// nearest word character, which is what a user means by "the word here".
-pub fn word_at_offset(line: &str, offset: usize) -> String {
+/// Returns the character range in the line, so the caller can both read the
+/// word and select it again. `offset` may point at whitespace or punctuation
+/// when the cursor sits between words; in that case it walks outward a few
+/// characters to the nearest word character, which is what a user means by
+/// "the word here".
+pub fn word_span_at_offset(line: &str, offset: usize) -> Option<(usize, usize)> {
     let chars: Vec<char> = line.chars().collect();
     if chars.is_empty() {
-        return String::new();
+        return None;
     }
     let is_word = |c: char| c.is_alphanumeric() || c == '\u{27}' || c == '\u{2019}' || c == '-';
 
@@ -108,10 +110,7 @@ pub fn word_at_offset(line: &str, offset: usize) -> String {
                 break;
             }
         }
-        match found {
-            Some(j) => i = j,
-            None => return String::new(),
-        }
+        i = found?;
     }
 
     let mut start = i;
@@ -122,6 +121,15 @@ pub fn word_at_offset(line: &str, offset: usize) -> String {
     while end < chars.len() && is_word(chars[end]) {
         end += 1;
     }
+    Some((start, end))
+}
+
+/// Extract the cleaned word that contains `offset` inside a single line.
+pub fn word_at_offset(line: &str, offset: usize) -> String {
+    let Some((start, end)) = word_span_at_offset(line, offset) else {
+        return String::new();
+    };
+    let chars: Vec<char> = line.chars().collect();
     clean_word(&chars[start..end].iter().collect::<String>())
 }
 
@@ -170,16 +178,16 @@ pub fn foreground_process() -> String {
 
 #[cfg(target_os = "windows")]
 mod win {
-    use super::{one_word, word_at_offset, Capture, CaptureSource};
+    use super::{clean_word, one_word, word_span_at_offset, Capture, CaptureSource};
     use std::time::Instant;
 
     use uiautomation::patterns::UITextPattern;
     use uiautomation::types::{Point as UiaPoint, TextUnit};
     use uiautomation::{UIAutomation, UIElement};
-    use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
+    use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
     use windows::Win32::Graphics::Gdi::ScreenToClient;
     use windows::Win32::UI::Controls::{
-        EM_CHARFROMPOS, EM_GETLINE, EM_LINEINDEX, EM_LINEFROMCHAR,
+        EM_CHARFROMPOS, EM_GETLINE, EM_LINEINDEX, EM_LINEFROMCHAR, EM_SETSEL,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClassNameW, SendMessageW, WindowFromPoint, WM_GETTEXTLENGTH,
@@ -233,14 +241,15 @@ mod win {
         None
     }
 
-    /// Route 2: classic Win32 edit controls, which expose no UIA TextPattern.
+    /// The classic edit control under `x,y` plus the global character range of
+    /// the word there. Capture and re-selection share it so both agree on the
+    /// word and on where it sits.
     ///
     /// `EM_CHARFROMPOS` expects the coordinates PACKED into lParam through
     /// MAKELPARAM, not a pointer to POINTL. Passing a pointer silently
     /// returns -1 for every point; this was verified against a self-hosted
     /// EDIT control before being used here.
-    pub fn via_edit_control(x: i32, y: i32) -> Option<Capture> {
-        let started = Instant::now();
+    fn edit_word_range(x: i32, y: i32) -> Option<(HWND, i32, i32, String)> {
         unsafe {
             let hwnd = WindowFromPoint(POINT { x, y });
             if hwnd.0.is_null() {
@@ -296,18 +305,53 @@ mod win {
             let line = String::from_utf16_lossy(&buffer[1..copied.min(buffer.len())]);
 
             let offset = (index - line_start).max(0) as usize;
-            let word = word_at_offset(&line, offset);
+            let (start, end) = word_span_at_offset(&line, offset)?;
+            let chars: Vec<char> = line.chars().collect();
+            let word = clean_word(&chars[start..end].iter().collect::<String>());
             if word.is_empty() {
                 return None;
             }
-            Some(Capture {
+            // The edit control indexes in UTF-16 units, so convert the prefix
+            // instead of assuming one unit per character.
+            let start_units: usize = chars[..start].iter().map(|c| c.len_utf16()).sum();
+            let end_units: usize = chars[..end].iter().map(|c| c.len_utf16()).sum();
+            Some((
+                hwnd,
+                line_start as i32 + start_units as i32,
+                line_start as i32 + end_units as i32,
                 word,
-                source: CaptureSource::Edit,
-                elapsed_ms: started.elapsed().as_millis(),
-                process: String::new(),
-                point: None,
-            })
+            ))
         }
+    }
+
+    /// Route 2: classic Win32 edit controls, which expose no UIA TextPattern.
+    pub fn via_edit_control(x: i32, y: i32) -> Option<Capture> {
+        let started = Instant::now();
+        let (_, _, _, word) = edit_word_range(x, y)?;
+        Some(Capture {
+            word,
+            source: CaptureSource::Edit,
+            elapsed_ms: started.elapsed().as_millis(),
+            process: String::new(),
+            // The range is known, so `EM_SETSEL` can re-select it later.
+            point: Some((x, y)),
+        })
+    }
+
+    /// Re-select the word in a classic edit control with `EM_SETSEL`.
+    pub fn select_edit_word_at(x: i32, y: i32) -> bool {
+        let Some((hwnd, start, end, _)) = edit_word_range(x, y) else {
+            return false;
+        };
+        unsafe {
+            SendMessageW(
+                hwnd,
+                EM_SETSEL,
+                Some(WPARAM(start as usize)),
+                Some(LPARAM(end as isize)),
+            );
+        }
+        true
     }
 
     /// Route 3: MSAA value or name. Last resort.
@@ -408,12 +452,13 @@ pub fn capture_at(_x: i32, _y: i32) -> Capture {
 ///   user sees.
 /// - Firefox: many text nodes expose no usable `TextPattern`, so nothing
 ///   happens.
-/// - Classic Win32 edit controls: no UIA range at all, so nothing to select.
+/// - Classic Win32 edit controls: no UIA range; the word is re-selected with
+///   `EM_SETSEL`, the control's own selection message.
 ///
 /// A `false` return means "the platform refused", not "the app broke", and the
 /// caller must treat it as normal.
 #[cfg(target_os = "windows")]
-pub fn select_word_at(x: i32, y: i32) -> bool {
+fn select_uia_word_at(x: i32, y: i32) -> bool {
     use uiautomation::types::{Point as UiaPoint, TextUnit};
     use uiautomation::UIAutomation;
 
@@ -434,6 +479,16 @@ pub fn select_word_at(x: i32, y: i32) -> bool {
         return false;
     }
     range.select().is_ok()
+}
+
+#[cfg(target_os = "windows")]
+pub fn select_word_at(x: i32, y: i32) -> bool {
+    // UIA-capable applications expose a selectable text range.
+    if select_uia_word_at(x, y) {
+        return true;
+    }
+    // Classic edit controls expose no range, so fall back to their own way.
+    win::select_edit_word_at(x, y)
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -501,6 +556,14 @@ mod tests {
         let line = "The serendipity of discovery";
         // Offset 15 is the space after "serendipity".
         assert_eq!(word_at_offset(line, 15), "serendipity");
+    }
+
+    #[test]
+    fn word_span_is_the_range_the_edit_route_selects() {
+        let line = "The serendipity of discovery";
+        assert_eq!(word_span_at_offset(line, 6), Some((4, 15)));
+        assert_eq!(word_span_at_offset(line, 15), Some((4, 15)));
+        assert_eq!(word_span_at_offset("", 0), None);
     }
 
     #[test]

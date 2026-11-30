@@ -89,6 +89,13 @@ check('click capture never leaves a half gesture', () => {
   assert(/return LRESULT\(1\)/.test(down), 'the press is forwarded to the application');
 });
 
+check('classic edit controls can be re-selected', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
+  // The edit route reports a point; without EM_SETSEL the panel would ask for
+  // a highlight the control can never paint.
+  assert(/EM_SETSEL/.test(source), 'edit captures cannot select their own word');
+});
+
 check('tooltips use the shared glass card', () => {
   const tooltip = fs.readFileSync(path.join(root, 'frontend/src/components/Tooltip.tsx'), 'utf8');
   assert(tooltip.includes('role="tooltip"'), 'tooltip is not exposed to assistive technology');
