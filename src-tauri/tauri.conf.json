@@ -18,6 +18,7 @@
         "minWidth": 340,
         "minHeight": 180,
         "resizable": true,
+        "maximizable": false,
         "fullscreen": false,
         "decorations": false,
         "transparent": true,

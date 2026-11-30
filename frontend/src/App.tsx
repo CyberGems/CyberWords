@@ -256,7 +256,7 @@ export default function App() {
   return (
     <div className="panel-surface select-none">
       {/* Header ------------------------------------------------------- */}
-      <header className="panel-header" data-tauri-drag-region>
+      <header className="panel-header" data-tauri-drag-region="deep">
         {showBack && (
           <button
             type="button"
