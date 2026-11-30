@@ -6,12 +6,16 @@
 //!
 //! 1. UI Automation `TextPattern` — browsers, Office, WinUI, Electron.
 //!    Returns the real word with its text range, so selection is exact.
+//!    The pattern is looked up on the element under the pointer and then on
+//!    its ancestors: a link or a bare text node exposes none of its own
+//!    while the document above it does.
 //! 2. Classic Win32 `Edit`/`RichEdit` — `EM_CHARFROMPOS`. Notepad, older
 //!    dialogs and anything built on raw common controls. Verified: UIA
 //!    reports no TextPattern for these, so this route is not optional.
 //! 3. MSAA `accValue`/`accName` — last resort for legacy accessibility
-//!    providers. Often returns a whole field instead of a word, so the
-//!    caller must treat it as a fallback and trim aggressively.
+//!    providers. It only knows an object's whole name, never the word under
+//!    the pointer, so a multi-word result is rejected rather than looked up
+//!    as if it were a word.
 //!
 //! Every route is best-effort: a failure returns `None` and the next one
 //! runs. Nothing here raises a dialog or blocks the caller for long.
@@ -62,6 +66,21 @@ pub fn clean_word(raw: &str) -> String {
     } else {
         String::new()
     }
+}
+
+/// Reduce provider text to a single word, or nothing.
+///
+/// No route here can say exactly which word the pointer is over when the
+/// provider answers with a whole value, so text that still contains
+/// whitespace is a field or a link label rather than the word that was
+/// clicked. Rejecting it lets the next route try, and if none succeeds the
+/// panel reports that no word was found instead of looking up a whole title.
+pub fn one_word(raw: &str) -> Option<String> {
+    let word = clean_word(raw);
+    if word.is_empty() || word.chars().count() > 64 || word.chars().any(char::is_whitespace) {
+        return None;
+    }
+    Some(word)
 }
 
 /// Extract the word that contains `offset` inside a single line of text.
@@ -151,12 +170,12 @@ pub fn foreground_process() -> String {
 
 #[cfg(target_os = "windows")]
 mod win {
-    use super::{clean_word, word_at_offset, Capture, CaptureSource};
+    use super::{one_word, word_at_offset, Capture, CaptureSource};
     use std::time::Instant;
 
     use uiautomation::patterns::UITextPattern;
     use uiautomation::types::{Point as UiaPoint, TextUnit};
-    use uiautomation::UIAutomation;
+    use uiautomation::{UIAutomation, UIElement};
     use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
     use windows::Win32::Graphics::Gdi::ScreenToClient;
     use windows::Win32::UI::Controls::{
@@ -170,15 +189,13 @@ mod win {
     pub fn via_uia(x: i32, y: i32) -> Option<Capture> {
         let started = Instant::now();
         let automation = UIAutomation::new().ok()?;
-        let element = automation.element_from_point(UiaPoint::new(x, y)).ok()?;
-        let pattern = element.get_pattern::<UITextPattern>().ok()?;
-        let range = pattern.get_range_from_point(UiaPoint::new(x, y)).ok()?;
+        let point = UiaPoint::new(x, y);
+        let element = automation.element_from_point(point).ok()?;
+        let pattern = text_pattern_at(&automation, &element)?;
+        let range = pattern.get_range_from_point(point).ok()?;
         range.expand_to_enclosing_unit(TextUnit::Word).ok()?;
         let text = range.get_text(-1).ok()?;
-        let word = clean_word(&text);
-        if word.is_empty() {
-            return None;
-        }
+        let word = one_word(&text)?;
         Some(Capture {
             word,
             source: CaptureSource::Uia,
@@ -188,6 +205,32 @@ mod win {
             // Babylon-style highlight possible.
             point: Some((x, y)),
         })
+    }
+
+    /// The text pattern that governs `element`, walking up the control view
+    /// when the element itself exposes none.
+    ///
+    /// A link is the common case: the pointer lands on a `Hyperlink`, which
+    /// carries no pattern of its own, while the document above it does. The
+    /// range from the same point still resolves to the word that was clicked,
+    /// which is what keeps a link label or a video title from being captured
+    /// whole.
+    pub fn text_pattern_at(automation: &UIAutomation, element: &UIElement) -> Option<UITextPattern> {
+        if let Ok(pattern) = element.get_pattern::<UITextPattern>() {
+            return Some(pattern);
+        }
+        let walker = automation.get_control_view_walker().ok()?;
+        let mut node = element.clone();
+        for _ in 0..8 {
+            let Ok(parent) = walker.get_parent(&node) else {
+                return None;
+            };
+            if let Ok(pattern) = parent.get_pattern::<UITextPattern>() {
+                return Some(pattern);
+            }
+            node = parent;
+        }
+        None
     }
 
     /// Route 2: classic Win32 edit controls, which expose no UIA TextPattern.
@@ -275,9 +318,11 @@ mod win {
 
         let started = Instant::now();
         unsafe {
-            // COM may already be initialised on this thread; both answers are
-            // acceptable and the matching uninit only matters for balance.
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            // COM may already be initialised on this thread with a different
+            // apartment model. Only an init this call performed can be
+            // balanced by CoUninitialize, so record the answer instead of
+            // uninitialising someone else's COM.
+            let initialised = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
             let mut accessible: Option<IAccessible> = None;
             let mut child = VARIANT::default();
             let mut result = None;
@@ -292,10 +337,10 @@ mod win {
                             text.push_str(&name.to_string());
                         }
                     }
-                    let word = clean_word(&text);
-                    // A single MSAA "word" longer than a phrase is really a
-                    // whole field; keep it only when it looks like a word.
-                    if !word.is_empty() && word.chars().count() <= 64 && !word.contains('\n') {
+                    // MSAA reports the whole name or value of an object, so a
+                    // value with whitespace is a link label or a field, not
+                    // the word under the pointer, and is not used.
+                    if let Some(word) = one_word(&text) {
                         result = Some(Capture {
                             word,
                             source: CaptureSource::Msaa,
@@ -306,7 +351,9 @@ mod win {
                     }
                 }
             }
-            CoUninitialize();
+            if initialised {
+                CoUninitialize();
+            }
             result
         }
     }
@@ -367,7 +414,6 @@ pub fn capture_at(_x: i32, _y: i32) -> Capture {
 /// caller must treat it as normal.
 #[cfg(target_os = "windows")]
 pub fn select_word_at(x: i32, y: i32) -> bool {
-    use uiautomation::patterns::UITextPattern;
     use uiautomation::types::{Point as UiaPoint, TextUnit};
     use uiautomation::UIAutomation;
 
@@ -378,28 +424,9 @@ pub fn select_word_at(x: i32, y: i32) -> bool {
     let Ok(element) = automation.element_from_point(point) else {
         return false;
     };
-
-    // The element under the pointer is often a bare text node; the pattern
-    // lives on the document above it.
-    let walker = automation.get_control_view_walker().ok();
-    let mut pattern = element.get_pattern::<UITextPattern>().ok();
-    let mut node = element.clone();
-    let mut depth = 0;
-    while pattern.is_none() && depth < 6 {
-        let Some(walker) = walker.as_ref() else {
-            break;
-        };
-        let Ok(parent) = walker.get_parent(&node) else {
-            break;
-        };
-        pattern = parent.get_pattern::<UITextPattern>().ok();
-        node = parent;
-        depth += 1;
-    }
-    let Some(pattern) = pattern else {
+    let Some(pattern) = win::text_pattern_at(&automation, &element) else {
         return false;
     };
-
     let Ok(range) = pattern.get_range_from_point(point) else {
         return false;
     };
@@ -447,6 +474,17 @@ mod tests {
         assert_eq!(clean_word("don't"), "don't");
         assert_eq!(clean_word("well-known"), "well-known");
         assert_eq!(clean_word("don\u{2019}t"), "don\u{2019}t");
+    }
+
+    #[test]
+    fn one_word_rejects_whole_titles_and_fields() {
+        // A provider that cannot point at the word returns the whole label;
+        // that must never become the query.
+        assert_eq!(one_word("Rick Astley - Never Gonna Give You Up"), None);
+        assert_eq!(one_word("first\nsecond"), None);
+        assert_eq!(one_word("serendipity,"), Some("serendipity".into()));
+        assert_eq!(one_word("don't"), Some("don't".into()));
+        assert_eq!(one_word("   "), None);
     }
 
     #[test]

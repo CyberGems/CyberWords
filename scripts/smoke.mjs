@@ -68,6 +68,15 @@ check('capture cascade implements all three routes', () => {
   );
 });
 
+check('capture never looks up a whole title or field', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
+  // Links expose no TextPattern of their own; without walking up to the
+  // document the UIA route falls through to MSAA, which returns the whole
+  // link label (a video title, for example).
+  assert(source.includes('text_pattern_at'), 'UIA route does not walk up to the owning pattern');
+  assert(/one_word\(&text\)/.test(source), 'MSAA fallback does not reject multi-word values');
+});
+
 check('the panel highlights the captured word in its source', () => {
   const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
   assert(app.includes('select_source_word'), 'App never asks the backend to highlight the word');
