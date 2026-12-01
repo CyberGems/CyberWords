@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/CyberGems/CyberWords/releases"><img src="https://img.shields.io/badge/Descargar%20latest%20pre--release-0891B2?style=for-the-badge" alt="Descargar la última pre-release de CyberWords" /></a>
+  <a href="https://github.com/CyberGems/CyberWords/releases"><img src="https://img.shields.io/badge/%C3%9Altima%20pre--release-0891B2?style=for-the-badge" alt="Descargar la última pre-release de CyberWords" /></a>
   <a href="https://github.com/CyberGems/CyberWords/releases"><img src="https://img.shields.io/badge/Todas%20las%20versiones-30363D?style=for-the-badge&logo=github&logoColor=white" alt="Todas las versiones" /></a>
 </p>
 
