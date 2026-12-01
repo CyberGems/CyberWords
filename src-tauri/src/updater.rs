@@ -86,14 +86,13 @@ fn emit_status(app: &AppHandle, status: Option<&UpdateStatusPayload>) {
     let _ = app.emit("update:status", status);
 }
 
-// Both helpers are only reachable from the real check; the portable edition
-// short-circuits before it reads a preference.
+// Only the real check reads this preference; the portable edition
+// short-circuits before it gets that far.
 #[cfg(not(feature = "portable"))]
 fn auto_check_enabled(app: &AppHandle) -> bool {
     app.state::<AppState>().settings.lock().auto_check_updates
 }
 
-#[cfg(not(feature = "portable"))]
 fn skipped_version(app: &AppHandle) -> String {
     app.state::<AppState>()
         .settings
@@ -121,6 +120,81 @@ pub fn dismiss_update_notice(app: AppHandle, version: String, phase: Phase) {
     }
 }
 
+/// The version worth advertising in the tray menu, if any.
+///
+/// A version the user asked to skip is deliberately absent: the tray is the
+/// quiet channel, and it must respect the same preference as the notice. A
+/// notice dismissed with "Later" still appears here, because closing the
+/// panel is not the same as refusing the update.
+pub fn tray_update_version(app: &AppHandle) -> Option<String> {
+    let state = app.state::<UpdaterState>();
+    let pending = lock_or_recover(&state.pending);
+    let version = pending.as_ref()?.status.version.clone();
+    if skipped_version(app) == version {
+        return None;
+    }
+    Some(version)
+}
+
+/// Open the notice in the panel, marking the check as user-driven so a version
+/// on the skip list is shown anyway when the user asks for it.
+#[tauri::command]
+pub fn open_update_notice(app: AppHandle) -> Result<(), String> {
+    {
+        let state = app.state::<UpdaterState>();
+        let mut pending = lock_or_recover(&state.pending);
+        let pending = pending.as_mut().ok_or("No update is pending.")?;
+        pending.status.manual = true;
+        pending.status.dismissed = false;
+        emit_status(&app, Some(&pending.status));
+    }
+    crate::show_panel(&app, "update");
+    Ok(())
+}
+
+/// The tray entry: open the notice when a version is known, otherwise check
+/// first and show whatever the check found.
+pub fn handle_tray_update(app: &AppHandle) {
+    if tray_update_version(app).is_some() {
+        if let Err(message) = open_update_notice(app.clone()) {
+            error!("Updater: could not open the notice: {message}");
+        }
+        return;
+    }
+
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(message) = run_check(&handle, false).await {
+            error!("Updater: manual check failed: {message}");
+        }
+        crate::refresh_tray_menu(&handle);
+        crate::show_panel(&handle, "update");
+    });
+}
+
+#[tauri::command]
+pub fn open_release_page(app: AppHandle, version: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = format!("https://github.com/CyberGems/CyberWords/releases/tag/v{version}");
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|error| error.to_string())
+}
+
+/// Runs after startup without touching the UI: it only warms the state and the
+/// tray menu, so a background check never steals focus from what the user is
+/// doing in another application.
+pub async fn run_background_check(app: AppHandle) {
+    if cfg!(feature = "portable") {
+        return;
+    }
+    match run_check(&app, true).await {
+        Ok(_) => {}
+        Err(message) => log::info!("Updater: background check skipped: {message}"),
+    }
+    crate::refresh_tray_menu(&app);
+}
+
 /// Persist "don't tell me about this version again" and hide the notice.
 #[tauri::command]
 pub fn skip_update(app: AppHandle, version: String) -> Result<(), String> {
@@ -141,6 +215,8 @@ pub fn skip_update(app: AppHandle, version: String) -> Result<(), String> {
         pending.status.manual = false;
         emit_status(&app, Some(&pending.status));
     }
+    drop(pending);
+    crate::refresh_tray_menu(&app);
     Ok(())
 }
 
@@ -151,7 +227,13 @@ pub struct CheckResult {
 
 #[tauri::command]
 pub async fn check_for_updates(app: AppHandle, background: bool) -> Result<CheckResult, String> {
-    timeout(CHECK_TIMEOUT, perform_check(&app, background))
+    let result = run_check(&app, background).await;
+    crate::refresh_tray_menu(&app);
+    result
+}
+
+pub async fn run_check(app: &AppHandle, background: bool) -> Result<CheckResult, String> {
+    timeout(CHECK_TIMEOUT, perform_check(app, background))
         .await
         .map_err(|_| "The update check timed out.".to_string())?
         .inspect_err(|message| error!("Updater: check failed: {message}"))

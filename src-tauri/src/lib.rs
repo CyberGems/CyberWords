@@ -339,7 +339,7 @@ fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
 }
 
 /// Show the panel and tell the frontend which mode to run.
-fn show_panel(app: &AppHandle, mode: &str) {
+pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         log::error!("show_panel: window {MAIN_WINDOW} not found");
         return;
@@ -358,20 +358,50 @@ fn show_panel(app: &AppHandle, mode: &str) {
 // Tray
 // ---------------------------------------------------------------------------
 
-fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+/// Builds the tray menu. The update entry is the only item whose label changes:
+/// it advertises the version that is actually waiting instead of a generic
+/// "check", which is the whole point of having it in the tray at all.
+fn build_menu(app: &AppHandle, update_version: Option<&str>) -> tauri::Result<Menu<tauri::Wry>> {
     let lookup = MenuItem::with_id(app, "lookup", "Look up word under cursor", true, None::<&str>)?;
     let search = MenuItem::with_id(app, "search", "Search a word…", true, None::<&str>)?;
     let settings_item = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let update_label = match update_version {
+        Some(version) => format!("Update to v{version}"),
+        None => "Check for updates…".to_string(),
+    };
+    let update_item = MenuItem::with_id(app, "update", update_label, true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit CyberWords", true, None::<&str>)?;
-    let items: [&dyn tauri::menu::IsMenuItem<_>; 5] = [
+    let items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
         &lookup,
         &search,
         &settings_item,
+        &update_item,
         &separator,
         &quit,
     ];
-    let menu = Menu::with_items(app, &items)?;
+    Menu::with_items(app, &items)
+}
+
+/// Replaces the tray menu in place after the update state changes.
+pub(crate) fn refresh_tray_menu(app: &AppHandle) {
+    let version = updater::tray_update_version(app);
+    let menu = match build_menu(app, version.as_deref()) {
+        Ok(menu) => menu,
+        Err(error) => {
+            log::warn!("tray menu: could not build: {error}");
+            return;
+        }
+    };
+    if let Some(tray) = app.tray_by_id("main") {
+        if let Err(error) = tray.set_menu(Some(menu)) {
+            log::warn!("tray menu: could not apply: {error}");
+        }
+    }
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = build_menu(app, updater::tray_update_version(app).as_deref())?;
 
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("CyberWords")
@@ -381,6 +411,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "lookup" => trigger_capture(app),
             "search" => show_panel(app, "search"),
             "settings" => show_panel(app, "settings"),
+            "update" => updater::handle_tray_update(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -542,6 +573,15 @@ pub fn run_app() {
                 db_path.display()
             );
             build_tray(app.handle())?;
+
+            // The check runs after the window and the tray exist, and it never
+            // opens anything: a background result only changes the tray label.
+            let update_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                updater::run_background_check(update_handle).await;
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -570,6 +610,8 @@ pub fn run_app() {
             updater::install_update,
             updater::dismiss_update_notice,
             updater::skip_update,
+            updater::open_update_notice,
+            updater::open_release_page,
         ])
         .run(tauri::generate_context!())
         .expect("error while running CyberWords");
