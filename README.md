@@ -1,57 +1,114 @@
-# CyberWords
+<p align="center">
+  English · <a href="./README.es.md">Español</a>
+</p>
 
-**Look up the word under your cursor, anywhere in Windows.**
+<p align="center">
+  <a href="https://github.com/CyberGems/CyberWords">
+    <img src="https://raw.githubusercontent.com/CyberGems/CyberWords/master/frontend/public/icon.png" width="110" alt="CyberWords logo" />
+  </a>
+</p>
 
-CyberWords is a lightweight desktop dictionary and translator. Point at a word in any application, press a shortcut, and get its definition, translation, synonyms and antonyms in a small panel next to the pointer. No account, no telemetry, no bundled word lists to update: it queries free public services and caches the answers locally.
+<p align="center">
+  <a href="https://github.com/CyberGems/CyberWords/releases"><img src="https://img.shields.io/badge/Download%20v0.1.0%20pre--release-0891B2?style=for-the-badge" alt="Download latest CyberWords pre-release" /></a>
+  <a href="https://github.com/CyberGems/CyberWords/releases"><img src="https://img.shields.io/badge/All%20releases-30363D?style=for-the-badge&logo=github&logoColor=white" alt="All releases" /></a>
+</p>
 
-Part of the [CyberGems](https://cybergems.org) suite.
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-2563EB?style=flat-square" alt="Windows 10 and 11" />
+  <img src="https://img.shields.io/badge/Framework-Tauri%202.x-334155?style=flat-square&logo=tauri&logoColor=white" alt="Framework: Tauri 2" />
+  <img src="https://img.shields.io/badge/License-GPL--3.0-334155?style=flat-square" alt="License: GPL-3.0" />
+  <a href="https://github.com/CyberGems/CyberWords/wiki"><img src="https://img.shields.io/badge/Wiki-Documentation-334155?style=flat-square&logo=gitbook&logoColor=white" alt="Wiki" /></a>
+  <a href="https://github.com/CyberGems/CyberWords/blob/master/CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-475569?style=flat-square" alt="Changelog" /></a>
+</p>
 
-## Why it exists
+---
 
-Babylon had the right idea: translation and definitions available from any window, without switching apps. It died, and its local dictionary model died with it. CyberWords keeps the interaction and changes the backend: free online services behind a cached layer, so a word you looked up once is instant afterwards and still readable when a provider is down.
+<div align="center">
 
-## How capture works
+### Look up the word under your cursor, anywhere in Windows.
 
-Windows exposes text through several unrelated mechanisms, and no single one covers every application. CyberWords tries them in order:
+</div>
 
-1. **UI Automation `TextPattern`**: browsers, Office, WinUI, Electron and Chromium-based apps. Returns the exact word with its text range. Measured at 5 to 40 ms.
-2. **Classic Win32 edit controls** through `EM_CHARFROMPOS`: Notepad, older dialogs, anything on raw common controls. These expose no UIA text pattern at all, so this route is not optional. Measured at 1 ms.
-3. **MSAA `accValue` / `accName`**: last resort for legacy providers. May return a whole field instead of a word, so it is treated as low confidence.
+---
 
-If all three fail, the panel still opens with the search field and says what happened, instead of appearing to do nothing.
+## 📑 Table of Contents
 
-The panel is a borderless, always-on-top window placed next to the cursor, on the monitor the cursor is on, and flipped when it would overflow that monitor's work area. Multi-monitor desks with mixed scale factors are handled per monitor. It never steals focus from the app you were reading.
+- [👋 Introduction](#-introduction)
+- [🖼️ Screenshots](#️-screenshots)
+- [📖 Why CyberWords?](#-why-cyberwords)
+- [✨ Key Features](#-key-features)
+- [⬇️ Installation](#️-installation)
+- [🧭 Using the App](#-using-the-app)
+- [🛠️ Tech Stack & Architecture](#️-tech-stack--architecture)
+- [⌨️ Keyboard Shortcuts](#️-keyboard-shortcuts)
+- [❤️ Donate](#️-donate)
+- [📄 License](#-license)
+- [❓ FAQ](#-faq)
+- [🔗 See also](#-see-also)
 
-## Pronunciation
+<details>
+<summary><strong>🔗 Related links (outside this README)</strong></summary>
 
-Press the speaker button to hear the word. Two routes, in order:
+- 🌐 [CyberWords on GitHub](https://github.com/CyberGems/CyberWords) — source code, issues and release notes
+- 📚 [Documentation & FAQ — Wiki](https://github.com/CyberGems/CyberWords/wiki) — troubleshooting and deep dives
+- 💾 [Releases](https://github.com/CyberGems/CyberWords/releases) — installers, portable build and changelog
+- 🟣 [CyberGems suite](https://github.com/CyberGems) — all open-source apps
 
-1. **Google Translate TTS**, the same keyless endpoint the web translator uses. It returns a real MP3 in the target accent, which is what a learner wants.
-2. **Windows system voices** when the network is down or the endpoint refuses, so pronunciation still works offline.
+</details>
 
-WebView2's own `speechSynthesis` is deliberately avoided: on Windows it speaks an utterance twice once a voice is assigned.
+---
 
-## Visual reference
+## 👋 Introduction
 
-When a word is captured from another application, CyberWords selects it there
-through UI Automation, so the word stays highlighted while the panel is open.
-That is the Babylon behaviour: you always see what was picked up.
+Point at a word in any Windows application, press a shortcut, and get its definition, translation, synonyms and antonyms in a small panel next to the pointer. CyberWords is a lightweight desktop dictionary and translator with no account, no telemetry and no bundled word lists to update: it asks free public services and caches the answers locally. Built with **Tauri 2** and **React**.
 
-The highlight depends on the source application supporting accessible text
-ranges. It works in Chromium and Edge (verified on screen). Firefox often
-exposes its text without a selectable range, and classic Win32 controls have no
-range at all, so those simply keep no highlight. Nothing fails or reports an
-error in that case.
+*Free and open source (GPLv3): no ads, no analytics and no cloud collection. Automatic update checks only contact GitHub, and lookups go only to the source that answers them.*
 
-## Click to capture (opt-in)
+- **Privacy:** see [PRIVACY.md](PRIVACY.md). Only the word you look up leaves your machine, and only to the service chosen for that answer.
 
-Hold Ctrl, Alt or Shift and click a word to look it up, the way Babylon did it. **Alt is the default** because Ctrl+Click and Shift+Click already mean something in browsers and editors; Ctrl, Alt and Shift, plus left or right button, are all selectable.
+---
 
-This is opt-in because the gesture has a real cost, verified on Windows 11: a click that triggers a lookup is a click the application behind it never receives. With Ctrl selected, Ctrl+Click on a link no longer opens it in a new tab, because the hook consumes the click. Unmodified clicks are never touched, and a press-release pair that moved more than a few pixels is treated as a drag and ignored, so selections keep working.
+<!-- Screenshots: pending the bilingual EN/ES gallery in the capture plan at https://github.com/CyberGems/CyberGems.github.io/blob/main/docs/screenshots.md — replace the blockquote, keep this heading and the TOC entry. -->
 
-If that trade is not worth it, the global shortcut reaches the same result with no interference.
+## 🖼️ Screenshots
 
-## Sources
+> Coming soon...
+
+---
+
+## 📖 Why CyberWords?
+
+Babylon had the right idea: definitions and translations available from any window, without switching apps. It died, and its local dictionary model died with it. CyberWords keeps the interaction and changes the backend — free services behind a local cache, so a word you looked up once is instant afterwards and still readable when a provider is down.
+
+| Need | Solution |
+|---|---|
+| Look up a word without leaving your app | Global shortcut reads the word under the pointer and opens a panel beside it |
+| Read a real answer, not just a translation | One card with part of speech, definitions, examples, synonyms and antonyms |
+| Work in more than one language | Translation in both directions, in English and Spanish |
+| Stay offline when a provider fails | 30-day local cache and a searchable history |
+| Keep control of your data | No account, no telemetry, every source can be switched off |
+
+---
+
+## ✨ Key Features
+
+### Capture
+
+Windows exposes text through several unrelated mechanisms, and no single one covers every application. CyberWords tries them in order: **UI Automation `TextPattern`** for browsers, Office, WinUI and Electron apps (5–40 ms), **classic Win32 edit controls** through `EM_CHARFROMPOS` for Notepad and older dialogs (1 ms), and **MSAA `accValue` / `accName`** as a last resort for legacy providers. If all three fail, the panel still opens with the search field and explains what happened.
+
+The panel is borderless, always on top, placed next to the cursor on the monitor it is on, and flipped when it would overflow that monitor's work area. It never steals focus from the app you were reading. When the source app supports accessible text ranges, the captured word stays highlighted there while the panel is open.
+
+Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. This is opt-in (**Alt** is the default) because the app consumes that click: with Ctrl selected, Ctrl+Click no longer opens a link in a new tab. Unmodified clicks are never touched, and a drag is ignored.
+
+### Answers
+
+- Dictionary card with part of speech, candidate translations, reverse translations, definitions and examples.
+- Synonyms and antonyms as clickable chips; a term is copied with one click.
+- Phonetic transcription and pronunciation, with Google Translate TTS first and Windows system voices as the offline fallback.
+- Search field for words that cannot be captured from the source app.
+- Interface in English and Spanish, with CyberWords, Gray and Light themes plus System.
+
+### Sources
 
 All of them are free and keyless, so the app works the moment it is installed.
 
@@ -63,67 +120,195 @@ All of them are free and keyless, so the app works the moment it is installed.
 | Definitions (other languages) | Wiktionary REST | Content is CC BY-SA |
 | Synonyms and antonyms | Datamuse | English |
 
-Every lookup is stored in a local SQLite cache for 30 days and in a searchable history you can prune. Nothing is sent anywhere except the word you asked about, and only to the service that answers it. CyberWords has no backend of its own.
+### History and data
 
-## Features
+Every lookup is stored in a local SQLite cache for 30 days and in a searchable history you can prune and filter, with saved words that survive history trims. You can set the number of entries to keep and clear the cache or the history from Settings. Nothing is sent anywhere except the word you asked about, and only to the service that answers it.
 
-- Global shortcut to capture the word under the pointer, and a second one to open a search field
-- Shortcuts are configurable, and the app refuses to save a combination another app already holds
-- Dictionary card with part of speech, candidate translations, reverse translations, definitions and examples
-- Synonyms and antonyms as clickable chips
-- Phonetic transcription when the source provides it
-- Compact panel UI modelled on CyberPaste's Compact mode: one header, one search line, dense result list
-- Searchable history with saved words that survive history trims
-- Three themes: CyberWords (default), Gray and Light, plus System
-- Interface in English and Spanish
-- Tray icon with quick actions; singleton instance
-- Portable build through the `portable` Cargo feature
+See [How Do You Use CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use) for everyday examples, and the [wiki](https://github.com/CyberGems/CyberWords/wiki) for the full guides.
 
-## Keyboard
+---
 
-| Action | Default |
-|---|---|
-| Look up the word under the cursor | `Ctrl+Shift+D` |
-| Open the search panel | `Ctrl+Shift+F` |
+## ⬇️ Installation
 
-Local actions stay on one modifier plus a key by suite convention; the two defaults are global hotkeys because they must work while another app has focus. Both are configurable in Settings.
+### 📥 Download
 
-## Install
+Download `CyberWords_{version}_x64-setup.exe` from the [release list](https://github.com/CyberGems/CyberWords/releases). CyberWords is 0.x, so releases are marked as **pre-release** and the release list is the reliable place to find the newest build. SHA-256 checksums are published as `SHA256SUMS.txt` alongside the installer. Only the x64 NSIS setup and the portable ZIP are published.
 
-Download the setup from [GitHub Releases](https://github.com/CyberGems/CyberWords/releases): `CyberWords_{version}_x64-setup.exe`. Only the x64 NSIS setup and the portable ZIP are published. Releases are marked as pre-release while the app is 0.x, so the release list is the reliable place to find the newest build.
+### Install
 
-The portable build keeps its profile in a `data` folder beside the executable and never changes Windows autostart.
+1. Download and run the installer.
+2. Start CyberWords from the Start menu; it stays in the system tray.
+3. Point at a word in any application and press `Ctrl+Shift+D`.
 
-## Build
+This release targets **Windows 10 and Windows 11, 64-bit**, with the WebView2 runtime (included in both by default).
 
-Requirements: Node 20+, Rust 1.80+, and the WebView2 runtime (present on Windows 10 and 11 by default).
+### 💼 Portable Edition
+
+Download the portable ZIP, unpack it into any folder and run `CyberWords.exe`. Its profile lives in a `data` folder beside the executable, so the whole setup travels on a USB stick. The portable build never changes Windows autostart and downloads updates by hand from [Releases](https://github.com/CyberGems/CyberWords/releases).
+
+### 🛡️ Windows SmartScreen
+
+The installer is not Authenticode-signed, so Windows may show a SmartScreen warning the first time you run it. That is expected for an unsigned executable, and the source is public so you can inspect exactly what it does.
+
+<details>
+<summary><strong>See how to run the installer (step by step)</strong></summary>
+
+1. Run `CyberWords_0.1.0_x64-setup.exe`. Windows may show the blue "Windows protected your PC" dialog.
+2. Click the small **More info** link; the expanded dialog shows the installer name.
+3. Click **Run anyway**. The installer starts normally.
+
+You can verify the file independently: compare its SHA-256 with the release, scan it on VirusTotal, or build it from source. More details: [SmartScreen guide on the website](https://cybergems.org/download#smartscreen).
+
+</details>
+
+---
+
+## 🧭 Using the App
+
+CyberWords starts in the system tray; no main window opens on launch.
+
+1. Point at a word in the app you are reading and press `Ctrl+Shift+D` to open the panel beside the pointer.
+2. Type a word in the panel's search field when capture is not available, and choose the target language there.
+3. Open **History** to revisit or save a lookup, or **Settings** to change languages, sources, shortcuts and the theme.
+
+Capture depends on the source app exposing text through accessibility; terminals, games and canvas-drawn text have no such tree, so the panel opens with the search field instead. An elevated app cannot be read unless CyberWords also runs elevated. See [How Do You Use CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use) for everyday examples and the full guide.
+
+---
+
+## 🛠️ Tech Stack & Architecture
+
+### Requirements
+
+- Windows 10 or Windows 11, 64-bit
+- [Node.js](https://nodejs.org/) 20 LTS or newer, with npm
+- [Rust](https://www.rust-lang.org/) 1.80 or newer
+- WebView2 runtime (present on Windows 10 and 11 by default)
+
+### Install and run
 
 ```bash
 npm install
 npm run tauri dev        # develop with hot reload
-npm run tauri build      # NSIS installer + updater artifacts
+npm run tauri build      # NSIS installer plus updater artifacts
 ```
 
-Checks:
+### Checks
 
-```bash
-npm run format:check     # Prettier
-npm run i18n:check       # translation key parity
-node scripts/smoke.mjs   # fast invariants, no app needed
-cargo test --manifest-path src-tauri/Cargo.toml                 # unit tests
-cargo test --manifest-path src-tauri/Cargo.toml --test providers_live -- --ignored  # live providers
+| Command | Purpose |
+|---|---|
+| `npm run format:check` | Prettier formatting |
+| `npm run i18n:check` | English/Spanish key parity |
+| `node scripts/smoke.mjs` | Fast invariants, no app needed |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | Rust unit tests |
+| `cargo test --manifest-path src-tauri/Cargo.toml --test providers_live -- --ignored` | Live provider checks |
+
+The live provider tests hit real services and are ignored by default so the normal suite stays offline and fast.
+
+### 🏗️ Architecture
+
+```text
+CyberWords/
+├── src-tauri/src/
+│   ├── capture.rs          UI Automation, Win32 and MSAA text capture
+│   ├── click_capture.rs    Optional modifier+click gesture
+│   ├── database.rs         SQLite settings, cache and history
+│   ├── lookup.rs           Lookup orchestration and word cards
+│   ├── pronounce.rs        TTS and Windows voice fallback
+│   ├── providers.rs        Free dictionary and translation sources
+│   ├── shortcuts.rs        Global hotkeys and conflict detection
+│   └── updater.rs          Update check, download and install
+├── frontend/src/
+│   ├── components/         Panel, result card, history and settings UI
+│   ├── data/languages.ts   Language definitions
+│   ├── hooks/              Shared UI behaviour
+│   ├── i18n/               English and Spanish strings
+│   └── utils/              Small helpers
+├── scripts/                Smoke and release-note checks
+└── .github/workflows/      Release build, signing and manifest publishing
 ```
 
-The live provider tests hit the real services; they are ignored by default so the normal suite stays offline and fast. Run them when you need to know whether an upstream payload still matches the parsers.
+The React renderer talks to the Rust core through Tauri commands. Updater artifacts are signed with minisign, and the public key is compiled into the app.
 
-## Notes and limits
+---
 
-- Windows only. The capture cascade is Win32, UIA and MSAA.
-- Windows protects elevated windows from lower-integrity processes: CyberWords cannot read text from an app running as Administrator unless it also runs elevated, which it does not do by default.
-- Terminals, games and canvas-drawn text expose no accessibility tree; capture there is unreliable by design of the platform, not a bug.
-- MyMemory's anonymous quota is 5,000 characters per day, which is ample for words and short phrases and not meant for paragraphs.
-- The Google endpoint is unofficial. It is labelled as such in Settings and can be turned off; MyMemory then handles translation alone.
+## ⌨️ Keyboard Shortcuts
 
-## License
+| Shortcut | Action |
+|---|---|
+| `Ctrl+Shift+D` | Look up the word under the cursor |
+| `Ctrl+Shift+F` | Open the search panel |
+| `Ctrl` / `Alt` / `Shift` + click | Look up a word on click (opt-in, Alt by default) |
 
-GPLv3. See [LICENSE](LICENSE). Wiktionary content is CC BY-SA and attributed in the panel.
+Both global shortcuts are configurable in Settings, and the app refuses to save a combination another application already holds. See [Keyboard Shortcuts](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts) for the complete reference.
+
+---
+
+## ❤️ Donate
+
+**CyberWords** is 100% free and open source. If it helps you, please consider [donating](https://cybergems.org/donate) or [starring the repo on GitHub](https://github.com/CyberGems/CyberWords) to support continued development. [Read the full story](https://cybergems.org/about/) behind the project. Thank you! 🙏
+
+<p align="center">
+  <a href="https://github.com/sponsors/CyberGems"><img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor CyberGems on GitHub" /></a>
+</p>
+
+<p align="center">
+  <a href="https://www.paypal.com/donate/?hosted_button_id=M4PY3UPJA5Y6Q"><img src="https://img.shields.io/badge/Donate-PayPal-0070BA?style=for-the-badge&logo=paypal" alt="Donate via PayPal" /></a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/cybergems"><img src="https://img.shields.io/badge/Support_me_on_Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support me on Ko-fi" /></a>
+</p>
+
+<p align="center">
+  <a href="https://buymeacoffee.com/cybergems"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" /></a>
+</p>
+
+---
+
+## 📄 License
+
+CyberWords is distributed under the terms of the GNU General Public License v3.0. See [LICENSE](LICENSE) for the full license text.
+
+This project uses AI coding assistants. See [AI disclosure](AI-DISCLOSURE.md).
+
+Copyright (C) 2026 CyberGems
+
+---
+
+## ❓ FAQ
+
+For frequently asked questions, troubleshooting and detailed configuration, visit the [FAQ](https://github.com/CyberGems/CyberWords/wiki/FAQ) or the [wiki home](https://github.com/CyberGems/CyberWords/wiki).
+
+> Documentation source of truth: the [GitHub Wiki](https://github.com/CyberGems/CyberWords/wiki) is canonical, edited through the `CyberWords.wiki` checkout. The website does not publish CyberWords yet.
+
+---
+
+<div align="center">
+
+### Thanks for using CyberWords! 🎉
+
+Made by [**CyberGems**](https://cybergems.org)
+
+</div>
+
+---
+
+## 🔗 See also
+
+More free, open-source, privacy-first apps from [**CyberGems**](https://github.com/CyberGems):
+
+| App | Description |
+|:---:|---|
+| 🕐&nbsp;[**CyberClock**](https://github.com/CyberGems/CyberClock#readme) | Clock, calendar, timer, stopwatch, relaxation and compact floating time tools for Windows. |
+| 📢&nbsp;[**CyberFeeds**](https://github.com/CyberGems/CyberFeeds#readme) | Follow websites, YouTube and Reddit in one calm, private reading space. |
+| 🔒&nbsp;[**CyberGo**](https://github.com/CyberGems/CyberGo#readme) | A private, local-first agenda for tasks, events and reminders on Windows. |
+| 🚀&nbsp;[**CyberLauncher**](https://github.com/CyberGems/CyberLauncher#readme) | Find apps and files, launch favorites and get back to work in seconds. |
+| 💻&nbsp;[**CyberManager**](https://github.com/CyberGems/CyberManager#readme) | See what is slowing your PC down and take action without losing your place. |
+| 📝&nbsp;[**CyberNotes**](https://github.com/CyberGems/CyberNotes#readme) | Catch ideas, organize your thoughts and keep useful notes close, all on your PC. |
+| ⚡&nbsp;[**CyberPaste**](https://github.com/CyberGems/CyberPaste#readme) | Recall anything you have copied — text, code, images and files — 100% local. |
+| 📸&nbsp;[**CyberSnap**](https://github.com/CyberGems/CyberSnap#readme) | Capture, annotate and share screenshots, recordings, text and color with speed. |
+| ⭐&nbsp;[**CyberTray**](https://github.com/CyberGems/CyberTray#readme) | Your favorite apps, files and links, one gesture away without a crowded taskbar. |
+| 💫&nbsp;[**CyberViewer**](https://github.com/CyberGems/CyberViewer#readme) | Open images and videos quickly, explore whole folders and make the edits you need. |
+| 🛡️&nbsp;[**CyberWall**](https://github.com/CyberGems/CyberWall#readme) | Choose which apps can connect. Review new connections and keep the rules that work for you. |
+
+➡️ **[Browse all apps at cybergems.org](https://cybergems.org)**
