@@ -60,6 +60,10 @@ export interface Settings {
   pin_by_default: boolean;
   copy_on_click: boolean;
   history_limit: number;
+  /** Look for a new release in the background on startup. */
+  auto_check_updates: boolean;
+  /** Version the user asked to stop hearing about. Empty when none. */
+  skipped_update_version: string;
 }
 
 /** Panel views. The panel is a single window that swaps views. */

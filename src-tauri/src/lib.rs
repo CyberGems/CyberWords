@@ -15,6 +15,7 @@ pub mod pronounce;
 pub mod providers;
 #[cfg(desktop)]
 pub mod shortcuts;
+pub mod updater;
 
 use std::sync::Arc;
 
@@ -457,6 +458,11 @@ pub fn run_app() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        // Registered here even though the panel drives it through the commands
+        // below: the plugin owns the manifest fetch, the signature check and the
+        // installer launch, and none of that works unless it is initialised.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::UpdaterState::default())
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             // A second launch just surfaces the existing panel.
             show_panel(app, "search");
@@ -557,6 +563,13 @@ pub fn run_app() {
             take_pending_capture,
             pronounce,
             select_source_word,
+            updater::check_for_updates,
+            updater::get_update_status,
+            updater::download_update,
+            updater::cancel_update_download,
+            updater::install_update,
+            updater::dismiss_update_notice,
+            updater::skip_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running CyberWords");

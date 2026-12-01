@@ -50,6 +50,8 @@ const DEFAULT_SETTINGS: Settings = {
   pin_by_default: false,
   copy_on_click: true,
   history_limit: 500,
+  auto_check_updates: true,
+  skipped_update_version: '',
 };
 
 export default function App() {

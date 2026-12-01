@@ -60,6 +60,12 @@ pub struct Settings {
     pub copy_on_click: bool,
     /// How many history rows to keep.
     pub history_limit: i64,
+    /// Look for a new release in the background on startup.
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
+    /// Version the user asked to stop hearing about. Empty when none.
+    #[serde(default)]
+    pub skipped_update_version: String,
 }
 
 impl Default for Settings {
@@ -86,8 +92,14 @@ impl Default for Settings {
             pin_by_default: false,
             copy_on_click: true,
             history_limit: 500,
+            auto_check_updates: true,
+            skipped_update_version: String::new(),
         }
     }
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Spanish or English, matching the suite's bilingual scope.
