@@ -72,7 +72,7 @@ Apunta a una palabra en cualquier aplicación de Windows, pulsa un atajo y obté
 
 ## 🖼️ Capturas
 
-> Coming soon...
+Consulta la galería completa de capturas en [cybergems.org](https://cybergems.org/es/apps/cyberwords#capturas).
 
 ---
 

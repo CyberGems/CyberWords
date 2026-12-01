@@ -72,7 +72,7 @@ Point at a word in any Windows application, press a shortcut, and get its defini
 
 ## 🖼️ Screenshots
 
-> Coming soon...
+See the full screenshot gallery on [cybergems.org](https://cybergems.org/apps/cyberwords#screenshots).
 
 ---
 
