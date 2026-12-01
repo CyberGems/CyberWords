@@ -111,6 +111,9 @@
     "profilePath": "Profile location",
     "copyPath": "Copy path",
     "version": "Version {{version}}",
+    "autoUpdate": "Check for updates automatically",
+    "autoUpdateHint": "Looks for a new version a few seconds after startup and shows it in the tray menu. Nothing is downloaded until you ask.",
+    "checkNow": "Check for updates",
     "license": "Licensed under GPLv3",
     "madeBy": "Part of the CyberGems suite",
     "shiftClickUnavailable": "This gesture works on Windows only.",
@@ -119,5 +122,24 @@
     "clickButtonRight": "Right",
     "clickCost": "The app consumes that click, so the application underneath does not receive it. With Right selected, the context menu of the app you click will not open.",
     "selectSourceHint": "Selecting the word in the source app needs accessibility support; browsers and Office provide it, some apps do not."
+  },
+  "update": {
+    "title": "Update",
+    "available": "A new version is ready to install.",
+    "installedAria": "Installed version",
+    "availableAria": "Available version",
+    "notes": "What's new",
+    "download": "Download update",
+    "downloading": "Downloading",
+    "cancelling": "Cancelling",
+    "cancel": "Cancel download",
+    "install": "Install and restart",
+    "installing": "Installing. The app will restart on its own.",
+    "later": "Later",
+    "skip": "Skip this version",
+    "releasePage": "Release page",
+    "upToDate": "You are running the latest version.",
+    "checkAgain": "Check again",
+    "checking": "Checking for updates…"
   }
 }

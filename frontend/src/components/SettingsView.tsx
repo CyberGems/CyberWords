@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Copy, Trash2 } from 'lucide-react';
+import { Check, Copy, RefreshCw, Trash2 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
+import { getVersion } from '@tauri-apps/api/app';
 import type { Settings } from '../types';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
@@ -11,6 +12,7 @@ import { ContextMenu, useTextFieldContextMenu } from './ContextMenu';
 interface SettingsViewProps {
   settings: Settings;
   onChange: (next: Settings) => void;
+  onCheckUpdates: () => void;
 }
 
 const THEMES = ['cyberwords', 'gray', 'light', 'system'] as const;
@@ -121,16 +123,20 @@ function ShortcutField({
   );
 }
 
-export function SettingsView({ settings, onChange }: SettingsViewProps) {
+export function SettingsView({ settings, onChange, onCheckUpdates }: SettingsViewProps) {
   const { t } = useTranslation();
   const [profilePath, setProfilePath] = useState('');
   const [cacheCleared, setCacheCleared] = useState(false);
   const [pathCopied, setPathCopied] = useState(false);
+  const [appVersion, setAppVersion] = useState('');
 
   useEffect(() => {
     void invoke<string>('profiles_path')
       .then(setProfilePath)
       .catch(() => setProfilePath(''));
+    void getVersion()
+      .then(setAppVersion)
+      .catch(() => setAppVersion(''));
   }, []);
 
   const update = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
@@ -405,9 +411,28 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
       <div className="divider" />
 
       <Section title={t('settings.sections.about')}>
-        <p className="px-1 text-[10px] leading-snug text-muted-foreground">
-          CyberWords · {t('settings.license')} · {t('settings.madeBy')}
-        </p>
+        <div className="space-y-1 px-1">
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            CyberWords · {t('settings.license')} · {t('settings.madeBy')}
+          </p>
+          <p className="text-[10px] tabular-nums text-muted-foreground">
+            {t('settings.version', { version: appVersion || '—' })}
+          </p>
+        </div>
+        <Toggle
+          checked={settings.auto_check_updates}
+          onChange={(next) => update({ auto_check_updates: next })}
+          label={t('settings.autoUpdate')}
+          hint={t('settings.autoUpdateHint')}
+        />
+        <button
+          type="button"
+          onClick={onCheckUpdates}
+          className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
+        >
+          <RefreshCw size={11} />
+          {t('settings.checkNow')}
+        </button>
       </Section>
     </div>
   );

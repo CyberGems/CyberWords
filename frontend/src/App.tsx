@@ -22,6 +22,7 @@ import { Tooltip } from './components/Tooltip';
 import { LookupResult, langLabel } from './components/LookupResult';
 import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
+import { UpdateView } from './components/UpdateView';
 import type { Capture, PanelView, Settings, WordEntry } from './types';
 
 /** Panel dimensions per view; the Rust side positions the window. */
@@ -30,6 +31,7 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   search: { width: 430, height: 460 },
   history: { width: 430, height: 520 },
   settings: { width: 430, height: 620 },
+  update: { width: 430, height: 480 },
 };
 
 const DEFAULT_SETTINGS: Settings = {
@@ -193,7 +195,7 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (view === 'lookup' || view === 'history' || view === 'settings') {
+        if (view === 'lookup' || view === 'history' || view === 'settings' || view === 'update') {
           setView('search');
           return;
         }
@@ -246,6 +248,7 @@ export default function App() {
   const headerTitle = useMemo(() => {
     if (view === 'settings') return t('settings.title');
     if (view === 'history') return t('history.title');
+    if (view === 'update') return t('update.title');
     if (view === 'lookup' && entry) return entry.query;
     return t('panel.searchTitle');
   }, [view, entry, t]);
@@ -442,8 +445,14 @@ export default function App() {
 
       {view === 'history' && <HistoryView onSelect={(word) => void runLookup(word)} />}
 
+      {view === 'update' && <UpdateView onClose={() => setView('search')} />}
+
       {view === 'settings' && (
-        <SettingsView settings={settings} onChange={(next) => void persistSettings(next)} />
+        <SettingsView
+          settings={settings}
+          onChange={(next) => void persistSettings(next)}
+          onCheckUpdates={() => setView('update')}
+        />
       )}
     </div>
   );

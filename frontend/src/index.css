@@ -154,6 +154,65 @@
     color: hsl(var(--primary));
   }
 
+  /* Update notice ------------------------------------------------------- */
+
+  /* Installed version: context, not news, so it stays neutral. */
+  .update-badge {
+    @apply shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums;
+  }
+
+  .update-badge.is-current {
+    @apply border;
+    border-color: hsl(var(--border));
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* Available version: the accent, the same emphasis as the language chip. */
+  .update-badge.is-latest {
+    background-color: hsl(var(--primary) / 0.16);
+    color: hsl(var(--primary));
+  }
+
+  .update-progress {
+    @apply h-1.5 w-full overflow-hidden rounded-full;
+    background-color: hsl(var(--input));
+  }
+
+  .update-progress-bar {
+    @apply h-full rounded-full transition-[width] duration-150;
+    background-color: hsl(var(--primary));
+  }
+
+  .update-primary {
+    @apply flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-opacity;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+
+  .update-primary:hover {
+    opacity: 0.9;
+  }
+
+  .update-secondary {
+    @apply rounded-lg border px-2 py-1 text-[11px] transition-colors;
+    border-color: hsl(var(--border));
+  }
+
+  .update-secondary:hover {
+    background-color: hsl(var(--accent) / 0.6);
+  }
+
+  .update-link {
+    @apply flex items-center gap-1 px-1 text-[10px] underline-offset-2 transition-colors;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .update-link:hover {
+    color: hsl(var(--foreground));
+    text-decoration: underline;
+  }
+
   .section-label {
     @apply mb-1 text-[10px] font-semibold uppercase tracking-[0.08em];
     color: hsl(var(--muted-foreground));

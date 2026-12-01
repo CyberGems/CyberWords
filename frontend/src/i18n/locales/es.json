@@ -111,6 +111,9 @@
     "profilePath": "Ubicación del perfil",
     "copyPath": "Copiar ruta",
     "version": "Versión {{version}}",
+    "autoUpdate": "Buscar actualizaciones automáticamente",
+    "autoUpdateHint": "Busca una versión nueva unos segundos después de arrancar y la muestra en el menú de la bandeja. No descarga nada hasta que se lo pidas.",
+    "checkNow": "Buscar actualizaciones",
     "license": "Bajo licencia GPLv3",
     "madeBy": "Parte del suite CyberGems",
     "shiftClickUnavailable": "Este gesto solo funciona en Windows.",
@@ -119,5 +122,24 @@
     "clickButtonRight": "Derecho",
     "clickCost": "La app consume ese clic, así que la aplicación de debajo no lo recibe. Con Derecho seleccionado, no se abrirá el menú de contexto de la app donde hagas clic.",
     "selectSourceHint": "Seleccionar la palabra en la app de origen requiere soporte de accesibilidad; los navegadores y Office lo ofrecen, otras apps no."
+  },
+  "update": {
+    "title": "Actualización",
+    "available": "Hay una versión nueva lista para instalar.",
+    "installedAria": "Versión instalada",
+    "availableAria": "Versión disponible",
+    "notes": "Novedades",
+    "download": "Descargar actualización",
+    "downloading": "Descargando",
+    "cancelling": "Cancelando",
+    "cancel": "Cancelar descarga",
+    "install": "Instalar y reiniciar",
+    "installing": "Instalando. La app se reiniciará sola.",
+    "later": "Más tarde",
+    "skip": "Omitir esta versión",
+    "releasePage": "Página de la versión",
+    "upToDate": "Ya tienes la última versión.",
+    "checkAgain": "Buscar de nuevo",
+    "checking": "Buscando actualizaciones…"
   }
 }
