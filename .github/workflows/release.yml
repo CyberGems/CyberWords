@@ -1,0 +1,295 @@
+name: Build and publish release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to rebuild (for example v0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+
+jobs:
+  release:
+    name: Build and publish Windows installer
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Validate release tag
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') {
+            throw 'A release tag such as v0.1.0 is required.'
+          }
+
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+
+      - name: Validate release summary
+        run: node .github/scripts/validate-release-summary.mjs
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Ensure NSIS is installed
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis.exe -ErrorAction SilentlyContinue)) {
+            choco install nsis --yes --no-progress
+            $nsisDirectory = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+            if (Test-Path (Join-Path $nsisDirectory 'makensis.exe')) {
+              $env:PATH = "$nsisDirectory;$env:PATH"
+              Add-Content -Path $env:GITHUB_PATH -Value $nsisDirectory
+            }
+          }
+          if (-not (Get-Command makensis.exe -ErrorAction SilentlyContinue)) {
+            throw 'NSIS (makensis.exe) is required to build the Windows installer.'
+          }
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Verify tagged versions
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $cargoVersion = [regex]::Match((Get-Content src-tauri/Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
+          if ($packageVersion -ne $version -or $tauriVersion -ne $version -or $cargoVersion -ne $version) {
+            throw 'The selected tag must match the npm, Tauri and Cargo versions.'
+          }
+
+      - name: Validate source
+        run: |
+          npm run format:check
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend formatting failed.' }
+          npm run i18n:check
+          if ($LASTEXITCODE -ne 0) { throw 'Translation coverage failed.' }
+          node scripts/smoke.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke checks failed.' }
+
+      # The updater refuses an installer it cannot verify, so a release built without the
+      # signing key would install fine and then never update. Fail here instead.
+      - name: Validate updater signing secret
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw 'TAURI_SIGNING_PRIVATE_KEY is not configured for this repository. Add the minisign private key that matches the pubkey in src-tauri/tauri.conf.json; without it the updater artifacts cannot be signed.'
+          }
+
+      - name: Build NSIS installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri build
+
+      - name: Build portable package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          $staging = Join-Path $env:RUNNER_TEMP 'CyberWords-portable'
+          $zip = Join-Path $env:RUNNER_TEMP "CyberWords_${version}_x64-portable.zip"
+
+          $staging = [System.IO.Path]::GetFullPath($staging)
+          $runnerTemp = [System.IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd([char]92) + '\'
+          if (-not $staging.StartsWith($runnerTemp, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw 'The portable staging folder must stay inside RUNNER_TEMP.'
+          }
+          if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+          New-Item -ItemType Directory -Path $staging | Out-Null
+
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'The portable frontend build failed.' }
+          cargo build --manifest-path src-tauri/Cargo.toml --release --features portable
+          if ($LASTEXITCODE -ne 0) { throw 'The portable native build failed.' }
+
+          Copy-Item -LiteralPath 'src-tauri/target/release/CyberWords.exe' -Destination (Join-Path $staging 'CyberWords.exe')
+          Copy-Item -LiteralPath 'LICENSE' -Destination (Join-Path $staging 'LICENSE')
+          Copy-Item -LiteralPath 'README.md' -Destination (Join-Path $staging 'README.md')
+          Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zip -CompressionLevel Optimal
+          "PORTABLE_ZIP=$zip" >> $env:GITHUB_ENV
+          Write-Host "Portable package: $zip"
+
+      - name: Write release notes and updater manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          $version = $tag.TrimStart('v')
+
+          $installerPath = Join-Path 'src-tauri/target/release/bundle/nsis' "CyberWords_${version}_x64-setup.exe"
+          if (-not (Test-Path -LiteralPath $installerPath)) { throw "Expected NSIS installer not found: $installerPath" }
+          $installer = Get-Item -LiteralPath $installerPath
+          $installerHash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $portableZip = Get-Item -LiteralPath $env:PORTABLE_ZIP
+          $portableHash = (Get-FileHash -LiteralPath $portableZip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          Write-Host "Installer: $($installer.Name) [SHA256: $installerHash]"
+          Write-Host "Portable: $($portableZip.Name) [SHA256: $portableHash]"
+
+          $template = [System.IO.File]::ReadAllText('.github/release-template.md', [System.Text.Encoding]::UTF8)
+          $notes = $template.Replace('{{VERSION_NUM}}', $version).Replace('{{VERSION}}', $tag)
+          $notes = $notes.Replace('{{INSTALLER_HASH}}', $installerHash).Replace('{{PORTABLE_HASH}}', $portableHash)
+          $notes = [regex]::Replace($notes, '(?s)<!--.*?-->', '').Trim()
+          [System.IO.File]::WriteAllText('release_notes.md', $notes, [System.Text.UTF8Encoding]::new($false))
+
+          # Updater manifest. Written here rather than left to the bundler so the notes are the
+          # full release body and the URL is the published asset. Both Windows keys are listed
+          # because the updater asks for windows-x86_64-nsis when it detects an NSIS installation
+          # and windows-x86_64 otherwise.
+          $signaturePath = "$($installer.FullName).sig"
+          if (-not (Test-Path -LiteralPath $signaturePath)) {
+            throw "The updater signature is missing: $signaturePath. The build was not signed."
+          }
+          $signature = [System.IO.File]::ReadAllText($signaturePath, [System.Text.Encoding]::UTF8).Trim()
+          if ([string]::IsNullOrWhiteSpace($signature)) { throw "The updater signature file is empty: $signaturePath" }
+
+          $downloadUrl = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/$tag/$($installer.Name)"
+          $manifest = [ordered]@{
+            version   = $version
+            notes     = $notes
+            pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            platforms = [ordered]@{
+              'windows-x86_64'      = [ordered]@{ signature = $signature; url = $downloadUrl }
+              'windows-x86_64-nsis' = [ordered]@{ signature = $signature; url = $downloadUrl }
+            }
+          }
+          $manifest | ConvertTo-Json -Depth 6 | Set-Content -Path 'latest.json' -Encoding utf8NoBOM
+          Write-Host "Updater manifest: latest.json ($version, $downloadUrl)"
+
+          # A downloadable checksum file so users can verify assets with sha256sum -c.
+          $lines = @(
+            "$installerHash  $($installer.Name)",
+            "$portableHash  $($portableZip.Name)"
+          )
+          [System.IO.File]::WriteAllText(
+            (Join-Path 'src-tauri/target/release/bundle/nsis' 'SHA256SUMS.txt'),
+            ($lines -join "`n") + "`n",
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+      - name: Submit artifacts to VirusTotal
+        shell: pwsh
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          if (-not $env:VIRUSTOTAL_API_KEY) {
+            Write-Host 'VIRUSTOTAL_API_KEY is not configured; skipping the upload. The report links only resolve once a file has been submitted.'
+            exit 0
+          }
+          function Submit-VirusTotal($filePath, $apiKey) {
+            $item = Get-Item -LiteralPath $filePath
+            $sizeMb = [Math]::Round($item.Length / 1MB, 2)
+            $headers = @{ 'x-apikey' = $apiKey }
+            $url = 'https://www.virustotal.com/api/v3/files'
+            if ($item.Length -gt 30MB) {
+              $url = (Invoke-RestMethod -Uri 'https://www.virustotal.com/api/v3/files/upload_url' -Method Get -Headers $headers -TimeoutSec 60).data
+            }
+            Write-Host "Uploading $($item.Name) ($sizeMb MB)..."
+            $response = & curl.exe -s -S --fail -X POST -H "x-apikey: $apiKey" -F "file=@$filePath" "$url"
+            Write-Host "VirusTotal response: $response"
+          }
+          try {
+            $version = $env:RELEASE_TAG.TrimStart('v')
+            Submit-VirusTotal (Join-Path 'src-tauri/target/release/bundle/nsis' "CyberWords_${version}_x64-setup.exe") $env:VIRUSTOTAL_API_KEY
+            Submit-VirusTotal $env:PORTABLE_ZIP $env:VIRUSTOTAL_API_KEY
+          } catch {
+            Write-Warning "VirusTotal upload warning: $_"
+          }
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: CyberWords ${{ env.RELEASE_TAG }}
+          draft: false
+          # 0.x releases and tagged previews stay pre-release on purpose: the suite is not
+          # past 1.0 yet and a pre-release keeps the "Latest" badge honest.
+          prerelease: ${{ startsWith(env.RELEASE_TAG, 'v0.') || contains(env.RELEASE_TAG, '-') }}
+          body_path: release_notes.md
+          fail_on_unmatched_files: true
+          files: |
+            src-tauri/target/release/bundle/nsis/CyberWords_*_x64-setup.exe
+            src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
+            latest.json
+
+      - name: Attach portable package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload $env:RELEASE_TAG $env:PORTABLE_ZIP --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Could not upload the portable package.' }
+
+      # The updater endpoint is a raw file on a dedicated branch, not
+      # /releases/latest/download/latest.json: every release here is a pre-release, and GitHub's
+      # "latest" only resolves published, non-pre-release tags (it answers 404 for those).
+      # A branch also keeps the manifest out of the release list.
+      - name: Publish the updater manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $branch = 'updater'
+          $repo = $env:GITHUB_REPOSITORY
+
+          gh api "repos/$repo/git/ref/heads/$branch" 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            $base = gh api "repos/$repo/git/ref/heads/master" --jq '.object.sha'
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($base)) {
+              throw "Could not read the master branch to create the $branch branch."
+            }
+            gh api -X POST "repos/$repo/git/refs" -f "ref=refs/heads/$branch" -f "sha=$($base.Trim())" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not create the $branch branch." }
+            Write-Host "Created the $branch branch from master."
+          }
+
+          $sha = gh api "repos/$repo/contents/latest.json?ref=$branch" --jq '.sha' 2>$null
+          if ($LASTEXITCODE -ne 0) { $sha = '' }
+
+          $content = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes('latest.json'))
+          $body = [ordered]@{
+            message = "Publish the updater manifest for $($env:RELEASE_TAG)"
+            content = $content
+            branch  = $branch
+          }
+          if (-not [string]::IsNullOrWhiteSpace($sha)) { $body.sha = $sha.Trim() }
+
+          $body | ConvertTo-Json -Compress | gh api -X PUT "repos/$repo/contents/latest.json" --input - | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the updater manifest.' }
+          Write-Host "Updater manifest published to $branch for $($env:RELEASE_TAG)."

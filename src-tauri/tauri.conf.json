@@ -67,7 +67,7 @@
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://github.com/CyberGems/CyberWords/releases/latest/download/latest.json"
+        "https://raw.githubusercontent.com/CyberGems/CyberWords/updater/latest.json"
       ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERDRjI2OTg0QzEwREJCMkQKUldRdHV3M0JoR255M0p1MkRWbGQ3K2V6VkZza0Nkck53UE5JYUdmQklSbnhFQW00eVZKN21BM0QK"
     }

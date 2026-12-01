@@ -90,7 +90,7 @@ Local actions stay on one modifier plus a key by suite convention; the two defau
 
 ## Install
 
-Download the setup from [releases/latest](https://github.com/CyberGems/CyberWords/releases/latest): `CyberWords_{version}_x64-setup.exe`. Only the x64 NSIS setup and the portable ZIP are published.
+Download the setup from [GitHub Releases](https://github.com/CyberGems/CyberWords/releases): `CyberWords_{version}_x64-setup.exe`. Only the x64 NSIS setup and the portable ZIP are published. Releases are marked as pre-release while the app is 0.x, so the release list is the reliable place to find the newest build.
 
 The portable build keeps its profile in a `data` folder beside the executable and never changes Windows autostart.
 
