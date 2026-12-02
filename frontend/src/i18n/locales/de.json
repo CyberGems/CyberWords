@@ -23,6 +23,15 @@
     "selectAll": "Alles auswählen",
     "delete": "Löschen"
   },
+  "tray": {
+    "lookup": "Wort unter dem Cursor suchen",
+    "search": "Wort suchen…",
+    "settings": "Einstellungen",
+    "keepVisible": "Im Infobereich sichtbar halten…",
+    "updateToVersion": "Auf v{{version}} aktualisieren",
+    "checkUpdates": "Nach Updates suchen…",
+    "quit": "CyberWords beenden"
+  },
   "panel": {
     "lookupPlaceholder": "Wort oder Wendung eingeben",
     "searchTitle": "Wort suchen",

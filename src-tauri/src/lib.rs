@@ -518,27 +518,29 @@ pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
 /// Builds the tray menu. The update entry is the only item whose label changes:
 /// it advertises the version that is actually waiting instead of a generic
 /// "check", which is the whole point of having it in the tray at all.
+///
+/// Every other label comes from `languages::tray`, generated from the frontend
+/// catalogs, so the tray speaks all six shipped languages and the stored
+/// `ui_language` is the only switch. The menu is rebuilt on language change by
+/// `save_settings`, not only at startup.
 fn build_menu(app: &AppHandle, update_version: Option<&str>) -> tauri::Result<Menu<tauri::Wry>> {
-    let is_es = app
+    let ui_language = app
         .try_state::<AppState>()
-        .map(|s| s.settings_snapshot().ui_language == "es")
-        .unwrap_or(false);
-    let lookup = MenuItem::with_id(app, "lookup", "Look up word under cursor", true, None::<&str>)?;
-    let search = MenuItem::with_id(app, "search", "Search a word…", true, None::<&str>)?;
-    let settings_item = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
-    let tray_pin_label = if is_es {
-        "Mantener visible en la bandeja…"
-    } else {
-        "Keep visible in tray…"
-    };
-    let tray_pin_item = MenuItem::with_id(app, "tray-pin", tray_pin_label, true, None::<&str>)?;
+        .map(|state| state.settings_snapshot().ui_language)
+        .unwrap_or_else(|| languages::DEFAULT_LANGUAGE.to_string());
+    let labels = languages::tray(&ui_language);
+    let lookup = MenuItem::with_id(app, "lookup", labels.lookup, true, None::<&str>)?;
+    let search = MenuItem::with_id(app, "search", labels.search, true, None::<&str>)?;
+    let settings_item = MenuItem::with_id(app, "settings", labels.settings, true, None::<&str>)?;
+    let tray_pin_item =
+        MenuItem::with_id(app, "tray-pin", labels.keep_visible, true, None::<&str>)?;
     let update_label = match update_version {
-        Some(version) => format!("Update to v{version}"),
-        None => "Check for updates…".to_string(),
+        Some(version) => labels.update_label(version),
+        None => labels.check_updates.to_string(),
     };
     let update_item = MenuItem::with_id(app, "update", update_label, true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit CyberWords", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", labels.quit, true, None::<&str>)?;
     let items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
         &lookup,
         &search,

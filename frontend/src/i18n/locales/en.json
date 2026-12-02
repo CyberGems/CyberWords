@@ -23,6 +23,15 @@
     "selectAll": "Select all",
     "delete": "Delete"
   },
+  "tray": {
+    "lookup": "Look up word under cursor",
+    "search": "Search a word…",
+    "settings": "Settings",
+    "keepVisible": "Keep visible in tray…",
+    "updateToVersion": "Update to v{{version}}",
+    "checkUpdates": "Check for updates…",
+    "quit": "Quit CyberWords"
+  },
   "panel": {
     "lookupPlaceholder": "Type a word or phrase",
     "searchTitle": "Search a word",

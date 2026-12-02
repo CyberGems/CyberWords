@@ -23,6 +23,15 @@
     "selectAll": "Tout sélectionner",
     "delete": "Supprimer"
   },
+  "tray": {
+    "lookup": "Rechercher le mot sous le curseur",
+    "search": "Rechercher un mot…",
+    "settings": "Paramètres",
+    "keepVisible": "Garder visible dans la zone de notification…",
+    "updateToVersion": "Mettre à jour vers la v{{version}}",
+    "checkUpdates": "Rechercher des mises à jour…",
+    "quit": "Quitter CyberWords"
+  },
   "panel": {
     "lookupPlaceholder": "Saisissez un mot ou une expression",
     "searchTitle": "Rechercher un mot",
