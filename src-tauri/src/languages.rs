@@ -103,7 +103,7 @@ pub const LANGUAGES: &[LanguageEntry] = &[
             lookup: "Buscar a palavra sob o cursor",
             search: "Buscar uma palavra…",
             settings: "Configurações",
-            keep_visible: "Manter visível na bandeja…",
+            keep_visible: "Manter visível na área de notificação…",
             update_to_version: "Atualizar para a v{{version}}",
             check_updates: "Verificar atualizações…",
             quit: "Sair do CyberWords",

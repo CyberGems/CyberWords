@@ -101,7 +101,7 @@
     "copyPath": "Pfad kopieren",
     "version": "Version {{version}}",
     "autoUpdate": "Automatisch nach Updates suchen",
-    "autoUpdateHint": "Sucht einige Sekunden nach dem Start nach einer neuen Version und zeigt sie im Taskleistenmenü. Heruntergeladen wird erst, wenn du es anforderst.",
+    "autoUpdateHint": "Sucht einige Sekunden nach dem Start nach einer neuen Version und zeigt sie im Menü des Infobereichs. Heruntergeladen wird erst, wenn du es anforderst.",
     "checkNow": "Nach Updates suchen",
     "license": "Unter GPLv3 lizenziert",
     "madeBy": "Teil der CyberGems-Suite",

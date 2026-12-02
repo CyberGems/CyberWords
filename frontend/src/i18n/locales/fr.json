@@ -163,7 +163,7 @@
     "step2LookupLabel": "Mot sous le curseur",
     "step2SearchLabel": "Ouvrir la recherche rapide",
     "step2ClickCapture": "Rechercher avec modificateur + clic (Alt + clic)",
-    "step2ClickCaptureHint": "Facultatif. Retient ce clic modifié pour rechercher des mots directement à la souris.",
+    "step2ClickCaptureHint": "Facultatif. Intercepte ce clic modifié pour vous permettre de chercher des mots directement à la souris.",
     "step3Title": "Vous êtes prêt à chercher des mots",
     "step3Sub": "CyberWords reste discret dans la zone de notification Windows jusqu'à ce que vous l'appeliez.",
     "step3TipCursor": "Pointez un mot et appuyez sur {{shortcut}} pour le traduire sur place.",
