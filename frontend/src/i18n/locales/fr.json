@@ -80,7 +80,7 @@
     "searchShortcut": "Ouvrir la recherche",
     "shortcutHint": "Cliquez dans le champ et appuyez sur la combinaison souhaitée.",
     "shiftClick": "Rechercher au clic",
-    "shiftClickHint": "Maintenez Ctrl, Alt ou Maj et cliquez sur un mot pour le rechercher. L'application consomme ce clic, appui comme relâchement, si bien que l'application en dessous ne reçoit rien et qu'un glisser avec la touche enfoncée ne fait rien non plus : Ctrl+clic cesse d'ouvrir les liens dans un nouvel onglet, et Ctrl+molette zoome toujours. Les clics sans touche modificatrice ne sont pas touchés.",
+    "shiftClickHint": "Maintenez Ctrl, Alt ou Maj et cliquez sur un mot pour le rechercher. L'application consomme ce clic, à l'appui comme au relâchement, si bien que l'application en dessous ne reçoit rien et qu'un glisser avec la touche enfoncée ne fait rien non plus : Ctrl+clic cesse d'ouvrir les liens dans un nouvel onglet, et Ctrl+molette zoome toujours. Les clics sans touche modificatrice ne sont pas touchés.",
     "modifier": "Touche de modification",
     "pinByDefault": "Garder le panneau ouvert jusqu'à sa fermeture",
     "copyOnClick": "Copier un terme en cliquant dessus",
@@ -93,7 +93,7 @@
     "datamuse": "Datamuse",
     "datamuseHint": "Synonymes et antonymes.",
     "wiktionary": "Wiktionary",
-    "wiktionaryHint": "Définitions dans les langues sans API de dictionnaire gratuite. Le contenu est sous CC BY-SA.",
+    "wiktionaryHint": "Définitions pour les langues sans API de dictionnaire gratuite. Le contenu est sous CC BY-SA.",
     "historyLimit": "Entrées d'historique à conserver",
     "clearCache": "Vider le cache de recherche",
     "cacheCleared": "Cache vidé",
@@ -110,7 +110,7 @@
     "clickButton": "Bouton de la souris",
     "clickButtonLeft": "Gauche",
     "clickButtonRight": "Droit",
-    "clickCost": "L'application consomme ce clic, si bien que l'application en dessous ne le reçoit pas. Avec Droit sélectionné, le menu contextuel de l'application cliquée ne s'ouvrira pas."
+    "clickCost": "L'application consomme ce clic, si bien que l'application en dessous ne le reçoit pas. Avec le bouton droit sélectionné, le menu contextuel de l'application cliquée ne s'ouvrira pas."
   },
   "update": {
     "title": "Mise à jour",

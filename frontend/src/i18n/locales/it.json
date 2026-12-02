@@ -110,7 +110,7 @@
     "clickButton": "Pulsante del mouse",
     "clickButtonLeft": "Sinistro",
     "clickButtonRight": "Destro",
-    "clickCost": "L'app consuma quel clic, quindi l'applicazione sottostante non lo riceve. Con Destro selezionato, il menu contestuale dell'app su cui fai clic non si aprirà."
+    "clickCost": "L'app consuma quel clic, quindi l'applicazione sottostante non lo riceve. Con il tasto destro selezionato, il menu contestuale dell'app su cui fai clic non si aprirà."
   },
   "update": {
     "title": "Aggiornamento",

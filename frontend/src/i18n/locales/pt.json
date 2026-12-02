@@ -110,7 +110,7 @@
     "clickButton": "Botão do mouse",
     "clickButtonLeft": "Esquerdo",
     "clickButtonRight": "Direito",
-    "clickCost": "O app consome esse clique, então o aplicativo embaixo não o recebe. Com Direito selecionado, o menu de contexto do app em que você clicar não vai abrir."
+    "clickCost": "O app consome esse clique, então o aplicativo embaixo não o recebe. Com o botão direito selecionado, o menu de contexto do app em que você clicar não vai abrir."
   },
   "update": {
     "title": "Atualização",

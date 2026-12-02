@@ -80,7 +80,7 @@
     "searchShortcut": "Suche öffnen",
     "shortcutHint": "Klicke in das Feld und drücke die gewünschte Kombination.",
     "shiftClick": "Beim Klicken nachschlagen",
-    "shiftClickHint": "Halte Strg, Alt oder Umschalt gedrückt und klicke auf ein Wort, um es nachzuschlagen. Die App verbraucht diesen Klick, Drücken wie Loslassen, sodass die Anwendung darunter nichts erhält und auch ein Ziehen mit gedrückter Taste nichts bewirkt: Strg+Klick öffnet keine Links mehr in einem neuen Tab, und Strg+Mausrad zoomt weiterhin. Klicks ohne Zusatztaste bleiben unberührt.",
+    "shiftClickHint": "Halte Strg, Alt oder Umschalt gedrückt und klicke auf ein Wort, um es nachzuschlagen. Die App verbraucht diesen Klick, sowohl beim Drücken als auch beim Loslassen, sodass die Anwendung darunter nichts erhält und auch ein Ziehen mit gedrückter Taste nichts bewirkt: Strg+Klick öffnet keine Links mehr in einem neuen Tab, und Strg+Mausrad zoomt weiterhin. Klicks ohne Zusatztaste bleiben unberührt.",
     "modifier": "Zusatztaste",
     "pinByDefault": "Panel offen halten, bis es geschlossen wird",
     "copyOnClick": "Begriff beim Anklicken kopieren",
