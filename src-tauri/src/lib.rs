@@ -826,3 +826,53 @@ pub fn run_app() {
         .run(tauri::generate_context!())
         .expect("error while running CyberWords");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::languages;
+
+    /// The tray menu is built from the generated artifact, so a language that
+    /// reached the picker but not the artifact would ship an empty menu item.
+    #[test]
+    fn every_shipped_language_has_tray_labels() {
+        for entry in languages::LANGUAGES {
+            let labels = languages::tray(entry.code);
+            for (name, label) in [
+                ("lookup", labels.lookup),
+                ("search", labels.search),
+                ("settings", labels.settings),
+                ("keep_visible", labels.keep_visible),
+                ("update_to_version", labels.update_to_version),
+                ("check_updates", labels.check_updates),
+                ("quit", labels.quit),
+            ] {
+                assert!(!label.trim().is_empty(), "{} has no {name} label", entry.code);
+            }
+            assert!(
+                labels.update_label("9.9.9").contains("9.9.9"),
+                "{} drops the version from the update label",
+                entry.code
+            );
+        }
+    }
+
+    /// A regional locale must still select its language, and a locale the app
+    /// does not ship must fall back instead of leaving the UI without text.
+    #[test]
+    fn locales_resolve_against_the_registry() {
+        assert_eq!(languages::resolve_locale("de-DE"), "de");
+        assert_eq!(languages::resolve_locale("de_AT"), "de");
+        assert_eq!(languages::resolve_locale("pt-BR"), "pt");
+        assert_eq!(languages::resolve_locale("fr"), "fr");
+        assert_eq!(languages::resolve_locale("ja-JP"), languages::DEFAULT_LANGUAGE);
+        assert_eq!(languages::resolve_locale(""), languages::DEFAULT_LANGUAGE);
+    }
+
+    /// The fallback path must never return an empty label either.
+    #[test]
+    fn an_unknown_language_falls_back_to_the_default_labels() {
+        let fallback = languages::tray("xx");
+        let expected = languages::tray(languages::DEFAULT_LANGUAGE);
+        assert_eq!(fallback.quit, expected.quit);
+    }
+}
