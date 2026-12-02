@@ -85,7 +85,7 @@ Babylon had the right idea: definitions and translations available from any wind
 |---|---|
 | Look up a word without leaving your app | Global shortcut reads the word under the pointer and opens a panel beside it |
 | Read a real answer, not just a translation | One card with part of speech, definitions, examples, synonyms and antonyms |
-| Work in more than one language | Translation in both directions, in English and Spanish |
+| Work in more than one language | Translation in both directions across 21 languages |
 | Stay offline when a provider fails | 30-day local cache and a searchable history |
 | Keep control of your data | No account, no telemetry, every source can be switched off |
 
@@ -107,7 +107,9 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 - Synonyms and antonyms as clickable chips; a term is copied with one click.
 - Phonetic transcription and pronunciation, with Google Translate TTS first and Windows system voices as the offline fallback.
 - Search field for words that cannot be captured from the source app.
-- Interface in English and Spanish, with CyberWords, Gray and Light themes plus System.
+- Interface in six languages (English, Spanish, German, French, Italian and Brazilian Portuguese), with CyberWords, Gray and Light themes plus System.
+
+German, French, Italian and Portuguese were translated without a native reviewer on record. Treat their wording as unverified until a speaker revises it.
 
 ### Sources
 
@@ -198,7 +200,7 @@ npm run tauri build      # NSIS installer plus updater artifacts
 | Command | Purpose |
 |---|---|
 | `npm run format:check` | Prettier formatting |
-| `npm run i18n:check` | English/Spanish key parity |
+| `npm run i18n:check` | Key parity across the six locales, plural families, dead keys and the generated Rust tray labels |
 | `node scripts/smoke.mjs` | Fast invariants, no app needed |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust unit tests |
 | `cargo test --manifest-path src-tauri/Cargo.toml --test providers_live -- --ignored` | Live provider checks |
@@ -213,6 +215,7 @@ CyberWords/
 │   ├── capture.rs          UI Automation, Win32 and MSAA text capture
 │   ├── click_capture.rs    Optional modifier+click gesture
 │   ├── database.rs         SQLite settings, cache and history
+│   ├── languages.rs        Generated language table and tray menu labels
 │   ├── lookup.rs           Lookup orchestration and word cards
 │   ├── pronounce.rs        TTS and Windows voice fallback
 │   ├── providers.rs        Free dictionary and translation sources
@@ -222,10 +225,10 @@ CyberWords/
 │   ├── components/         Panel, result card, history and settings UI
 │   ├── data/languages.ts   Language definitions
 │   ├── hooks/              Shared UI behaviour
-│   ├── i18n/               English and Spanish strings
+│   ├── i18n/               Six locale catalogs and the language registry
 │   └── utils/              Small helpers
-├── scripts/                Smoke and release-note checks
-└── .github/workflows/      Release build, signing and manifest publishing
+├── scripts/                Smoke, i18n guard and language sync
+└── .github/workflows/      CI checks, release build, signing and manifest publishing
 ```
 
 The React renderer talks to the Rust core through Tauri commands. Updater artifacts are signed with minisign, and the public key is compiled into the app.

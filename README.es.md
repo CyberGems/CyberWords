@@ -85,7 +85,7 @@ Babylon tenía la idea correcta: definiciones y traducciones disponibles desde c
 |---|---|
 | Buscar una palabra sin salir de la app | Un atajo global lee la palabra bajo el puntero y abre un panel a su lado |
 | Obtener una respuesta real, no solo una traducción | Una ficha con categoría gramatical, definiciones, ejemplos, sinónimos y antónimos |
-| Trabajar en más de un idioma | Traducción en ambos sentidos, en inglés y español |
+| Trabajar en más de un idioma | Traducción en ambos sentidos entre 21 idiomas |
 | Seguir funcionando si falla un proveedor | Caché local de 30 días e historial buscable |
 | Mantener el control de tus datos | Sin cuenta, sin telemetría y con cada fuente desactivable |
 
@@ -107,7 +107,9 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 - Sinónimos y antónimos como chips clicables; un clic copia el término.
 - Transcripción fonética y pronunciación, primero con Google Translate TTS y con las voces del sistema de Windows como respaldo sin conexión.
 - Campo de búsqueda para las palabras que no se pueden capturar de la app de origen.
-- Interfaz en inglés y español, con temas CyberWords, Gris y Claro más Sistema.
+- Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con temas CyberWords, Gris y Claro más Sistema.
+
+El alemán, el francés, el italiano y el portugués se tradujeron sin un revisor nativo registrado. Trata su redacción como no verificada hasta que la revise un hablante.
 
 ### Fuentes
 
@@ -198,7 +200,7 @@ npm run tauri build      # instalador NSIS y artefactos del actualizador
 | Comando | Uso |
 |---|---|
 | `npm run format:check` | Formato con Prettier |
-| `npm run i18n:check` | Paridad de claves inglés/español |
+| `npm run i18n:check` | Paridad de claves en los seis idiomas, familias plurales, claves muertas y las etiquetas de bandeja generadas para Rust |
 | `node scripts/smoke.mjs` | Invariantes rápidos, sin la app |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Pruebas unitarias de Rust |
 | `cargo test --manifest-path src-tauri/Cargo.toml --test providers_live -- --ignored` | Comprobación de proveedores en vivo |
@@ -213,6 +215,7 @@ CyberWords/
 │   ├── capture.rs          Captura UIA, Win32 y MSAA
 │   ├── click_capture.rs    Gesto opcional de modificador+clic
 │   ├── database.rs         Ajustes, caché e historial SQLite
+│   ├── languages.rs        Tabla de idiomas y etiquetas del menú de bandeja, generadas
 │   ├── lookup.rs           Orquestación de consultas y fichas
 │   ├── pronounce.rs        TTS y respaldo con voces de Windows
 │   ├── providers.rs        Fuentes gratuitas de diccionario y traducción
@@ -222,10 +225,10 @@ CyberWords/
 │   ├── components/         Panel, ficha, historial y ajustes
 │   ├── data/languages.ts   Definición de idiomas
 │   ├── hooks/              Comportamiento compartido de la UI
-│   ├── i18n/               Textos en inglés y español
+│   ├── i18n/               Seis catálogos de idioma y el registro de idiomas
 │   └── utils/              Utilidades pequeñas
-├── scripts/                Comprobaciones de smoke y notas de versión
-└── .github/workflows/      Compilación, firma y publicación del manifiesto
+├── scripts/                Smoke, guard de i18n y sincronía de idiomas
+└── .github/workflows/      Comprobaciones de CI, compilación, firma y publicación del manifiesto
 ```
 
 La interfaz React se comunica con el núcleo Rust mediante comandos Tauri. Los artefactos del actualizador se firman con minisign y la clave pública se compila dentro de la app.
