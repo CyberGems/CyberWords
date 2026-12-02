@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-Adds instant lookup of the word under the cursor in any Windows application, with a dictionary card, translations, synonyms, definitions, examples and pronunciation, plus local history, a 30-day cache, three themes and full English and Spanish coverage.
+Adds instant lookup of the word under the cursor in any Windows application, with a dictionary card, translations, synonyms, definitions, examples and pronunciation, plus local history, a 30-day cache, three themes and a six-language interface.
 <!-- changelog-summary:end -->
 
 > **New to CyberWords?** A lightweight Windows dictionary and translator that reads the word under your pointer and answers in a panel next to it.
@@ -25,7 +25,7 @@ Adds instant lookup of the word under the cursor in any Windows application, wit
 - **Pronunciation**: Listen to the selected word without leaving the panel.
 - **History and saved words**: Search everything you looked up before and keep the words you want to revisit.
 - **A 30-day local cache**: Repeat lookups answer instantly and stay readable when a free provider is down.
-- **Three themes plus System**: Pick the CyberWords, Gray or Light theme, in English or Spanish.
+- **Three themes plus System**: Pick the CyberWords, Gray or Light theme, in English, Spanish, German, French, Italian or Brazilian Portuguese.
 - **Per-source control**: Enable or disable each provider in Settings, with the unofficial Google endpoint labelled as such.
 - **Portable build**: Run the app from a folder with its data beside the executable, no installation required.
 
@@ -34,7 +34,7 @@ Adds instant lookup of the word under the cursor in any Windows application, wit
 
 ### 🚀 Novedades de esta versión
 
-Añade búsqueda instantánea de la palabra bajo el cursor en cualquier aplicación de Windows, con ficha de diccionario, traducciones, sinónimos, definiciones, ejemplos y pronunciación, además de historial local, caché de 30 días, tres temas y cobertura completa en inglés y español.
+Añade búsqueda instantánea de la palabra bajo el cursor en cualquier aplicación de Windows, con ficha de diccionario, traducciones, sinónimos, definiciones, ejemplos y pronunciación, además de historial local, caché de 30 días, tres temas y una interfaz en seis idiomas.
 
 > **¿Nuevo en CyberWords?** Un diccionario y traductor ligero para Windows que lee la palabra bajo el puntero y responde en un panel junto a ella.
 
@@ -49,7 +49,7 @@ Añade búsqueda instantánea de la palabra bajo el cursor en cualquier aplicaci
 - **Pronunciación**: Escucha la palabra seleccionada sin salir del panel.
 - **Historial y palabras guardadas**: Busca todo lo que consultaste antes y conserva las palabras que quieras repasar.
 - **Caché local de 30 días**: Las consultas repetidas responden al instante y siguen legibles cuando un proveedor gratuito falla.
-- **Tres temas más Sistema**: Elige el tema CyberWords, Gris o Claro, en inglés o español.
+- **Tres temas más Sistema**: Elige el tema CyberWords, Gris o Claro, en inglés, español, alemán, francés, italiano o portugués de Brasil.
 - **Control por fuente**: Activa o desactiva cada proveedor en Ajustes, con el endpoint no oficial de Google etiquetado como tal.
 - **Versión portable**: Ejecuta la app desde una carpeta con sus datos junto al ejecutable, sin instalación.
 
