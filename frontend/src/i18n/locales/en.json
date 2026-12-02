@@ -141,5 +141,13 @@
     "upToDate": "You are running the latest version.",
     "checkAgain": "Check again",
     "checking": "Checking for updates…"
+  },
+  "trayPin": {
+    "title": "Keep CyberWords visible in the tray",
+    "bodyPrefix": "Windows hides new icons behind the",
+    "bodySuffix": " arrow. Drag CyberWords onto the taskbar, or pin it in Windows Settings.",
+    "dontShow": "Don't show again",
+    "gotIt": "Got it",
+    "openSettings": "Open Windows Settings"
   }
 }

@@ -64,9 +64,11 @@ export interface Settings {
   auto_check_updates: boolean;
   /** Version the user asked to stop hearing about. Empty when none. */
   skipped_update_version: string;
+  /** Whether the user asked not to repeat the tray pinning reminder. */
+  has_seen_tray_pin_tip: boolean;
 }
 
 /** Panel views. The panel is a single window that swaps views. */
-export type PanelView = 'lookup' | 'search' | 'history' | 'settings' | 'update';
+export type PanelView = 'lookup' | 'search' | 'history' | 'settings' | 'update' | 'tray-pin';
 
 export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';

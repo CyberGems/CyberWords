@@ -39,6 +39,8 @@ pub struct AppState {
     /// listeners attached when a hotkey fires, so the value lives here and
     /// the frontend asks for it on mount instead of relying on the event.
     pub pending_capture: parking_lot::Mutex<Option<capture::Capture>>,
+    /// Pending tray-pin tip mode (`Some(automatic)`) waiting for mount.
+    pub pending_tray_pin: parking_lot::Mutex<Option<bool>>,
 }
 
 impl AppState {
@@ -87,6 +89,9 @@ async fn save_settings(
             click_capture::ClickModifier::parse(&settings.shift_click_modifier),
             click_capture::ClickButton::parse(&settings.shift_click_button),
         );
+    }
+    if previous.ui_language != settings.ui_language {
+        refresh_tray_menu(&app);
     }
     let _ = app.emit("settings-changed", &settings);
     Ok(settings)
@@ -202,6 +207,22 @@ async fn take_pending_capture(state: tauri::State<'_, AppState>) -> Result<Optio
     Ok(state.pending_capture.lock().take())
 }
 
+#[tauri::command]
+async fn take_pending_tray_pin(state: tauri::State<'_, AppState>) -> Result<Option<bool>> {
+    Ok(state.pending_tray_pin.lock().take())
+}
+
+#[tauri::command]
+async fn open_taskbar_settings() -> Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("explorer.exe")
+            .arg("ms-settings:taskbar")
+            .spawn();
+    }
+    Ok(())
+}
+
 /// Speak `text` in `language`. Tries the online voice first because it sounds
 /// better and matches the target accent, then falls back to an installed
 /// system voice so pronunciation still works offline.
@@ -256,6 +277,15 @@ async fn place_panel(app: AppHandle, width: f64, height: f64) -> Result<()> {
         return Ok(());
     };
     position_panel(&window, width, height);
+    Ok(())
+}
+
+#[tauri::command]
+async fn place_panel_tray_corner(app: AppHandle, width: f64, height: f64) -> Result<()> {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return Ok(());
+    };
+    position_panel_tray_corner(&window, width, height);
     Ok(())
 }
 
@@ -338,6 +368,55 @@ fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
 }
 
+fn position_panel_tray_corner(window: &WebviewWindow, width: f64, height: f64) {
+    let monitor = window
+        .app_handle()
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten());
+
+    let (area_x, area_y, area_w, area_h, scale) = match monitor {
+        Some(monitor) => {
+            let area = monitor.work_area();
+            (
+                area.position.x as f64,
+                area.position.y as f64,
+                area.size.width as f64,
+                area.size.height as f64,
+                monitor.scale_factor(),
+            )
+        }
+        None => (0.0, 0.0, 1920.0, 1080.0, 1.0),
+    };
+
+    let physical_width = width * scale;
+    let physical_height = height * scale;
+    let margin = 12.0 * scale;
+    let x = (area_x + area_w - physical_width - margin).max(area_x);
+    let y = (area_y + area_h - physical_height - margin).max(area_y);
+
+    let _ = window.set_size(tauri::LogicalSize::new(width, height));
+    let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
+pub(crate) fn show_tray_pin_tip(app: &AppHandle, automatic: bool) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        log::error!("show_tray_pin_tip: window {MAIN_WINDOW} not found");
+        return;
+    };
+    if let Some(state) = app.try_state::<AppState>() {
+        *state.pending_tray_pin.lock() = Some(automatic);
+    }
+    position_panel_tray_corner(&window, 410.0, 405.0);
+    let _ = window.show();
+    if !automatic {
+        let _ = window.set_focus();
+    }
+    let mode = if automatic { "tray-pin-auto" } else { "tray-pin" };
+    let _ = window.emit("panel-mode", mode);
+}
+
 /// Show the panel and tell the frontend which mode to run.
 pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
@@ -362,9 +441,19 @@ pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
 /// it advertises the version that is actually waiting instead of a generic
 /// "check", which is the whole point of having it in the tray at all.
 fn build_menu(app: &AppHandle, update_version: Option<&str>) -> tauri::Result<Menu<tauri::Wry>> {
+    let is_es = app
+        .try_state::<AppState>()
+        .map(|s| s.settings_snapshot().ui_language == "es")
+        .unwrap_or(false);
     let lookup = MenuItem::with_id(app, "lookup", "Look up word under cursor", true, None::<&str>)?;
     let search = MenuItem::with_id(app, "search", "Search a word…", true, None::<&str>)?;
     let settings_item = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let tray_pin_label = if is_es {
+        "Mantener visible en la bandeja…"
+    } else {
+        "Keep visible in tray…"
+    };
+    let tray_pin_item = MenuItem::with_id(app, "tray-pin", tray_pin_label, true, None::<&str>)?;
     let update_label = match update_version {
         Some(version) => format!("Update to v{version}"),
         None => "Check for updates…".to_string(),
@@ -376,6 +465,7 @@ fn build_menu(app: &AppHandle, update_version: Option<&str>) -> tauri::Result<Me
         &lookup,
         &search,
         &settings_item,
+        &tray_pin_item,
         &update_item,
         &separator,
         &quit,
@@ -411,6 +501,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "lookup" => trigger_capture(app),
             "search" => show_panel(app, "search"),
             "settings" => show_panel(app, "settings"),
+            "tray-pin" => show_tray_pin_tip(app, false),
             "update" => updater::handle_tray_update(app),
             "quit" => app.exit(0),
             _ => {}
@@ -531,6 +622,7 @@ pub fn run_app() {
                 db,
                 settings: parking_lot::Mutex::new(settings.clone()),
                 pending_capture: parking_lot::Mutex::new(None),
+                pending_tray_pin: parking_lot::Mutex::new(None),
             });
 
             shortcuts::register_all(app.handle(), &settings);
@@ -574,6 +666,20 @@ pub fn run_app() {
             );
             build_tray(app.handle())?;
 
+            if !settings.has_seen_tray_pin_tip {
+                let pin_handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                    let already_visible = pin_handle
+                        .get_webview_window(MAIN_WINDOW)
+                        .and_then(|win| win.is_visible().ok())
+                        .unwrap_or(false);
+                    if !already_visible {
+                        show_tray_pin_tip(&pin_handle, true);
+                    }
+                });
+            }
+
             // The check runs after the window and the tray exist, and it never
             // opens anything: a background result only changes the tray label.
             let update_handle = app.handle().clone();
@@ -600,7 +706,10 @@ pub fn run_app() {
             profiles_path,
             hide_panel,
             place_panel,
+            place_panel_tray_corner,
             take_pending_capture,
+            take_pending_tray_pin,
+            open_taskbar_settings,
             pronounce,
             select_source_word,
             updater::check_for_updates,

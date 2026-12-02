@@ -141,5 +141,13 @@
     "upToDate": "Ya tienes la última versión.",
     "checkAgain": "Buscar de nuevo",
     "checking": "Buscando actualizaciones…"
+  },
+  "trayPin": {
+    "title": "Mantén CyberWords visible en la bandeja",
+    "bodyPrefix": "Windows oculta los iconos nuevos detrás de la flecha",
+    "bodySuffix": ". Arrastra CyberWords a la barra de tareas, o fíjalo en Configuración de Windows.",
+    "dontShow": "No mostrar más",
+    "gotIt": "Entendido",
+    "openSettings": "Abrir Configuración de Windows"
   }
 }

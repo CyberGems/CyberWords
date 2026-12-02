@@ -66,6 +66,9 @@ pub struct Settings {
     /// Version the user asked to stop hearing about. Empty when none.
     #[serde(default)]
     pub skipped_update_version: String,
+    /// Whether the user asked not to repeat the tray pinning reminder.
+    #[serde(default)]
+    pub has_seen_tray_pin_tip: bool,
 }
 
 impl Default for Settings {
@@ -94,6 +97,7 @@ impl Default for Settings {
             history_limit: 500,
             auto_check_updates: true,
             skipped_update_version: String::new(),
+            has_seen_tray_pin_tip: false,
         }
     }
 }
