@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Localization and source checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      # The guard covers key parity across the six locales, plural families,
+      # dead keys, the NSIS language list and the generated Rust artifact.
+      - name: Check translation coverage
+        run: npm run i18n:check
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run smoke checks
+        run: node scripts/smoke.mjs

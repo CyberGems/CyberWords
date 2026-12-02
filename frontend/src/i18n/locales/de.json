@@ -1,18 +1,11 @@
 {
   "common": {
     "appName": "CyberWords",
-    "cancel": "Abbrechen",
     "close": "Schließen",
-    "save": "Speichern",
-    "saved": "Gespeichert",
-    "delete": "Löschen",
     "loading": "Wird gesucht…",
     "retry": "Erneut versuchen",
-    "copy": "Kopieren",
-    "copied": "Kopiert",
     "back": "Zurück",
-    "clear": "Leeren",
-    "empty": "Noch nichts vorhanden"
+    "clear": "Leeren"
   },
   "contextMenu": {
     "undo": "Rückgängig",
@@ -35,11 +28,8 @@
   "panel": {
     "lookupPlaceholder": "Wort oder Wendung eingeben",
     "searchTitle": "Wort suchen",
-    "translateTo": "Übersetzen nach",
     "pin": "Offen halten",
     "unpin": "Schließen erlauben",
-    "history": "Verlauf",
-    "settings": "Einstellungen",
     "listenSource": "Mit {{method}} in {{ms}} ms erfasst",
     "noWordUnderCursor": "Kein Wort unter dem Cursor",
     "noWordHint": "Zeige auf ein Wort in einer anderen App und drücke {{shortcut}}, oder tippe hier eines ein.",
@@ -47,15 +37,10 @@
     "translation": "Übersetzung",
     "synonyms": "Synonyme",
     "antonyms": "Antonyme",
-    "examples": "Beispiele",
-    "sources": "Quellen",
     "attribution": "Daten von {{sources}}",
     "providerNotices": "Einige Dienste haben nicht geantwortet",
     "clickToCopy": "Klicke auf einen Begriff, um ihn zu kopieren",
-    "copiedTerm": "„{{term}}“ kopiert",
     "noDefinitions": "Für dieses Wort wurden keine Definitionen gefunden.",
-    "translationOnly": "Nur Übersetzung",
-    "phonetic": "Aussprache",
     "pronounce": "Aussprechen",
     "sourceLanguage": "Sprache des gesuchten Wortes",
     "targetLanguage": "Sprache, in die übersetzt wird",
@@ -70,14 +55,12 @@
     "unsaveWord": "Aus Gespeichertem entfernen",
     "clearAll": "Verlauf löschen",
     "clearConfirm": "Alle Suchanfragen außer den gespeicherten löschen?",
-    "deleteRow": "Eintrag löschen",
-    "savedBadge": "Gespeichert"
+    "deleteRow": "Eintrag löschen"
   },
   "settings": {
     "title": "Einstellungen",
     "sections": {
       "general": "Allgemein",
-      "languages": "Sprachen",
       "shortcuts": "Tastenkürzel",
       "capture": "Erfassung",
       "providers": "Quellen",
@@ -96,8 +79,6 @@
     "lookupShortcut": "Wort unter dem Cursor suchen",
     "searchShortcut": "Suche öffnen",
     "shortcutHint": "Klicke in das Feld und drücke die gewünschte Kombination.",
-    "shortcutInvalid": "Diese Kombination ist hier nicht gültig.",
-    "shortcutTaken": "Eine andere App verwendet diese Kombination bereits.",
     "shiftClick": "Beim Klicken nachschlagen",
     "shiftClickHint": "Halte Strg, Alt oder Umschalt gedrückt und klicke auf ein Wort, um es nachzuschlagen. Die App verbraucht diesen Klick, Drücken wie Loslassen, sodass die Anwendung darunter nichts erhält und auch ein Ziehen mit gedrückter Taste nichts bewirkt: Strg+Klick öffnet keine Links mehr in einem neuen Tab, und Strg+Mausrad zoomt weiterhin. Klicks ohne Zusatztaste bleiben unberührt.",
     "modifier": "Zusatztaste",
@@ -116,7 +97,6 @@
     "historyLimit": "Aufzubewahrende Verlaufseinträge",
     "clearCache": "Suchcache leeren",
     "cacheCleared": "Cache geleert",
-    "clearHistory": "Verlauf löschen",
     "profilePath": "Speicherort des Profils",
     "copyPath": "Pfad kopieren",
     "version": "Version {{version}}",
@@ -130,8 +110,7 @@
     "clickButton": "Maustaste",
     "clickButtonLeft": "Links",
     "clickButtonRight": "Rechts",
-    "clickCost": "Die App verbraucht diesen Klick, sodass die Anwendung darunter ihn nicht erhält. Mit „Rechts“ öffnet sich das Kontextmenü der angeklickten App nicht.",
-    "selectSourceHint": "Das Wort in der Quell-App auszuwählen erfordert Unterstützung für Barrierefreiheit; Browser und Office bieten sie, manche Apps nicht."
+    "clickCost": "Die App verbraucht diesen Klick, sodass die Anwendung darunter ihn nicht erhält. Mit „Rechts“ öffnet sich das Kontextmenü der angeklickten App nicht."
   },
   "update": {
     "title": "Update",

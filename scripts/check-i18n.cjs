@@ -1,20 +1,70 @@
 #!/usr/bin/env node
 /**
  * i18n guard: fails when a translation key referenced by the frontend is
- * missing from en.json or es.json, or when the two files drift apart.
+ * missing from any shipped locale, when a catalog drifts from the reference,
+ * when a counted string has no plural family, when a key is dead weight, or
+ * when the generated Rust artifact no longer matches the catalogs.
  *
- * The suite requires every user-facing string in both languages, so this
- * check compares the key sets rather than only the keys used in code.
+ * The shipped codes come from `frontend/src/i18n/languages.json`, so this
+ * guard and the runtime cannot disagree about which languages exist.
+ *
+ * Covered sources:
+ *  - Every static `t('key')` call in frontend/src.
+ *  - Keys built from a dynamic prefix (`settings.themes.${theme}`), listed in
+ *    DYNAMIC_PREFIXES.
+ *  - The tray menu labels, which Rust reads through the generated
+ *    `src-tauri/src/languages.rs`; those live under `tray.` and are listed in
+ *    CONSUMED_PREFIXES.
+ *
+ * Every check is conservative: a key counts as referenced when its name
+ * appears as a whole word anywhere in the sources, not only inside `t()`, so a
+ * ternary such as `t(flag ? 'a.left' : 'a.right')` never reports a live key as
+ * dead.
+ *
+ * The script only reads files; run it with `npm run i18n:check`.
  */
 
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const srcDir = path.join(root, 'frontend', 'src');
 const localesDir = path.join(srcDir, 'i18n', 'locales');
 
+const REGISTRY = JSON.parse(fs.readFileSync(path.join(srcDir, 'i18n', 'languages.json'), 'utf8'));
+const LOCALES = REGISTRY.languages.map((language) => language.code);
+const DEFAULT_LOCALE = REGISTRY.defaultLanguage;
+
 const STATIC_KEY_RE = /\bt\(\s*['"]([a-zA-Z][a-zA-Z0-9_.-]*)['"]\s*[,)]/g;
+
+/** Keys the source builds at runtime, e.g. `settings.themes.${theme}`. */
+const DYNAMIC_PREFIXES = ['settings.themes.', 'onboarding.themeDesc.'];
+
+/** Keys read outside `t()`, by Rust, through the generated artifact. */
+const CONSUMED_PREFIXES = ['tray.'];
+
+/**
+ * Per-category failure counts, so a run ends with one summary instead of a
+ * dozen scattered messages. Shared contract with the other CyberGems guards:
+ * "Localization: N problem(s) found:" followed by "  <category padded to 32> N",
+ * most frequent first.
+ */
+const failures = new Map();
+
+function recordFailure(category, count = 1) {
+  if (count <= 0) return;
+  failures.set(category, (failures.get(category) ?? 0) + count);
+}
+
+function printFailureSummary() {
+  if (failures.size === 0) return;
+  const total = [...failures.values()].reduce((sum, count) => sum + count, 0);
+  console.error(`\nLocalization: ${total} problem(s) found:`);
+  for (const [category, count] of [...failures.entries()].sort((a, b) => b[1] - a[1])) {
+    console.error(`  ${category.padEnd(32)} ${count}`);
+  }
+}
 
 function flatten(value, prefix = '', acc = new Set()) {
   for (const [key, child] of Object.entries(value)) {
@@ -27,59 +77,439 @@ function flatten(value, prefix = '', acc = new Set()) {
   return acc;
 }
 
-function* sourceFiles(dir) {
+function flattenValues(value, prefix = '', acc = new Map()) {
+  for (const [key, child] of Object.entries(value)) {
+    if (child && typeof child === 'object') {
+      flattenValues(child, `${prefix}${key}.`, acc);
+    } else {
+      acc.set(`${prefix}${key}`, String(child));
+    }
+  }
+  return acc;
+}
+
+const PLACEHOLDER_RE = /\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g;
+
+function placeholders(value) {
+  return [...String(value).matchAll(PLACEHOLDER_RE)]
+    .map((match) => match[1])
+    .sort()
+    .join(',');
+}
+
+/** CLDR plural categories, as i18next suffixes them onto a key. */
+const PLURAL_SUFFIX_RE = /^(.*)_(zero|one|two|few|many|other)$/;
+
+function pluralBase(key) {
+  const match = PLURAL_SUFFIX_RE.exec(key);
+  return match ? match[1] : null;
+}
+
+/**
+ * True when `key` is a plural form whose base family exists in the reference,
+ * so the extra category is legitimate target-language grammar rather than a
+ * leftover from a renamed feature.
+ */
+function isExtraPluralForm(key, reference) {
+  const base = pluralBase(key);
+  if (base === null) return false;
+  return [...reference.keys()].some((referenceKey) => pluralBase(referenceKey) === base);
+}
+
+/**
+ * True when the catalog ships `key` as a plural family instead of a flat key.
+ * i18next resolves `t('x.y', { count })` to `x.y_one` or `x.y_other`, so a
+ * catalog that has the family and not the bare key is complete.
+ */
+function hasPluralFamily(key, available) {
+  for (const category of ['zero', 'one', 'two', 'few', 'many', 'other']) {
+    if (available.has(`${key}_${category}`)) return true;
+  }
+  return false;
+}
+
+/**
+ * Reference value for the placeholder comparison. The matching category wins,
+ * because `_one` and `_other` can legitimately carry different placeholders.
+ */
+function pluralReference(reference, base, category) {
+  const sameFamily = [...reference.entries()].filter(([key]) => pluralBase(key) === base);
+  if (sameFamily.length === 0) return undefined;
+  const exact = sameFamily.find(([key]) => key.endsWith(`_${category}`));
+  if (exact) return exact[1];
+  const other = sameFamily.find(([key]) => key.endsWith('_other'));
+  if (other) return other[1];
+  return sameFamily[0][1];
+}
+
+function* sourceFiles(dir, extensions) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) yield* sourceFiles(full);
-    else if (entry.name.endsWith('.tsx') || entry.name.endsWith('.ts')) yield full;
+    if (entry.isDirectory()) {
+      yield* sourceFiles(full, extensions);
+    } else if (extensions.some((ext) => entry.name.endsWith(ext))) {
+      yield full;
+    }
   }
 }
 
-/** Keys built dynamically, e.g. `settings.themes.${theme}`. */
-const DYNAMIC_PREFIXES = ['settings.themes.'];
-
-const enKeys = flatten(JSON.parse(fs.readFileSync(path.join(localesDir, 'en.json'), 'utf8')));
-const esKeys = flatten(JSON.parse(fs.readFileSync(path.join(localesDir, 'es.json'), 'utf8')));
-
-const used = new Set();
-for (const file of sourceFiles(srcDir)) {
-  const text = fs.readFileSync(file, 'utf8');
-  for (const match of text.matchAll(STATIC_KEY_RE)) used.add(match[1]);
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-const problems = [];
-
-for (const key of used) {
-  if (DYNAMIC_PREFIXES.some((prefix) => key.startsWith(prefix))) continue;
-  if (!enKeys.has(key)) problems.push(`missing in en.json: ${key}`);
-  if (!esKeys.has(key)) problems.push(`missing in es.json: ${key}`);
+/**
+ * True when `key` appears in the sources as a whole word. The lookarounds keep
+ * `common.save` from being found inside `common.saved`, which is exactly the
+ * kind of near-miss that would hide a dead key.
+ */
+function isReferenced(key, corpus) {
+  return new RegExp(`(?<![\\w.-])${escapeRegExp(key)}(?![\\w-])`).test(corpus);
 }
 
-for (const key of enKeys) {
-  if (!esKeys.has(key)) problems.push(`en-only key (add to es.json): ${key}`);
-}
-for (const key of esKeys) {
-  if (!enKeys.has(key)) problems.push(`es-only key (add to en.json): ${key}`);
-}
-
-// Unused top-level sections are worth knowing about but are not fatal.
-const unused = [...enKeys].filter(
-  (key) =>
-    !used.has(key) &&
-    !DYNAMIC_PREFIXES.some((prefix) => key.startsWith(prefix)) &&
-    !key.startsWith('common.') &&
-    !key.startsWith('contextMenu.')
-);
-
-if (problems.length > 0) {
-  console.error('i18n check failed:\n' + problems.map((p) => `  - ${p}`).join('\n'));
-  process.exit(1);
+function collectSources() {
+  const files = [...sourceFiles(srcDir, ['.ts', '.tsx'])];
+  const corpus = files.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
+  const used = new Set();
+  for (const match of corpus.matchAll(STATIC_KEY_RE)) used.add(match[1]);
+  return { files, corpus, used };
 }
 
-console.log(
-  `i18n ok: ${enKeys.size} keys in en.json, ${esKeys.size} in es.json, ${used.size} used in code`
-);
-if (unused.length > 0) {
-  console.log(`note: ${unused.length} translated keys are not referenced yet:`);
-  for (const key of unused.slice(0, 20)) console.log(`  · ${key}`);
+function main() {
+  let failed = false;
+
+  // A guard that walked an empty input passes every comparison it makes. Fail
+  // loudly when the registry, a catalog or the source scan came back empty,
+  // instead of printing "covers all 0 keys" six times.
+  if (LOCALES.length === 0) {
+    console.error('i18n:check: the language registry ships no languages');
+    recordFailure('Empty input');
+    printFailureSummary();
+    process.exit(1);
+  }
+
+  const { files, corpus, used } = collectSources();
+  if (files.length === 0 || used.size === 0) {
+    console.error(
+      `i18n:check: no t() key was found under ${path.relative(root, srcDir)}. ` +
+        'The renderer moved or the call pattern changed, so the guard checked nothing.'
+    );
+    recordFailure('Empty input');
+    printFailureSummary();
+    process.exit(1);
+  }
+
+  const referenceFile = path.join(localesDir, `${DEFAULT_LOCALE}.json`);
+  let reference;
+  try {
+    reference = flattenValues(JSON.parse(fs.readFileSync(referenceFile, 'utf8')));
+  } catch (error) {
+    console.error(`i18n:check: cannot parse ${DEFAULT_LOCALE}.json: ${error.message}`);
+    recordFailure('Empty input');
+    printFailureSummary();
+    process.exit(1);
+  }
+  if (reference.size === 0) {
+    console.error(`i18n:check: ${DEFAULT_LOCALE}.json is empty`);
+    recordFailure('Empty input');
+    printFailureSummary();
+    process.exit(1);
+  }
+
+  for (const locale of LOCALES) {
+    const file = path.join(localesDir, `${locale}.json`);
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (error) {
+      console.error(`i18n:check: cannot parse ${locale}.json: ${error.message}`);
+      recordFailure('Unreadable catalog');
+      failed = true;
+      continue;
+    }
+    const available = flatten(parsed);
+    const values = flattenValues(parsed);
+    if (available.size === 0) {
+      console.error(`i18n:check: ${locale}.json is empty`);
+      recordFailure('Empty catalog');
+      failed = true;
+      continue;
+    }
+
+    const missing = [...used]
+      .filter((key) => !available.has(key) && !hasPluralFamily(key, available))
+      .sort();
+    if (missing.length > 0) {
+      console.error(`i18n:check: ${missing.length} key(s) missing in ${locale}.json:`);
+      for (const key of missing) console.error(`  - ${key}`);
+      recordFailure('Missing keys', missing.length);
+      failed = true;
+    } else {
+      console.log(`i18n:check: ${locale}.json covers all ${used.size} referenced keys`);
+    }
+
+    // A key that no longer exists in the reference is dead weight: it either
+    // hides a renamed feature or keeps translating something users never see.
+    const orphaned = [...available]
+      .filter((key) => !reference.has(key) && !isExtraPluralForm(key, reference))
+      .sort();
+    if (orphaned.length > 0) {
+      console.error(
+        `i18n:check: ${orphaned.length} orphaned key(s) in ${locale}.json (not in ${DEFAULT_LOCALE}.json):`
+      );
+      for (const key of orphaned) console.error(`  - ${key}`);
+      recordFailure('Orphaned keys', orphaned.length);
+      failed = true;
+    }
+
+    // A translation that drops or renames an interpolation token renders a
+    // literal {{placeholder}} or loses the value entirely.
+    const brokenPlaceholders = [...values.keys()]
+      .map((key) => {
+        if (reference.has(key)) return { key, expected: reference.get(key) };
+        const base = pluralBase(key);
+        if (base !== null) {
+          const category = key.slice(base.length + 1);
+          const sibling = pluralReference(reference, base, category);
+          if (sibling !== undefined) return { key, expected: sibling };
+        }
+        return null;
+      })
+      .filter((entry) => entry !== null)
+      .filter((entry) => placeholders(entry.expected) !== placeholders(values.get(entry.key)))
+      .map((entry) => ({
+        key: entry.key,
+        expected: placeholders(entry.expected),
+        actual: placeholders(values.get(entry.key)),
+      }))
+      .sort((a, b) => a.key.localeCompare(b.key));
+    if (brokenPlaceholders.length > 0) {
+      console.error(
+        `i18n:check: ${brokenPlaceholders.length} placeholder mismatch(es) in ${locale}.json:`
+      );
+      for (const entry of brokenPlaceholders) {
+        console.error(
+          `  - ${entry.key}: ${DEFAULT_LOCALE} has [${entry.expected}], ${locale} has [${entry.actual}]`
+        );
+      }
+      recordFailure('Placeholder mismatches', brokenPlaceholders.length);
+      failed = true;
+    }
+  }
+
+  if (checkPluralCategories()) failed = true;
+  if (checkUnusedKeys(reference, corpus)) failed = true;
+  if (checkInstallerLanguages()) failed = true;
+  if (checkGeneratedArtifact()) failed = true;
+  if (checkInlineUiText()) failed = true;
+
+  if (failed) process.exitCode = 1;
+  printFailureSummary();
 }
+
+/**
+ * A counted string resolves through its plural family, and the categories are a
+ * property of the target language, not of English. French, Italian, Portuguese
+ * and Spanish select `many` at one million, so a catalog that only ships
+ * `_one`/`_other` silently shows the wrong form there.
+ *
+ * Categories come from `Intl.PluralRules`, never from a hand-written table, so
+ * they stay right if a language is added.
+ */
+function checkPluralCategories() {
+  const pluralSuffix = /_(zero|one|two|few|many|other)$/;
+  let failed = false;
+
+  for (const locale of LOCALES) {
+    const values = flattenValues(
+      JSON.parse(fs.readFileSync(path.join(localesDir, `${locale}.json`), 'utf8'))
+    );
+    const keys = [...values.keys()];
+    const families = new Set(
+      keys.filter((key) => pluralSuffix.test(key)).map((key) => key.replace(pluralSuffix, ''))
+    );
+    if (families.size === 0) continue;
+
+    const rules = new Intl.PluralRules(locale);
+    const reachable = new Set();
+    for (const sample of [0, 1, 2, 5, 1000000, 2000000]) {
+      reachable.add(rules.select(sample));
+    }
+
+    for (const family of families) {
+      const present = new Set(
+        keys
+          .filter((key) => key.startsWith(`${family}_`))
+          .map((key) => key.slice(family.length + 1))
+      );
+      for (const category of reachable) {
+        if (!present.has(category)) {
+          console.error(
+            `i18n:check: ${locale}.json: ${family}_${category} is missing (the language selects it)`
+          );
+          recordFailure('Plural categories');
+          failed = true;
+        }
+      }
+    }
+  }
+
+  // A string that interpolates {{count}} is counted, so i18next needs a family
+  // to choose between "1 item" and "2 items"; a flat key can only ever show one.
+  const values = flattenValues(
+    JSON.parse(fs.readFileSync(path.join(localesDir, `${DEFAULT_LOCALE}.json`), 'utf8'))
+  );
+  const keys = [...values.keys()];
+  const counted = /\{\{\s*count\s*\}\}/;
+  const withFamily = new Set(keys.map((key) => pluralBase(key)).filter(Boolean));
+  const uncounted = keys
+    .filter((key) => !PLURAL_SUFFIX_RE.test(key))
+    .filter((key) => counted.test(values.get(key)))
+    .filter((key) => !withFamily.has(key))
+    .sort();
+  if (uncounted.length > 0) {
+    console.error(
+      `i18n:check: ${uncounted.length} counted string(s) in ${DEFAULT_LOCALE}.json have no plural family:`
+    );
+    for (const key of uncounted) console.error(`  - ${key}: "${values.get(key)}"`);
+    recordFailure('Counted strings without a family', uncounted.length);
+    failed = true;
+  }
+
+  return failed;
+}
+
+/**
+ * A key nothing references is either a renamed feature or a string users never
+ * see. It is only reported as dead when it truly cannot be reached: no whole
+ * word occurrence in the sources, no dynamic prefix covering it, no plural base
+ * referenced, and not consumed by Rust through the generated artifact.
+ */
+function checkUnusedKeys(reference, corpus) {
+  const unused = [...reference.keys()]
+    .filter((key) => !DYNAMIC_PREFIXES.some((prefix) => key.startsWith(prefix)))
+    .filter((key) => !CONSUMED_PREFIXES.some((prefix) => key.startsWith(prefix)))
+    .filter((key) => !isReferenced(key, corpus))
+    .filter((key) => {
+      const base = pluralBase(key);
+      return base === null || !isReferenced(base, corpus);
+    })
+    .sort();
+
+  if (unused.length === 0) return false;
+
+  console.error(
+    `i18n:check: ${unused.length} key(s) in ${DEFAULT_LOCALE}.json are referenced nowhere:`
+  );
+  for (const key of unused) console.error(`  - ${key}`);
+  console.error('  Remove them from every locale, or wire the string through the catalog.');
+  recordFailure('Unused keys', unused.length);
+  return true;
+}
+
+/**
+ * The NSIS bundle loads one language table per configured entry. Keep
+ * `tauri.conf.json` aligned with the registry, so a language cannot reach the
+ * UI but be missing from the installer (or the reverse).
+ */
+function checkInstallerLanguages() {
+  const confPath = path.join(root, 'src-tauri', 'tauri.conf.json');
+  let configured;
+  try {
+    configured = JSON.parse(fs.readFileSync(confPath, 'utf8')).bundle.windows.nsis.languages;
+  } catch (error) {
+    console.error(`i18n:check: cannot read NSIS languages: ${error.message}`);
+    recordFailure('Installer language drift');
+    return true;
+  }
+  const expected = REGISTRY.languages.map((language) => language.nsisLanguage);
+  const missing = expected.filter((name) => !configured.includes(name));
+  const extra = configured.filter((name) => !expected.includes(name));
+  if (missing.length === 0 && extra.length === 0) return false;
+  if (missing.length) {
+    console.error(`i18n:check: NSIS languages missing from tauri.conf.json: ${missing.join(', ')}`);
+  }
+  if (extra.length) {
+    console.error(
+      `i18n:check: NSIS languages in tauri.conf.json but not shipped: ${extra.join(', ')}`
+    );
+  }
+  recordFailure('Installer language drift', missing.length + extra.length);
+  return true;
+}
+
+/**
+ * Rust reads the tray labels and the language codes from a generated artifact,
+ * because it cannot import a frontend JSON at build time. A stale artifact
+ * would ship a tray menu in the previous language, so the generator itself
+ * decides whether it is current.
+ */
+function checkGeneratedArtifact() {
+  try {
+    execFileSync(process.execPath, [path.join(__dirname, 'sync-languages.mjs'), '--check'], {
+      stdio: 'pipe',
+    });
+    return false;
+  } catch (error) {
+    const detail = (error.stderr || '').toString().trim() || error.message;
+    console.error(detail);
+    recordFailure('Generated Rust artifact');
+    return true;
+  }
+}
+
+/**
+ * User-facing text written inline instead of through the catalog. The key
+ * checks only see strings that already have a key, so an English literal in a
+ * `title` or `aria-label` ships untranslated to all six languages unnoticed.
+ *
+ * Only the attributes that render text are scanned, and an expression (braces)
+ * is already localized. Empty `alt=""` is deliberate decoration and is skipped.
+ */
+function checkInlineUiText() {
+  const ATTRIBUTES = ['title', 'aria-label', 'placeholder', 'alt'];
+  const attributePattern = new RegExp(`\\b(${ATTRIBUTES.join('|')})="([^"]*)"`, 'g');
+  const BRAND_ONLY = /^(CyberWords|CyberGems)( Logo)?$/;
+  const referenceValues = new Set(
+    flattenValues(
+      JSON.parse(fs.readFileSync(path.join(localesDir, `${DEFAULT_LOCALE}.json`), 'utf8'))
+    ).values()
+  );
+
+  const problems = [];
+  for (const file of sourceFiles(srcDir, ['.tsx'])) {
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^\s*(\/\/|\*)/.test(line)) continue;
+      for (const match of line.matchAll(attributePattern)) {
+        const [, attribute, value] = match;
+        if (value === '') continue;
+        if (!/[A-Za-zÀ-ÿ]/.test(value)) continue;
+        if (BRAND_ONLY.test(value)) continue;
+        const reason = referenceValues.has(value) ? 'key exists but not wired' : 'no catalog key';
+        problems.push(`${path.relative(root, file)}:${i + 1}  ${attribute}  ${reason}  "${value}"`);
+      }
+    }
+  }
+
+  if (problems.length === 0) return false;
+  console.error(`i18n:check: ${problems.length} inline user-facing string(s) bypass the catalog:`);
+  for (const problem of problems.slice(0, 40)) console.error(`  - ${problem}`);
+  recordFailure('Inline UI strings', problems.length);
+  return true;
+}
+
+// Run only as a CLI. Importing this file to test its helpers must not scan the
+// tree, print anything or set an exit code.
+module.exports = {
+  placeholders,
+  pluralBase,
+  isExtraPluralForm,
+  pluralReference,
+  flatten,
+  flattenValues,
+  recordFailure,
+  printFailureSummary,
+};
+
+if (require.main === module) main();

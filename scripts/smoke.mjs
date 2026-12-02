@@ -32,7 +32,10 @@ function assert(condition, message) {
 console.log('CyberWords smoke checks');
 
 // -- locale parity -------------------------------------------------------
-check('en.json and es.json have identical key sets', () => {
+check('every shipped locale has the same key set as the reference', () => {
+  const registry = JSON.parse(
+    fs.readFileSync(path.join(root, 'frontend/src/i18n/languages.json'), 'utf8')
+  );
   const flatten = (value, prefix = '', acc = []) => {
     for (const [key, child] of Object.entries(value)) {
       if (child && typeof child === 'object') flatten(child, `${prefix}${key}.`, acc);
@@ -40,18 +43,21 @@ check('en.json and es.json have identical key sets', () => {
     }
     return acc;
   };
-  const en = flatten(
-    JSON.parse(fs.readFileSync(path.join(root, 'frontend/src/i18n/locales/en.json'), 'utf8'))
-  );
-  const es = flatten(
-    JSON.parse(fs.readFileSync(path.join(root, 'frontend/src/i18n/locales/es.json'), 'utf8'))
-  );
-  const onlyEn = en.filter((key) => !es.includes(key));
-  const onlyEs = es.filter((key) => !en.includes(key));
-  assert(
-    onlyEn.length === 0 && onlyEs.length === 0,
-    `drift: en-only ${JSON.stringify(onlyEn)}, es-only ${JSON.stringify(onlyEs)}`
-  );
+  const read = (code) =>
+    flatten(
+      JSON.parse(fs.readFileSync(path.join(root, `frontend/src/i18n/locales/${code}.json`), 'utf8'))
+    );
+  const reference = new Set(read(registry.defaultLanguage));
+  assert(registry.languages.length > 0, 'the language registry ships no languages');
+  for (const language of registry.languages) {
+    const keys = read(language.code);
+    const missing = [...reference].filter((key) => !keys.includes(key));
+    const extra = keys.filter((key) => !reference.has(key));
+    assert(
+      missing.length === 0 && extra.length === 0,
+      `${language.code}: missing ${JSON.stringify(missing)}, extra ${JSON.stringify(extra)}`
+    );
+  }
 });
 
 // -- capture cascade ----------------------------------------------------
@@ -151,7 +157,7 @@ check('text fields route through the shared context menu', () => {
 });
 
 // -- settings surface --------------------------------------------------
-check('every settings field is exposed in both languages', () => {
+check('every settings field resolves to a catalog key', () => {
   const en = JSON.parse(
     fs.readFileSync(path.join(root, 'frontend/src/i18n/locales/en.json'), 'utf8')
   );

@@ -1,18 +1,11 @@
 {
   "common": {
     "appName": "CyberWords",
-    "cancel": "Cancel",
     "close": "Close",
-    "save": "Save",
-    "saved": "Saved",
-    "delete": "Delete",
     "loading": "Looking up…",
     "retry": "Try again",
-    "copy": "Copy",
-    "copied": "Copied",
     "back": "Back",
-    "clear": "Clear",
-    "empty": "Nothing here yet"
+    "clear": "Clear"
   },
   "contextMenu": {
     "undo": "Undo",
@@ -35,11 +28,8 @@
   "panel": {
     "lookupPlaceholder": "Type a word or phrase",
     "searchTitle": "Search a word",
-    "translateTo": "Translate to",
     "pin": "Keep open",
     "unpin": "Allow closing",
-    "history": "History",
-    "settings": "Settings",
     "listenSource": "Captured with {{method}} in {{ms}} ms",
     "noWordUnderCursor": "No word under the cursor",
     "noWordHint": "Point at a word in another app and press {{shortcut}}, or type one here.",
@@ -47,15 +37,10 @@
     "translation": "Translation",
     "synonyms": "Synonyms",
     "antonyms": "Antonyms",
-    "examples": "Examples",
-    "sources": "Sources",
     "attribution": "Data from {{sources}}",
     "providerNotices": "Some services did not answer",
     "clickToCopy": "Click any term to copy it",
-    "copiedTerm": "Copied “{{term}}”",
     "noDefinitions": "No definitions found for this word.",
-    "translationOnly": "Translation only",
-    "phonetic": "Pronunciation",
     "pronounce": "Pronounce",
     "sourceLanguage": "Language of the word you look up",
     "targetLanguage": "Language to translate into",
@@ -70,14 +55,12 @@
     "unsaveWord": "Remove from saved",
     "clearAll": "Clear history",
     "clearConfirm": "Clear all lookups except the ones you saved?",
-    "deleteRow": "Delete entry",
-    "savedBadge": "Saved"
+    "deleteRow": "Delete entry"
   },
   "settings": {
     "title": "Settings",
     "sections": {
       "general": "General",
-      "languages": "Languages",
       "shortcuts": "Shortcuts",
       "capture": "Capture",
       "providers": "Sources",
@@ -96,8 +79,6 @@
     "lookupShortcut": "Look up word under cursor",
     "searchShortcut": "Open search",
     "shortcutHint": "Click the field and press the combination you want.",
-    "shortcutInvalid": "That combination is not valid here.",
-    "shortcutTaken": "Another app is already using that combination.",
     "shiftClick": "Look up on click",
     "shiftClickHint": "Hold Ctrl, Alt or Shift and click a word to look it up. The app consumes that click, press and release alike, so the application underneath receives nothing and a modifier-held drag does nothing either: Ctrl+Click stops opening links in a new tab, and Ctrl+wheel still zooms. Unmodified clicks are untouched.",
     "modifier": "Modifier",
@@ -116,7 +97,6 @@
     "historyLimit": "History entries to keep",
     "clearCache": "Clear lookup cache",
     "cacheCleared": "Cache cleared",
-    "clearHistory": "Clear history",
     "profilePath": "Profile location",
     "copyPath": "Copy path",
     "version": "Version {{version}}",
@@ -130,8 +110,7 @@
     "clickButton": "Mouse button",
     "clickButtonLeft": "Left",
     "clickButtonRight": "Right",
-    "clickCost": "The app consumes that click, so the application underneath does not receive it. With Right selected, the context menu of the app you click will not open.",
-    "selectSourceHint": "Selecting the word in the source app needs accessibility support; browsers and Office provide it, some apps do not."
+    "clickCost": "The app consumes that click, so the application underneath does not receive it. With Right selected, the context menu of the app you click will not open."
   },
   "update": {
     "title": "Update",

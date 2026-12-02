@@ -56,7 +56,15 @@
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
-        "languages": ["English", "Spanish"]
+        "languages": [
+          "English",
+          "Spanish",
+          "German",
+          "French",
+          "Italian",
+          "PortugueseBR"
+        ]
+
       },
       "webviewInstallMode": {
         "type": "downloadBootstrapper",

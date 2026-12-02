@@ -1,18 +1,11 @@
 {
   "common": {
     "appName": "CyberWords",
-    "cancel": "Cancelar",
     "close": "Fechar",
-    "save": "Salvar",
-    "saved": "Salvo",
-    "delete": "Excluir",
     "loading": "Buscando…",
     "retry": "Tentar de novo",
-    "copy": "Copiar",
-    "copied": "Copiado",
     "back": "Voltar",
-    "clear": "Limpar",
-    "empty": "Nada aqui ainda"
+    "clear": "Limpar"
   },
   "contextMenu": {
     "undo": "Desfazer",
@@ -35,11 +28,8 @@
   "panel": {
     "lookupPlaceholder": "Digite uma palavra ou frase",
     "searchTitle": "Buscar uma palavra",
-    "translateTo": "Traduzir para",
     "pin": "Manter aberto",
     "unpin": "Permitir fechar",
-    "history": "Histórico",
-    "settings": "Configurações",
     "listenSource": "Capturado com {{method}} em {{ms}} ms",
     "noWordUnderCursor": "Nenhuma palavra sob o cursor",
     "noWordHint": "Aponte para uma palavra em outro app e pressione {{shortcut}}, ou digite uma aqui.",
@@ -47,15 +37,10 @@
     "translation": "Tradução",
     "synonyms": "Sinônimos",
     "antonyms": "Antônimos",
-    "examples": "Exemplos",
-    "sources": "Fontes",
     "attribution": "Dados de {{sources}}",
     "providerNotices": "Alguns serviços não responderam",
     "clickToCopy": "Clique em qualquer termo para copiá-lo",
-    "copiedTerm": "Copiado “{{term}}”",
     "noDefinitions": "Nenhuma definição encontrada para esta palavra.",
-    "translationOnly": "Somente tradução",
-    "phonetic": "Pronúncia",
     "pronounce": "Pronunciar",
     "sourceLanguage": "Idioma da palavra buscada",
     "targetLanguage": "Idioma para traduzir",
@@ -70,14 +55,12 @@
     "unsaveWord": "Remover dos salvos",
     "clearAll": "Limpar histórico",
     "clearConfirm": "Limpar todas as buscas, exceto as que você salvou?",
-    "deleteRow": "Excluir entrada",
-    "savedBadge": "Salvo"
+    "deleteRow": "Excluir entrada"
   },
   "settings": {
     "title": "Configurações",
     "sections": {
       "general": "Geral",
-      "languages": "Idiomas",
       "shortcuts": "Atalhos",
       "capture": "Captura",
       "providers": "Fontes",
@@ -96,8 +79,6 @@
     "lookupShortcut": "Buscar a palavra sob o cursor",
     "searchShortcut": "Abrir a busca",
     "shortcutHint": "Clique no campo e pressione a combinação desejada.",
-    "shortcutInvalid": "Essa combinação não é válida aqui.",
-    "shortcutTaken": "Outro aplicativo já usa essa combinação.",
     "shiftClick": "Buscar ao clicar",
     "shiftClickHint": "Segure Ctrl, Alt ou Shift e clique em uma palavra para buscá-la. O app consome esse clique, tanto o pressionar quanto o soltar, então o aplicativo embaixo não recebe nada e arrastar com o modificador pressionado também não faz nada: Ctrl+clique deixa de abrir links em nova aba, e Ctrl+roda ainda dá zoom. Cliques sem modificador não são afetados.",
     "modifier": "Modificador",
@@ -116,7 +97,6 @@
     "historyLimit": "Entradas do histórico a manter",
     "clearCache": "Limpar o cache de buscas",
     "cacheCleared": "Cache limpo",
-    "clearHistory": "Limpar histórico",
     "profilePath": "Local do perfil",
     "copyPath": "Copiar caminho",
     "version": "Versão {{version}}",
@@ -130,8 +110,7 @@
     "clickButton": "Botão do mouse",
     "clickButtonLeft": "Esquerdo",
     "clickButtonRight": "Direito",
-    "clickCost": "O app consome esse clique, então o aplicativo embaixo não o recebe. Com Direito selecionado, o menu de contexto do app em que você clicar não vai abrir.",
-    "selectSourceHint": "Selecionar a palavra no app de origem exige suporte a acessibilidade; navegadores e o Office oferecem, alguns apps não."
+    "clickCost": "O app consome esse clique, então o aplicativo embaixo não o recebe. Com Direito selecionado, o menu de contexto do app em que você clicar não vai abrir."
   },
   "update": {
     "title": "Atualização",

@@ -1,18 +1,11 @@
 {
   "common": {
     "appName": "CyberWords",
-    "cancel": "Annulla",
     "close": "Chiudi",
-    "save": "Salva",
-    "saved": "Salvato",
-    "delete": "Elimina",
     "loading": "Ricerca in corso…",
     "retry": "Riprova",
-    "copy": "Copia",
-    "copied": "Copiato",
     "back": "Indietro",
-    "clear": "Cancella",
-    "empty": "Ancora nulla qui"
+    "clear": "Cancella"
   },
   "contextMenu": {
     "undo": "Annulla",
@@ -35,11 +28,8 @@
   "panel": {
     "lookupPlaceholder": "Digita una parola o una frase",
     "searchTitle": "Cerca una parola",
-    "translateTo": "Traduci in",
     "pin": "Mantieni aperto",
     "unpin": "Consenti chiusura",
-    "history": "Cronologia",
-    "settings": "Impostazioni",
     "listenSource": "Acquisito con {{method}} in {{ms}} ms",
     "noWordUnderCursor": "Nessuna parola sotto il cursore",
     "noWordHint": "Indica una parola in un'altra app e premi {{shortcut}}, oppure scrivine una qui.",
@@ -47,15 +37,10 @@
     "translation": "Traduzione",
     "synonyms": "Sinonimi",
     "antonyms": "Contrari",
-    "examples": "Esempi",
-    "sources": "Fonti",
     "attribution": "Dati da {{sources}}",
     "providerNotices": "Alcuni servizi non hanno risposto",
     "clickToCopy": "Fai clic su un termine per copiarlo",
-    "copiedTerm": "Copiato «{{term}}»",
     "noDefinitions": "Nessuna definizione trovata per questa parola.",
-    "translationOnly": "Solo traduzione",
-    "phonetic": "Pronuncia",
     "pronounce": "Pronuncia",
     "sourceLanguage": "Lingua della parola cercata",
     "targetLanguage": "Lingua in cui tradurre",
@@ -70,14 +55,12 @@
     "unsaveWord": "Rimuovi dai salvati",
     "clearAll": "Cancella cronologia",
     "clearConfirm": "Cancellare tutte le ricerche tranne quelle salvate?",
-    "deleteRow": "Elimina voce",
-    "savedBadge": "Salvata"
+    "deleteRow": "Elimina voce"
   },
   "settings": {
     "title": "Impostazioni",
     "sections": {
       "general": "Generale",
-      "languages": "Lingue",
       "shortcuts": "Scorciatoie",
       "capture": "Acquisizione",
       "providers": "Fonti",
@@ -96,8 +79,6 @@
     "lookupShortcut": "Cerca la parola sotto il cursore",
     "searchShortcut": "Apri ricerca",
     "shortcutHint": "Fai clic nel campo e premi la combinazione che desideri.",
-    "shortcutInvalid": "Questa combinazione non è valida qui.",
-    "shortcutTaken": "Un'altra app sta già usando questa combinazione.",
     "shiftClick": "Cerca al clic",
     "shiftClickHint": "Tieni premuto Ctrl, Alt o Maiusc e fai clic su una parola per cercarla. L'app consuma quel clic, sia la pressione sia il rilascio, quindi l'applicazione sottostante non riceve nulla e anche un trascinamento con il tasto premuto non fa nulla: Ctrl+clic smette di aprire i link in una nuova scheda e Ctrl+rotella continua a ingrandire. I clic senza modificatore non vengono toccati.",
     "modifier": "Modificatore",
@@ -116,7 +97,6 @@
     "historyLimit": "Voci di cronologia da conservare",
     "clearCache": "Svuota la cache delle ricerche",
     "cacheCleared": "Cache svuotata",
-    "clearHistory": "Cancella cronologia",
     "profilePath": "Posizione del profilo",
     "copyPath": "Copia percorso",
     "version": "Versione {{version}}",
@@ -130,8 +110,7 @@
     "clickButton": "Pulsante del mouse",
     "clickButtonLeft": "Sinistro",
     "clickButtonRight": "Destro",
-    "clickCost": "L'app consuma quel clic, quindi l'applicazione sottostante non lo riceve. Con Destro selezionato, il menu contestuale dell'app su cui fai clic non si aprirà.",
-    "selectSourceHint": "Selezionare la parola nell'app di origine richiede il supporto per l'accessibilità; i browser e Office lo offrono, alcune app no."
+    "clickCost": "L'app consuma quel clic, quindi l'applicazione sottostante non lo riceve. Con Destro selezionato, il menu contestuale dell'app su cui fai clic non si aprirà."
   },
   "update": {
     "title": "Aggiornamento",

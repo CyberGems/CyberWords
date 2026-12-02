@@ -1,18 +1,11 @@
 {
   "common": {
     "appName": "CyberWords",
-    "cancel": "Annuler",
     "close": "Fermer",
-    "save": "Enregistrer",
-    "saved": "Enregistré",
-    "delete": "Supprimer",
     "loading": "Recherche…",
     "retry": "Réessayer",
-    "copy": "Copier",
-    "copied": "Copié",
     "back": "Retour",
-    "clear": "Effacer",
-    "empty": "Rien pour l'instant"
+    "clear": "Effacer"
   },
   "contextMenu": {
     "undo": "Annuler",
@@ -35,11 +28,8 @@
   "panel": {
     "lookupPlaceholder": "Saisissez un mot ou une expression",
     "searchTitle": "Rechercher un mot",
-    "translateTo": "Traduire vers",
     "pin": "Garder ouvert",
     "unpin": "Autoriser la fermeture",
-    "history": "Historique",
-    "settings": "Paramètres",
     "listenSource": "Capturé avec {{method}} en {{ms}} ms",
     "noWordUnderCursor": "Aucun mot sous le curseur",
     "noWordHint": "Pointez un mot dans une autre application et appuyez sur {{shortcut}}, ou saisissez-en un ici.",
@@ -47,15 +37,10 @@
     "translation": "Traduction",
     "synonyms": "Synonymes",
     "antonyms": "Antonymes",
-    "examples": "Exemples",
-    "sources": "Sources",
     "attribution": "Données de {{sources}}",
     "providerNotices": "Certains services n'ont pas répondu",
     "clickToCopy": "Cliquez sur un terme pour le copier",
-    "copiedTerm": "« {{term}} » copié",
     "noDefinitions": "Aucune définition trouvée pour ce mot.",
-    "translationOnly": "Traduction seule",
-    "phonetic": "Prononciation",
     "pronounce": "Prononcer",
     "sourceLanguage": "Langue du mot recherché",
     "targetLanguage": "Langue de traduction",
@@ -70,14 +55,12 @@
     "unsaveWord": "Retirer des enregistrements",
     "clearAll": "Effacer l'historique",
     "clearConfirm": "Effacer toutes les recherches sauf celles que vous avez enregistrées ?",
-    "deleteRow": "Supprimer l'entrée",
-    "savedBadge": "Enregistré"
+    "deleteRow": "Supprimer l'entrée"
   },
   "settings": {
     "title": "Paramètres",
     "sections": {
       "general": "Général",
-      "languages": "Langues",
       "shortcuts": "Raccourcis",
       "capture": "Capture",
       "providers": "Sources",
@@ -96,8 +79,6 @@
     "lookupShortcut": "Rechercher le mot sous le curseur",
     "searchShortcut": "Ouvrir la recherche",
     "shortcutHint": "Cliquez dans le champ et appuyez sur la combinaison souhaitée.",
-    "shortcutInvalid": "Cette combinaison n'est pas valide ici.",
-    "shortcutTaken": "Une autre application utilise déjà cette combinaison.",
     "shiftClick": "Rechercher au clic",
     "shiftClickHint": "Maintenez Ctrl, Alt ou Maj et cliquez sur un mot pour le rechercher. L'application consomme ce clic, appui comme relâchement, si bien que l'application en dessous ne reçoit rien et qu'un glisser avec la touche enfoncée ne fait rien non plus : Ctrl+clic cesse d'ouvrir les liens dans un nouvel onglet, et Ctrl+molette zoome toujours. Les clics sans touche modificatrice ne sont pas touchés.",
     "modifier": "Touche de modification",
@@ -116,7 +97,6 @@
     "historyLimit": "Entrées d'historique à conserver",
     "clearCache": "Vider le cache de recherche",
     "cacheCleared": "Cache vidé",
-    "clearHistory": "Effacer l'historique",
     "profilePath": "Emplacement du profil",
     "copyPath": "Copier le chemin",
     "version": "Version {{version}}",
@@ -130,8 +110,7 @@
     "clickButton": "Bouton de la souris",
     "clickButtonLeft": "Gauche",
     "clickButtonRight": "Droit",
-    "clickCost": "L'application consomme ce clic, si bien que l'application en dessous ne le reçoit pas. Avec Droit sélectionné, le menu contextuel de l'application cliquée ne s'ouvrira pas.",
-    "selectSourceHint": "Sélectionner le mot dans l'application source nécessite la prise en charge de l'accessibilité ; les navigateurs et Office l'offrent, certaines applications non."
+    "clickCost": "L'application consomme ce clic, si bien que l'application en dessous ne le reçoit pas. Avec Droit sélectionné, le menu contextuel de l'application cliquée ne s'ouvrira pas."
   },
   "update": {
     "title": "Mise à jour",
