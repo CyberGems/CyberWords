@@ -41,6 +41,8 @@ pub struct AppState {
     pub pending_capture: parking_lot::Mutex<Option<capture::Capture>>,
     /// Pending tray-pin tip mode (`Some(automatic)`) waiting for mount.
     pub pending_tray_pin: parking_lot::Mutex<Option<bool>>,
+    /// True when the first-run onboarding guide should open as soon as the webview attaches.
+    pub pending_onboarding: parking_lot::Mutex<bool>,
 }
 
 impl AppState {
@@ -92,6 +94,29 @@ async fn save_settings(
     }
     if previous.ui_language != settings.ui_language {
         refresh_tray_menu(&app);
+    }
+    if !previous.onboarding_done && settings.onboarding_done && !settings.has_seen_tray_pin_tip {
+        let pin_handle = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            let should_show = pin_handle
+                .try_state::<AppState>()
+                .map(|s| {
+                    let snap = s.settings_snapshot();
+                    snap.onboarding_done && !snap.has_seen_tray_pin_tip
+                })
+                .unwrap_or(false);
+            if !should_show {
+                return;
+            }
+            let already_visible = pin_handle
+                .get_webview_window(MAIN_WINDOW)
+                .and_then(|win| win.is_visible().ok())
+                .unwrap_or(false);
+            if !already_visible {
+                show_tray_pin_tip(&pin_handle, true);
+            }
+        });
     }
     let _ = app.emit("settings-changed", &settings);
     Ok(settings)
@@ -213,6 +238,14 @@ async fn take_pending_tray_pin(state: tauri::State<'_, AppState>) -> Result<Opti
 }
 
 #[tauri::command]
+async fn take_pending_onboarding(state: tauri::State<'_, AppState>) -> Result<bool> {
+    let mut guard = state.pending_onboarding.lock();
+    let pending = *guard;
+    *guard = false;
+    Ok(pending)
+}
+
+#[tauri::command]
 async fn open_taskbar_settings() -> Result<()> {
     #[cfg(target_os = "windows")]
     {
@@ -286,6 +319,15 @@ async fn place_panel_tray_corner(app: AppHandle, width: f64, height: f64) -> Res
         return Ok(());
     };
     position_panel_tray_corner(&window, width, height);
+    Ok(())
+}
+
+#[tauri::command]
+async fn place_panel_center(app: AppHandle, width: f64, height: f64) -> Result<()> {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return Ok(());
+    };
+    position_panel_center(&window, width, height);
     Ok(())
 }
 
@@ -400,6 +442,37 @@ fn position_panel_tray_corner(window: &WebviewWindow, width: f64, height: f64) {
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
 }
 
+fn position_panel_center(window: &WebviewWindow, width: f64, height: f64) {
+    let monitor = window
+        .app_handle()
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten());
+
+    let (area_x, area_y, area_w, area_h, scale) = match monitor {
+        Some(monitor) => {
+            let area = monitor.work_area();
+            (
+                area.position.x as f64,
+                area.position.y as f64,
+                area.size.width as f64,
+                area.size.height as f64,
+                monitor.scale_factor(),
+            )
+        }
+        None => (0.0, 0.0, 1920.0, 1080.0, 1.0),
+    };
+
+    let physical_width = width * scale;
+    let physical_height = height * scale;
+    let x = area_x + ((area_w - physical_width) / 2.0).max(0.0);
+    let y = area_y + ((area_h - physical_height) / 2.0).max(0.0);
+
+    let _ = window.set_size(tauri::LogicalSize::new(width, height));
+    let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
 pub(crate) fn show_tray_pin_tip(app: &AppHandle, automatic: bool) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         log::error!("show_tray_pin_tip: window {MAIN_WINDOW} not found");
@@ -426,8 +499,12 @@ pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
     log::info!("show_panel: mode={mode}");
     // Pre-size on the logical scale so the first frame is not a sliver. The
     // frontend asks for the real size once it knows which view it renders.
-    let _ = window.set_size(tauri::LogicalSize::new(420.0, 300.0));
-    position_panel(&window, 420.0, 300.0);
+    if mode == "onboarding" {
+        position_panel_center(&window, 460.0, 540.0);
+    } else {
+        let _ = window.set_size(tauri::LogicalSize::new(420.0, 300.0));
+        position_panel(&window, 420.0, 300.0);
+    }
     let _ = window.show();
     let _ = window.set_focus();
     let _ = window.emit("panel-mode", mode);
@@ -623,6 +700,7 @@ pub fn run_app() {
                 settings: parking_lot::Mutex::new(settings.clone()),
                 pending_capture: parking_lot::Mutex::new(None),
                 pending_tray_pin: parking_lot::Mutex::new(None),
+                pending_onboarding: parking_lot::Mutex::new(!settings.onboarding_done),
             });
 
             shortcuts::register_all(app.handle(), &settings);
@@ -666,10 +744,28 @@ pub fn run_app() {
             );
             build_tray(app.handle())?;
 
-            if !settings.has_seen_tray_pin_tip {
+            if !settings.onboarding_done {
+                let onb_handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_millis(450)).await;
+                    show_panel(&onb_handle, "onboarding");
+                });
+            }
+
+            if settings.onboarding_done && !settings.has_seen_tray_pin_tip {
                 let pin_handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                    let allowed = pin_handle
+                        .try_state::<AppState>()
+                        .map(|s| {
+                            let snap = s.settings_snapshot();
+                            snap.onboarding_done && !snap.has_seen_tray_pin_tip
+                        })
+                        .unwrap_or(false);
+                    if !allowed {
+                        return;
+                    }
                     let already_visible = pin_handle
                         .get_webview_window(MAIN_WINDOW)
                         .and_then(|win| win.is_visible().ok())
@@ -707,8 +803,10 @@ pub fn run_app() {
             hide_panel,
             place_panel,
             place_panel_tray_corner,
+            place_panel_center,
             take_pending_capture,
             take_pending_tray_pin,
+            take_pending_onboarding,
             open_taskbar_settings,
             pronounce,
             select_source_word,

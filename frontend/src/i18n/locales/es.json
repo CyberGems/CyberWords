@@ -116,6 +116,7 @@
     "checkNow": "Buscar actualizaciones",
     "license": "Bajo licencia GPLv3",
     "madeBy": "Parte del suite CyberGems",
+    "showOnboarding": "Mostrar guía de bienvenida",
     "shiftClickUnavailable": "Este gesto solo funciona en Windows.",
     "clickButton": "Botón del ratón",
     "clickButtonLeft": "Izquierdo",
@@ -149,5 +150,41 @@
     "dontShow": "No mostrar más",
     "gotIt": "Entendido",
     "openSettings": "Abrir Configuración de Windows"
+  },
+  "onboarding": {
+    "steps": {
+      "welcome": "Bienvenida",
+      "capture": "Idiomas",
+      "ready": "Listo"
+    },
+    "step1Title": "Te damos la bienvenida a CyberWords",
+    "step1Sub": "Diccionario y traductor al instante junto a la palabra bajo tu cursor. Elige tu idioma y apariencia para empezar.",
+    "step1Language": "Idioma de la interfaz",
+    "step1Theme": "Tema",
+    "themeDesc": {
+      "cyberwords": "Panel oscuro nocturno con acentos cian.",
+      "gray": "Grafito neutro sobrio sin tinte de color.",
+      "light": "Superficie clara cálida con alto contraste.",
+      "system": "Sigue el modo claro u oscuro de Windows."
+    },
+    "step2Title": "Idiomas y captura",
+    "step2Sub": "Elige la dirección de traducción y cómo prefieres capturar palabras en pantalla.",
+    "step2Source": "Traducir desde",
+    "step2Target": "Traducir a",
+    "step2Shortcuts": "Atajos predeterminados",
+    "step2LookupLabel": "Palabra bajo el cursor",
+    "step2SearchLabel": "Abrir búsqueda rápida",
+    "step2ClickCapture": "Buscar con modificador + clic (Alt + clic)",
+    "step2ClickCaptureHint": "Opcional. Captura ese clic modificado para consultar palabras directo con el ratón.",
+    "step3Title": "Todo listo para consultar palabras",
+    "step3Sub": "CyberWords descansa ligero en la bandeja de Windows hasta que lo llames.",
+    "step3TipCursor": "Apunta a cualquier palabra y pulsa {{shortcut}} para traducirla al instante.",
+    "step3TipSearch": "Pulsa {{shortcut}} cuando quieras escribir o pegar una palabra.",
+    "step3TipTray": "Abre el icono de la bandeja para ver historial, captura por clic y novedades.",
+    "step3Hint": "Puedes ajustar atajos, fuentes e historial en cualquier momento desde Ajustes.",
+    "skip": "Omitir",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "finish": "Empezar"
   }
 }

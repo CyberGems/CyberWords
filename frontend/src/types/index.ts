@@ -66,9 +66,11 @@ export interface Settings {
   skipped_update_version: string;
   /** Whether the user asked not to repeat the tray pinning reminder. */
   has_seen_tray_pin_tip: boolean;
+  /** Whether the first-run welcome guide has been completed. */
+  onboarding_done: boolean;
 }
 
 /** Panel views. The panel is a single window that swaps views. */
-export type PanelView = 'lookup' | 'search' | 'history' | 'settings' | 'update' | 'tray-pin';
+export type PanelView = 'lookup' | 'search' | 'history' | 'settings' | 'update' | 'tray-pin' | 'onboarding';
 
 export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';

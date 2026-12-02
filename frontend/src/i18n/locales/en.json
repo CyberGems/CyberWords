@@ -116,6 +116,7 @@
     "checkNow": "Check for updates",
     "license": "Licensed under GPLv3",
     "madeBy": "Part of the CyberGems suite",
+    "showOnboarding": "Show welcome guide",
     "shiftClickUnavailable": "This gesture works on Windows only.",
     "clickButton": "Mouse button",
     "clickButtonLeft": "Left",
@@ -149,5 +150,41 @@
     "dontShow": "Don't show again",
     "gotIt": "Got it",
     "openSettings": "Open Windows Settings"
+  },
+  "onboarding": {
+    "steps": {
+      "welcome": "Welcome",
+      "capture": "Languages",
+      "ready": "Ready"
+    },
+    "step1Title": "Welcome to CyberWords",
+    "step1Sub": "Instant dictionary and translations right next to the word under your cursor. Pick your language and look to begin.",
+    "step1Language": "Interface language",
+    "step1Theme": "Theme",
+    "themeDesc": {
+      "cyberwords": "Deep midnight panel with cyan accents.",
+      "gray": "Sober neutral graphite with no color tint.",
+      "light": "Warm off-white surface with clear contrast.",
+      "system": "Follows Windows dark or light mode."
+    },
+    "step2Title": "Languages & Capture",
+    "step2Sub": "Choose your translation direction and how you prefer to capture words on screen.",
+    "step2Source": "Translate from",
+    "step2Target": "Translate into",
+    "step2Shortcuts": "Default shortcuts",
+    "step2LookupLabel": "Word under cursor",
+    "step2SearchLabel": "Open quick search",
+    "step2ClickCapture": "Look up on modifier + click (Alt + Click)",
+    "step2ClickCaptureHint": "Optional. Holds the modified click so you can look up words directly with your mouse.",
+    "step3Title": "You're ready to look up words",
+    "step3Sub": "CyberWords stays light in your Windows system tray until you call it.",
+    "step3TipCursor": "Point at any word and press {{shortcut}} to translate it in place.",
+    "step3TipSearch": "Press {{shortcut}} anytime to type or paste a word manually.",
+    "step3TipTray": "Open the tray icon for history, click-capture options, and updates.",
+    "step3Hint": "You can adjust shortcuts, providers, and history anytime from Settings.",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Get started"
   }
 }

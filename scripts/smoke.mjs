@@ -166,6 +166,20 @@ check('every settings field is exposed in both languages', () => {
   }
 });
 
+// -- onboarding & tray pin gating --------------------------------------
+check('first-run onboarding gates the tray pin tip until completed', () => {
+  const libRs = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  assert(libRs.includes('onboarding_done'), 'lib.rs does not check onboarding_done');
+  assert(libRs.includes('take_pending_onboarding'), 'take_pending_onboarding command missing');
+  const appTsx = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  assert(appTsx.includes('OnboardingView'), 'App.tsx does not render OnboardingView');
+  const settingsView = fs.readFileSync(
+    path.join(root, 'frontend/src/components/SettingsView.tsx'),
+    'utf8'
+  );
+  assert(settingsView.includes('onShowOnboarding'), 'SettingsView lacks onboarding replay');
+});
+
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
   process.exit(1);

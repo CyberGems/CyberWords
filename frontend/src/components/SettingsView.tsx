@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Copy, RefreshCw, Trash2 } from 'lucide-react';
+import { BookOpen, Check, Copy, RefreshCw, Trash2 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import type { Settings } from '../types';
@@ -13,6 +13,7 @@ interface SettingsViewProps {
   settings: Settings;
   onChange: (next: Settings) => void;
   onCheckUpdates: () => void;
+  onShowOnboarding: () => void;
 }
 
 const THEMES = ['cyberwords', 'gray', 'light', 'system'] as const;
@@ -123,7 +124,12 @@ function ShortcutField({
   );
 }
 
-export function SettingsView({ settings, onChange, onCheckUpdates }: SettingsViewProps) {
+export function SettingsView({
+  settings,
+  onChange,
+  onCheckUpdates,
+  onShowOnboarding,
+}: SettingsViewProps) {
   const { t } = useTranslation();
   const [profilePath, setProfilePath] = useState('');
   const [cacheCleared, setCacheCleared] = useState(false);
@@ -425,14 +431,24 @@ export function SettingsView({ settings, onChange, onCheckUpdates }: SettingsVie
           label={t('settings.autoUpdate')}
           hint={t('settings.autoUpdateHint')}
         />
-        <button
-          type="button"
-          onClick={onCheckUpdates}
-          className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
-        >
-          <RefreshCw size={11} />
-          {t('settings.checkNow')}
-        </button>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={onCheckUpdates}
+            className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
+          >
+            <RefreshCw size={11} />
+            {t('settings.checkNow')}
+          </button>
+          <button
+            type="button"
+            onClick={onShowOnboarding}
+            className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
+          >
+            <BookOpen size={11} />
+            {t('settings.showOnboarding')}
+          </button>
+        </div>
       </Section>
     </div>
   );

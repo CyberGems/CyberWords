@@ -21,6 +21,7 @@ import { TextField } from './components/TextField';
 import { Tooltip } from './components/Tooltip';
 import { LookupResult, langLabel } from './components/LookupResult';
 import { HistoryView } from './components/HistoryView';
+import { OnboardingView } from './components/OnboardingView';
 import { SettingsView } from './components/SettingsView';
 import { TrayPinView } from './components/TrayPinView';
 import { UpdateView } from './components/UpdateView';
@@ -34,6 +35,7 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   settings: { width: 430, height: 620 },
   update: { width: 430, height: 480 },
   'tray-pin': { width: 410, height: 405 },
+  onboarding: { width: 460, height: 540 },
 };
 
 const DEFAULT_SETTINGS: Settings = {
@@ -57,6 +59,7 @@ const DEFAULT_SETTINGS: Settings = {
   auto_check_updates: true,
   skipped_update_version: '',
   has_seen_tray_pin_tip: false,
+  onboarding_done: true,
 };
 
 export default function App() {
@@ -69,6 +72,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [pinned, setPinned] = useState(false);
   const [trayPinAutomatic, setTrayPinAutomatic] = useState(true);
+  const [onboardingReplay, setOnboardingReplay] = useState(false);
   const [captureInfo, setCaptureInfo] = useState<Capture | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
@@ -85,6 +89,10 @@ export default function App() {
       .then((loaded) => {
         setSettings(loaded);
         setPinned(loaded.pin_by_default);
+        if (!loaded.onboarding_done) {
+          setOnboardingReplay(false);
+          setView('onboarding');
+        }
       })
       .catch(() => setSettings(DEFAULT_SETTINGS));
   }, []);
@@ -137,7 +145,12 @@ export default function App() {
   // -- panel sizing ------------------------------------------------------
   useEffect(() => {
     const size = PANEL_SIZE[view];
-    const cmd = view === 'tray-pin' ? 'place_panel_tray_corner' : 'place_panel';
+    const cmd =
+      view === 'tray-pin'
+        ? 'place_panel_tray_corner'
+        : view === 'onboarding'
+          ? 'place_panel_center'
+          : 'place_panel';
     void invoke(cmd, { width: size.width, height: size.height }).catch(() => {});
   }, [view]);
 
@@ -183,10 +196,23 @@ export default function App() {
     }
   }, []);
 
+  const drainPendingOnboarding = useCallback(async () => {
+    try {
+      const pending = await invoke<boolean>('take_pending_onboarding');
+      if (pending) {
+        setOnboardingReplay(false);
+        setView('onboarding');
+      }
+    } catch {
+      /* no pending onboarding */
+    }
+  }, []);
+
   useEffect(() => {
     void drainPendingCapture();
     void drainPendingTrayPin();
-  }, [drainPendingCapture, drainPendingTrayPin]);
+    void drainPendingOnboarding();
+  }, [drainPendingCapture, drainPendingTrayPin, drainPendingOnboarding]);
 
   useEffect(() => {
     const unlistenFail = listen('capture-failed', () => {
@@ -198,6 +224,12 @@ export default function App() {
         setTrayPinAutomatic(event.payload === 'tray-pin-auto');
         setView('tray-pin');
         void invoke('take_pending_tray_pin').catch(() => {});
+        return;
+      }
+      if (event.payload === 'onboarding') {
+        setOnboardingReplay(false);
+        setView('onboarding');
+        void invoke('take_pending_onboarding').catch(() => {});
         return;
       }
       setView(event.payload as PanelView);
@@ -214,11 +246,28 @@ export default function App() {
     };
   }, [t, drainPendingCapture]);
 
+  const finishOnboarding = useCallback(async () => {
+    if (!settings.onboarding_done) {
+      await persistSettings({ ...settings, onboarding_done: true });
+    }
+    if (onboardingReplay) {
+      setOnboardingReplay(false);
+      setView('settings');
+      return;
+    }
+    await invoke('hide_panel').catch(() => {});
+    setView('search');
+  }, [settings, onboardingReplay, persistSettings]);
+
   // -- keyboard ----------------------------------------------------------
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        if (view === 'onboarding') {
+          void finishOnboarding();
+          return;
+        }
         if (view === 'lookup' || view === 'history' || view === 'settings' || view === 'update') {
           setView('search');
           return;
@@ -229,14 +278,21 @@ export default function App() {
         void invoke('hide_panel');
       }
       // A bare printable key in search mode lands in the field.
-      if (view !== 'search' && view !== 'tray-pin' && !event.ctrlKey && !event.altKey && event.key.length === 1) {
+      if (
+        view !== 'search' &&
+        view !== 'tray-pin' &&
+        view !== 'onboarding' &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        event.key.length === 1
+      ) {
         setView('search');
         window.setTimeout(() => setFocusSignal((current) => current + 1), 30);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [view]);
+  }, [view, finishOnboarding]);
 
   // -- actions -----------------------------------------------------------
   const copyTerm = useCallback(
@@ -290,12 +346,12 @@ export default function App() {
     if (view === 'settings') return t('settings.title');
     if (view === 'history') return t('history.title');
     if (view === 'update') return t('update.title');
-    if (view === 'tray-pin') return t('common.appName');
+    if (view === 'tray-pin' || view === 'onboarding') return t('common.appName');
     if (view === 'lookup' && entry) return entry.query;
     return t('panel.searchTitle');
   }, [view, entry, t]);
 
-  const showBack = view !== 'search' && view !== 'tray-pin';
+  const showBack = view !== 'search' && view !== 'tray-pin' && view !== 'onboarding';
 
   return (
     <div className="panel-surface select-none">
@@ -346,31 +402,39 @@ export default function App() {
               </button>
             </Tooltip>
           )}
-          <Tooltip label={t('history.title')}>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => setView('history')}
-              aria-label={t('history.title')}
-            >
-              <History size={12} />
-            </button>
-          </Tooltip>
-          <Tooltip label={t('settings.title')}>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => setView('settings')}
-              aria-label={t('settings.title')}
-            >
-              <Settings2 size={12} />
-            </button>
-          </Tooltip>
+          {view !== 'onboarding' && (
+            <>
+              <Tooltip label={t('history.title')}>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setView('history')}
+                  aria-label={t('history.title')}
+                >
+                  <History size={12} />
+                </button>
+              </Tooltip>
+              <Tooltip label={t('settings.title')}>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setView('settings')}
+                  aria-label={t('settings.title')}
+                >
+                  <Settings2 size={12} />
+                </button>
+              </Tooltip>
+            </>
+          )}
           <Tooltip label={t('common.close')}>
             <button
               type="button"
               className="icon-button"
               onClick={() => {
+                if (view === 'onboarding') {
+                  void finishOnboarding();
+                  return;
+                }
                 if (view === 'tray-pin') setView('search');
                 void invoke('hide_panel');
               }}
@@ -500,11 +564,23 @@ export default function App() {
         />
       )}
 
+      {view === 'onboarding' && (
+        <OnboardingView
+          settings={settings}
+          onChange={(next) => void persistSettings(next)}
+          onFinish={() => void finishOnboarding()}
+        />
+      )}
+
       {view === 'settings' && (
         <SettingsView
           settings={settings}
           onChange={(next) => void persistSettings(next)}
           onCheckUpdates={() => setView('update')}
+          onShowOnboarding={() => {
+            setOnboardingReplay(true);
+            setView('onboarding');
+          }}
         />
       )}
     </div>

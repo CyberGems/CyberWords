@@ -69,6 +69,9 @@ pub struct Settings {
     /// Whether the user asked not to repeat the tray pinning reminder.
     #[serde(default)]
     pub has_seen_tray_pin_tip: bool,
+    /// Whether the first-run welcome guide has been completed.
+    #[serde(default)]
+    pub onboarding_done: bool,
 }
 
 impl Default for Settings {
@@ -98,6 +101,7 @@ impl Default for Settings {
             auto_check_updates: true,
             skipped_update_version: String::new(),
             has_seen_tray_pin_tip: false,
+            onboarding_done: false,
         }
     }
 }
@@ -209,20 +213,30 @@ impl Database {
     // -- settings ----------------------------------------------------------
 
     pub fn load_settings(&self) -> Result<Settings> {
-        let connection = self.connection.lock();
-        let raw: Option<String> = connection
-            .query_row(
-                "SELECT value FROM settings WHERE key = 'main'",
-                [],
-                |row| row.get(0),
-            )
-            .optional()?;
+        let raw: Option<String> = {
+            let connection = self.connection.lock();
+            connection
+                .query_row(
+                    "SELECT value FROM settings WHERE key = 'main'",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?
+        };
 
         match raw {
             Some(json) => {
-                // A settings row written by an older build may miss fields;
-                // serde defaults keep the app usable instead of failing hard.
-                let parsed: Settings = serde_json::from_str(&json).unwrap_or_default();
+                // Existing installations before the onboarding flag should never
+                // see the first-run wizard on upgrade. If a stored row misses
+                // `onboarding_done`, mark it complete and persist once.
+                let missing_onboarding = serde_json::from_str::<serde_json::Value>(&json)
+                    .map(|value| value.get("onboarding_done").is_none())
+                    .unwrap_or(false);
+                let mut parsed: Settings = serde_json::from_str(&json).unwrap_or_default();
+                if missing_onboarding {
+                    parsed.onboarding_done = true;
+                    let _ = self.save_settings(&parsed);
+                }
                 Ok(parsed)
             }
             None => Ok(Settings::default()),
@@ -523,6 +537,48 @@ mod tests {
         let left = db.history(10, "").unwrap();
         assert_eq!(left.len(), 1);
         assert_eq!(left[0].word, "kept");
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn fresh_db_starts_with_onboarding_pending() {
+        let (db, dir) = temp_db();
+        let loaded = db.load_settings().unwrap();
+        assert!(!loaded.onboarding_done);
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn legacy_settings_row_without_onboarding_flag_migrates_to_done() {
+        let (db, dir) = temp_db();
+        {
+            let connection = db.connection.lock();
+            connection
+                .execute(
+                    "INSERT INTO settings (key, value) VALUES ('main', ?1)",
+                    params![r#"{"ui_language":"es","target_language":"en","theme":"gray","lookup_shortcut":"Ctrl+Shift+D","search_shortcut":"Ctrl+Shift+F","shift_click_enabled":false,"shift_click_modifier":"Alt","use_google_translate":true,"use_mymemory":true,"use_datamuse":true,"use_wiktionary":true,"mymemory_email":"","pin_by_default":false,"copy_on_click":true,"history_limit":500}"#],
+                )
+                .unwrap();
+        }
+        let migrated = db.load_settings().unwrap();
+        assert!(migrated.onboarding_done);
+        assert_eq!(migrated.theme, "gray");
+        let reloaded = db.load_settings().unwrap();
+        assert!(reloaded.onboarding_done);
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn explicit_onboarding_false_survives_reload() {
+        let (db, dir) = temp_db();
+        let mut settings = Settings::default();
+        settings.onboarding_done = false;
+        db.save_settings(&settings).unwrap();
+        let reloaded = db.load_settings().unwrap();
+        assert!(!reloaded.onboarding_done);
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
     }
