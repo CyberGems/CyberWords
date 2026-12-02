@@ -7,6 +7,7 @@ import type { Settings } from '../types';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
 import { SOURCE_LANGUAGES } from '../data/languages';
+import { LANGUAGE_OPTIONS } from '../i18n/languages';
 import { ContextMenu, useTextFieldContextMenu } from './ContextMenu';
 
 interface SettingsViewProps {
@@ -17,10 +18,6 @@ interface SettingsViewProps {
 }
 
 const THEMES = ['cyberwords', 'gray', 'light', 'system'] as const;
-const LANGUAGES = [
-  { value: 'es', label: 'Español' },
-  { value: 'en', label: 'English' },
-];
 
 const CLICK_BUTTONS = ['left', 'right'] as const;
 // The hook supports exactly these three; the list drives what Settings offers.
@@ -229,7 +226,7 @@ export function SettingsView({
             onChange={(event) => update({ ui_language: event.target.value })}
             className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
           >
-            {LANGUAGES.map((language) => (
+            {LANGUAGE_OPTIONS.map((language) => (
               <option key={language.value} value={language.value}>
                 {language.label}
               </option>

@@ -10,6 +10,7 @@ pub mod capture;
 pub mod click_capture;
 pub mod database;
 pub mod error;
+pub mod languages;
 pub mod lookup;
 pub mod pronounce;
 pub mod providers;

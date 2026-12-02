@@ -76,13 +76,13 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
+        let ui_language = detect_system_language();
         Self {
-            ui_language: detect_system_language(),
-            target_language: if detect_system_language() == "es" {
-                "es".into()
-            } else {
-                "en".into()
-            },
+            // Every shipped interface language is also a translation target, so
+            // a German or Brazilian system starts translating into its own
+            // language instead of falling back to English.
+            target_language: ui_language.clone(),
+            ui_language,
             source_language: "auto".into(),
             theme: "cyberwords".into(),
             lookup_shortcut: "Ctrl+Shift+D".into(),
@@ -110,7 +110,6 @@ fn default_true() -> bool {
     true
 }
 
-/// Spanish or English, matching the suite's bilingual scope.
 fn default_auto() -> String {
     "auto".into()
 }
@@ -119,21 +118,40 @@ fn default_left() -> String {
     "left".into()
 }
 
+/// Shipped interface language for the system locale, or the default language.
+///
+/// The codes come from `languages.rs`, generated from the frontend registry, so
+/// adding a language does not require a new branch here. A system in German or
+/// Brazilian Portuguese now starts in that language instead of English.
 fn detect_system_language() -> String {
-    let locale = sys_locale();
-    if locale.to_lowercase().starts_with("es") {
-        "es".into()
-    } else {
-        "en".into()
-    }
+    crate::languages::resolve_locale(&sys_locale()).to_string()
 }
 
 fn sys_locale() -> String {
-    // Kept dependency-free: the Windows locale comes from the environment
-    // that the shell also exposes, and the frontend re-detects on first run.
+    // A Windows GUI process rarely inherits LANG/LC_ALL, so the Win32 user
+    // locale is the only source that reflects the real system language; the
+    // environment variables remain as the fallback for other platforms.
+    #[cfg(target_os = "windows")]
+    if let Some(locale) = windows_locale() {
+        return locale;
+    }
     std::env::var("LANG")
         .or_else(|_| std::env::var("LC_ALL"))
         .unwrap_or_else(|_| "en".into())
+}
+
+/// BCP 47 name of the Windows user locale, e.g. "de-DE".
+#[cfg(target_os = "windows")]
+fn windows_locale() -> Option<String> {
+    use windows::Win32::Globalization::GetUserDefaultLocaleName;
+
+    // LOCALE_NAME_MAX_LENGTH; the call returns the length including the null.
+    let mut buffer = [0u16; 85];
+    let length = unsafe { GetUserDefaultLocaleName(&mut buffer) };
+    if length <= 0 {
+        return None;
+    }
+    Some(String::from_utf16_lossy(&buffer[..length as usize - 1]))
 }
 
 /// One row of lookup history.

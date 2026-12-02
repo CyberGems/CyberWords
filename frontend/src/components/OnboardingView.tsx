@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, Check, CheckCircle2, Globe, Keyboard, Monitor, Search } from 'lucide-react';
 
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from '../data/languages';
+import { LANGUAGE_OPTIONS } from '../i18n/languages';
 import type { Settings } from '../types';
 
 interface OnboardingViewProps {
@@ -10,11 +11,6 @@ interface OnboardingViewProps {
   onChange: (next: Settings) => void;
   onFinish: () => void;
 }
-
-const UI_LANGUAGES = [
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Español' },
-] as const;
 
 const THEME_OPTIONS = ['cyberwords', 'gray', 'light', 'system'] as const;
 
@@ -82,7 +78,7 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
                 {t('onboarding.step1Language')}
               </div>
               <div className="grid grid-cols-2 gap-2">
-                {UI_LANGUAGES.map((lang) => {
+                {LANGUAGE_OPTIONS.map((lang) => {
                   const active = settings.ui_language === lang.value;
                   return (
                     <button
