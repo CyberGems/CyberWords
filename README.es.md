@@ -41,6 +41,7 @@
 - [🧭 Cómo usar la app](#-cómo-usar-la-app)
 - [🛠️ Stack tecnológico y arquitectura](#️-stack-tecnológico-y-arquitectura)
 - [⌨️ Atajos de teclado](#️-atajos-de-teclado)
+- [⭐ Dale una estrella a CyberWords](#-dale-una-estrella-a-cyberwords)
 - [❤️ Donar](#️-donar)
 - [📄 Licencia](#-licencia)
 - [❓ Preguntas frecuentes](#-preguntas-frecuentes)
@@ -240,6 +241,18 @@ La interfaz React se comunica con el núcleo Rust mediante comandos Tauri. Los a
 | `Ctrl` / `Alt` / `Shift` + clic | Buscar una palabra al hacer clic (opcional, Alt por defecto) |
 
 Los dos atajos globales se configuran en Ajustes y la app se niega a guardar una combinación que otra aplicación ya ocupe. Consulta [Atajos de teclado](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts-es) para la referencia completa.
+
+---
+
+## ⭐ Dale una estrella a CyberWords
+
+¿Te sirve **CyberWords**? Deja una ⭐ en GitHub para apoyar el desarrollo y ayudar a más personas a encontrarla.
+
+<p align="center">
+  <a href="https://github.com/CyberGems/CyberWords">
+    <img src="https://cybergems.org/media/star/cyberwords-star-es.gif" alt="Dale una estrella a CyberWords en GitHub" width="680" />
+  </a>
+</p>
 
 ---
 

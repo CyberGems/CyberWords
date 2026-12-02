@@ -41,6 +41,7 @@
 - [🧭 Using the App](#-using-the-app)
 - [🛠️ Tech Stack & Architecture](#️-tech-stack--architecture)
 - [⌨️ Keyboard Shortcuts](#️-keyboard-shortcuts)
+- [⭐ Give CyberWords a Star](#-give-cyberwords-a-star)
 - [❤️ Donate](#️-donate)
 - [📄 License](#-license)
 - [❓ FAQ](#-faq)
@@ -240,6 +241,18 @@ The React renderer talks to the Rust core through Tauri commands. Updater artifa
 | `Ctrl` / `Alt` / `Shift` + click | Look up a word on click (opt-in, Alt by default) |
 
 Both global shortcuts are configurable in Settings, and the app refuses to save a combination another application already holds. See [Keyboard Shortcuts](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts) for the complete reference.
+
+---
+
+## ⭐ Give CyberWords a Star
+
+Enjoying **CyberWords**? Leave a ⭐ on GitHub to support development and help others find it.
+
+<p align="center">
+  <a href="https://github.com/CyberGems/CyberWords">
+    <img src="https://cybergems.org/media/star/cyberwords-star-en.gif" alt="Give CyberWords a Star on GitHub" width="680" />
+  </a>
+</p>
 
 ---
 
