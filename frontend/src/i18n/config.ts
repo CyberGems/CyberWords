@@ -8,7 +8,7 @@ import es from './locales/es.json';
 import fr from './locales/fr.json';
 import it from './locales/it.json';
 import pt from './locales/pt.json';
-import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from './languages';
+import { DEFAULT_LANGUAGE, LANGUAGE_CODES, htmlLang } from './languages';
 
 /**
  * Catalogs keyed by language code. The shipped code list comes from
@@ -40,5 +40,21 @@ i18n
       lookupLocalStorage: 'cyberwords_language',
     },
   });
+
+/**
+ * Keep `<html lang>` on the active language.
+ *
+ * i18next is DOM-agnostic and never writes this attribute, so without it the
+ * document keeps the value baked into `index.html` and assistive technology,
+ * spell checking and hyphenation all use the wrong language. The value comes
+ * from the registry, so Brazilian Portuguese writes `pt-BR` rather than `pt`.
+ */
+function applyDocumentLanguage(language?: string) {
+  document.documentElement.lang = htmlLang(language);
+}
+
+applyDocumentLanguage(i18n.language);
+i18n.on('initialized', () => applyDocumentLanguage(i18n.language));
+i18n.on('languageChanged', applyDocumentLanguage);
 
 export default i18n;

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Bookmark, BookmarkCheck, Trash2 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import type { HistoryRow } from '../types';
+import { intlLocale } from '../i18n/languages';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
 
@@ -154,7 +155,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
                   {row.translation || '—'}
                 </span>
                 <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/60">
-                  {relativeTime(row.looked_up_at, i18n.language)}
+                  {relativeTime(row.looked_up_at, intlLocale(i18n.language))}
                 </span>
               </div>
             </button>
