@@ -52,20 +52,13 @@ function SpeakButton({
   );
 }
 
-/** Language code to a readable short label; falls back to the upper-case code. */
-const LANG_LABELS: Record<string, string> = {
-  en: 'EN',
-  es: 'ES',
-  fr: 'FR',
-  de: 'DE',
-  it: 'IT',
-  pt: 'PT',
-  ja: 'JA',
-  zh: 'ZH',
-};
-
-function langLabel(code: string): string {
-  return LANG_LABELS[code] ?? code.toUpperCase();
+/**
+ * Short label for a language code. The chip has no room for full names, and
+ * the map that used to live here spelled every value as `code.toUpperCase()`,
+ * so it was a second hard-coded language list with no effect.
+ */
+export function langLabel(code: string): string {
+  return code.toUpperCase();
 }
 
 /**
@@ -282,5 +275,3 @@ export function LookupResult({
     </div>
   );
 }
-
-export { langLabel };
