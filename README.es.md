@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/CyberGems/CyberWords">
-    <img src="https://raw.githubusercontent.com/CyberGems/CyberWords/master/frontend/public/icon.png" width="110" alt="Logotipo de CyberWords" />
+    <img src="https://cybergems.org/banners/es/cyberwords.png" alt="Diccionario y traductor instantáneo bajo el cursor" />
   </a>
 </p>
 
