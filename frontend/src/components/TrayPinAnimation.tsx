@@ -14,14 +14,24 @@ export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProp
       <div className="cw-tray-pin-desktop-glow" />
 
       <div className="cw-tray-pin-flyout">
-        <div className="cw-tray-pin-tile"><span className="cw-tray-pin-placeholder" /></div>
-        <div className="cw-tray-pin-tile"><span className="cw-tray-pin-placeholder" /></div>
-        <div className="cw-tray-pin-tile"><span className="cw-tray-pin-placeholder" /></div>
-        <div className="cw-tray-pin-tile"><span className="cw-tray-pin-placeholder" /></div>
+        <div className="cw-tray-pin-tile">
+          <span className="cw-tray-pin-placeholder" />
+        </div>
+        <div className="cw-tray-pin-tile">
+          <span className="cw-tray-pin-placeholder" />
+        </div>
+        <div className="cw-tray-pin-tile">
+          <span className="cw-tray-pin-placeholder" />
+        </div>
+        <div className="cw-tray-pin-tile">
+          <span className="cw-tray-pin-placeholder" />
+        </div>
         <div className="cw-tray-pin-tile is-source">
           <img src={iconSrc} alt="" draggable={false} />
         </div>
-        <div className="cw-tray-pin-tile"><span className="cw-tray-pin-placeholder" /></div>
+        <div className="cw-tray-pin-tile">
+          <span className="cw-tray-pin-placeholder" />
+        </div>
       </div>
 
       <div className="cw-tray-pin-taskbar">

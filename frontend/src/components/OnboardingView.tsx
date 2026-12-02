@@ -52,16 +52,11 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
       </div>
 
       {/* Step body */}
-      <div className="scroll-area fade-in flex flex-1 flex-col gap-3 px-4 py-3.5">
+      <div className="scroll-area flex flex-1 flex-col gap-3 px-4 py-3.5 fade-in">
         {step === 0 && (
           <>
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10">
-              <img
-                src="/icon.png"
-                alt=""
-                className="h-7 w-7 object-contain"
-                draggable={false}
-              />
+              <img src="/icon.png" alt="" className="h-7 w-7 object-contain" draggable={false} />
             </div>
 
             <div className="space-y-1 text-center">
@@ -241,11 +236,15 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
             <div className="space-y-2">
               <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[11.5px] text-foreground">
                 <Keyboard size={14} className="mt-0.5 shrink-0 text-primary" />
-                <span>{t('onboarding.step3TipCursor', { shortcut: settings.lookup_shortcut })}</span>
+                <span>
+                  {t('onboarding.step3TipCursor', { shortcut: settings.lookup_shortcut })}
+                </span>
               </div>
               <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[11.5px] text-foreground">
                 <Search size={14} className="mt-0.5 shrink-0 text-primary" />
-                <span>{t('onboarding.step3TipSearch', { shortcut: settings.search_shortcut })}</span>
+                <span>
+                  {t('onboarding.step3TipSearch', { shortcut: settings.search_shortcut })}
+                </span>
               </div>
               <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[11.5px] text-foreground">
                 <Monitor size={14} className="mt-0.5 shrink-0 text-primary" />
@@ -275,7 +274,9 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
           {step > 0 && (
             <button
               type="button"
-              onClick={() => setStep((current) => (current > 0 ? ((current - 1) as 0 | 1 | 2) : current))}
+              onClick={() =>
+                setStep((current) => (current > 0 ? ((current - 1) as 0 | 1 | 2) : current))
+              }
               className="update-secondary"
             >
               {t('onboarding.back')}
@@ -284,7 +285,9 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
           {step < 2 ? (
             <button
               type="button"
-              onClick={() => setStep((current) => (current < 2 ? ((current + 1) as 0 | 1 | 2) : current))}
+              onClick={() =>
+                setStep((current) => (current < 2 ? ((current + 1) as 0 | 1 | 2) : current))
+              }
               className="update-primary"
             >
               <span>{t('onboarding.next')}</span>

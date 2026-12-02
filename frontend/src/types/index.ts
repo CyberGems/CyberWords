@@ -71,6 +71,7 @@ export interface Settings {
 }
 
 /** Panel views. The panel is a single window that swaps views. */
-export type PanelView = 'lookup' | 'search' | 'history' | 'settings' | 'update' | 'tray-pin' | 'onboarding';
+export type PanelView =
+  'lookup' | 'search' | 'history' | 'settings' | 'update' | 'tray-pin' | 'onboarding';
 
 export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';

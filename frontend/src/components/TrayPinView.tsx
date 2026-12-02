@@ -10,11 +10,7 @@ interface TrayPinViewProps {
   onOpenSettings: (dontShow: boolean) => void;
 }
 
-export function TrayPinView({
-  automatic,
-  onDismiss,
-  onOpenSettings,
-}: TrayPinViewProps) {
+export function TrayPinView({ automatic, onDismiss, onOpenSettings }: TrayPinViewProps) {
   const { t } = useTranslation();
   const [dontShow, setDontShow] = useState(automatic);
 
@@ -23,7 +19,7 @@ export function TrayPinView({
   }, [automatic]);
 
   return (
-    <div className="scroll-area fade-in flex flex-col gap-3 px-4 py-3">
+    <div className="scroll-area flex flex-col gap-3 px-4 py-3 fade-in">
       <div className="flex items-center gap-2.5">
         <img
           src="/icon.png"
@@ -50,7 +46,7 @@ export function TrayPinView({
       <TrayPinAnimation iconSrc="/icon.png" />
 
       {automatic && (
-        <label className="inline-flex cursor-pointer items-center gap-2 select-none">
+        <label className="inline-flex cursor-pointer select-none items-center gap-2">
           <input
             type="checkbox"
             checked={dontShow}
@@ -67,9 +63,7 @@ export function TrayPinView({
           >
             <Check size={11} strokeWidth={2.6} />
           </span>
-          <span className="text-[11px] text-muted-foreground">
-            {t('trayPin.dontShow')}
-          </span>
+          <span className="text-[11px] text-muted-foreground">{t('trayPin.dontShow')}</span>
         </label>
       )}
 
