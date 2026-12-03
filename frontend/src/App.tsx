@@ -34,7 +34,7 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   history: { width: 430, height: 520 },
   settings: { width: 430, height: 620 },
   update: { width: 430, height: 480 },
-  'tray-pin': { width: 410, height: 405 },
+  'tray-pin': { width: 392, height: 338 },
   onboarding: { width: 460, height: 540 },
 };
 
@@ -356,95 +356,96 @@ export default function App() {
   return (
     <div className="panel-surface select-none">
       {/* Header ------------------------------------------------------- */}
-      <header className="panel-header" data-tauri-drag-region="deep">
-        {showBack && (
-          <Tooltip label={t('common.back')}>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => setView('search')}
-              aria-label={t('common.back')}
-            >
-              <ArrowLeft size={13} />
-            </button>
-          </Tooltip>
-        )}
-
-        {view === 'lookup' && entry ? (
-          <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-            <h1 className="word-heading">{entry.query}</h1>
-            {entry.phonetic && (
-              <span className="truncate text-[10px] text-muted-foreground">{entry.phonetic}</span>
-            )}
-            <span className="lang-chip ml-auto shrink-0">
-              {langLabel(entry.source_lang)} → {langLabel(entry.target_lang)}
-            </span>
-          </div>
-        ) : view === 'lookup' ? (
-          <h1 className="word-heading flex-1">{query}</h1>
-        ) : (
-          <h1 className="flex-1 truncate text-[12px] font-medium text-muted-foreground">
-            {headerTitle}
-          </h1>
-        )}
-
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          {view === 'lookup' && (
-            <Tooltip label={pinned ? t('panel.unpin') : t('panel.pin')}>
+      {view !== 'tray-pin' && (
+        <header className="panel-header" data-tauri-drag-region="deep">
+          {showBack && (
+            <Tooltip label={t('common.back')}>
               <button
                 type="button"
-                className={`icon-button${pinned ? 'is-active' : ''}`}
-                onClick={() => void togglePin()}
-                aria-label={pinned ? t('panel.unpin') : t('panel.pin')}
-                aria-pressed={pinned}
+                className="icon-button"
+                onClick={() => setView('search')}
+                aria-label={t('common.back')}
               >
-                {pinned ? <Pin size={12} /> : <PinOff size={12} />}
+                <ArrowLeft size={13} />
               </button>
             </Tooltip>
           )}
-          {view !== 'onboarding' && (
-            <>
-              <Tooltip label={t('history.title')}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => setView('history')}
-                  aria-label={t('history.title')}
-                >
-                  <History size={12} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('settings.title')}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => setView('settings')}
-                  aria-label={t('settings.title')}
-                >
-                  <Settings2 size={12} />
-                </button>
-              </Tooltip>
-            </>
+
+          {view === 'lookup' && entry ? (
+            <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+              <h1 className="word-heading">{entry.query}</h1>
+              {entry.phonetic && (
+                <span className="truncate text-[10px] text-muted-foreground">{entry.phonetic}</span>
+              )}
+              <span className="lang-chip ml-auto shrink-0">
+                {langLabel(entry.source_lang)} → {langLabel(entry.target_lang)}
+              </span>
+            </div>
+          ) : view === 'lookup' ? (
+            <h1 className="word-heading flex-1">{query}</h1>
+          ) : (
+            <h1 className="flex-1 truncate text-[12px] font-medium text-muted-foreground">
+              {headerTitle}
+            </h1>
           )}
-          <Tooltip label={t('common.close')}>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => {
-                if (view === 'onboarding') {
-                  void finishOnboarding();
-                  return;
-                }
-                if (view === 'tray-pin') setView('search');
-                void invoke('hide_panel');
-              }}
-              aria-label={t('common.close')}
-            >
-              <X size={12} />
-            </button>
-          </Tooltip>
-        </div>
-      </header>
+
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            {view === 'lookup' && (
+              <Tooltip label={pinned ? t('panel.unpin') : t('panel.pin')}>
+                <button
+                  type="button"
+                  className={`icon-button${pinned ? 'is-active' : ''}`}
+                  onClick={() => void togglePin()}
+                  aria-label={pinned ? t('panel.unpin') : t('panel.pin')}
+                  aria-pressed={pinned}
+                >
+                  {pinned ? <Pin size={12} /> : <PinOff size={12} />}
+                </button>
+              </Tooltip>
+            )}
+            {view !== 'onboarding' && (
+              <>
+                <Tooltip label={t('history.title')}>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => setView('history')}
+                    aria-label={t('history.title')}
+                  >
+                    <History size={12} />
+                  </button>
+                </Tooltip>
+                <Tooltip label={t('settings.title')}>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => setView('settings')}
+                    aria-label={t('settings.title')}
+                  >
+                    <Settings2 size={12} />
+                  </button>
+                </Tooltip>
+              </>
+            )}
+            <Tooltip label={t('common.close')}>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => {
+                  if (view === 'onboarding') {
+                    void finishOnboarding();
+                    return;
+                  }
+                  void invoke('hide_panel');
+                }}
+                aria-label={t('common.close')}
+              >
+                <X size={12} />
+              </button>
+            </Tooltip>
+          </div>
+        </header>
+      )}
 
       {/* Search bar --------------------------------------------------- */}
       {(view === 'search' || view === 'lookup') && (
@@ -561,6 +562,9 @@ export default function App() {
           automatic={trayPinAutomatic}
           onDismiss={(dontShow) => void closeTrayPin(dontShow, false)}
           onOpenSettings={(dontShow) => void closeTrayPin(dontShow, true)}
+          onResize={(height) =>
+            void invoke('place_panel_tray_corner', { width: 392, height }).catch(() => {})
+          }
         />
       )}
 

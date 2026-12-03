@@ -482,7 +482,7 @@ pub(crate) fn show_tray_pin_tip(app: &AppHandle, automatic: bool) {
     if let Some(state) = app.try_state::<AppState>() {
         *state.pending_tray_pin.lock() = Some(automatic);
     }
-    position_panel_tray_corner(&window, 410.0, 405.0);
+    position_panel_tray_corner(&window, 392.0, 338.0);
     let _ = window.show();
     if !automatic {
         let _ = window.set_focus();
