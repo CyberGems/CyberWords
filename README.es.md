@@ -195,6 +195,8 @@ npm run tauri dev        # desarrollar con recarga en caliente
 npm run tauri build      # instalador NSIS y artefactos del actualizador
 ```
 
+La compilación de versión firma los artefactos del actualizador, así que necesita la clave minisign: pon el contenido de `~/.tauri/cyberwords.key` en `TAURI_SIGNING_PRIVATE_KEY`, o la compilación se detiene a propósito. El instalador aparece en `src-tauri/target/release/bundle/nsis/` junto a su `.sig`, y lleva las seis tablas de idioma NSIS que declara `src-tauri/tauri.conf.json`.
+
 ### Comprobaciones
 
 | Comando | Uso |
