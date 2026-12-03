@@ -36,6 +36,11 @@ jobs:
       - name: Check translation coverage
         run: npm run i18n:check
 
+      # The typography rules need their own cases: a guard that never fires on
+      # a known-bad string is not proof that it watches anything.
+      - name: Check i18n guard rules
+        run: node --test tests/check-i18n.checks.mjs
+
       - name: Check formatting
         run: npm run format:check
 
