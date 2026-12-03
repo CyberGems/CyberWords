@@ -188,15 +188,15 @@ check('first-run onboarding gates the tray pin tip until completed', () => {
 });
 
 /**
- * `src-tauri/gen/schemas/` is build output: Tauri writes it on every build and
- * ships a src-tauri/.gitignore that excludes it. Tracking it was undone twice
- * in this suite, and a stale copy then looks like an ordinary diff.
+ * A file that is both ignored and tracked is always a mistake: the ignore rule
+ * says it is generated, and git keeps shipping it anyway. Tracking
+ * `src-tauri/gen/schemas` was undone twice in this suite that way, so this asks
+ * git for the whole class instead of naming one folder.
  */
-check('generated Tauri schemas are not tracked', () => {
-  if (!fs.existsSync(path.join(root, 'src-tauri', 'gen'))) return;
+check('no ignored file is tracked', () => {
   let tracked;
   try {
-    tracked = execFileSync('git', ['ls-files', 'src-tauri/gen'], {
+    tracked = execFileSync('git', ['ls-files', '-ci', '--exclude-standard'], {
       cwd: root,
       encoding: 'utf8',
     })
@@ -208,7 +208,7 @@ check('generated Tauri schemas are not tracked', () => {
   }
   assert(
     tracked.length === 0,
-    `tracked: ${tracked.join(', ')} (run git rm -r --cached src-tauri/gen)`
+    `tracked: ${tracked.join(', ')} (run git rm -r --cached <path> for each)`
   );
 });
 
