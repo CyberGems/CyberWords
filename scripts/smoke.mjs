@@ -210,6 +210,12 @@ check('no ignored file is tracked', () => {
     tracked.length === 0,
     `tracked: ${tracked.join(', ')} (run git rm -r --cached <path> for each)`
   );
+  // The file the query above depends on: if it disappears while nothing is
+  // tracked, the query stays clean and the next build reintroduces the problem.
+  assert(
+    fs.existsSync(path.join(root, 'src-tauri', '.gitignore')),
+    'src-tauri/.gitignore is missing, so gen/schemas is not ignored (restore /target/ and /gen/schemas)'
+  );
 });
 
 if (failures > 0) {
