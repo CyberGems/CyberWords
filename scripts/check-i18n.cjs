@@ -413,11 +413,23 @@ function checkUnusedKeys(reference, corpus) {
  */
 function checkInstallerLanguages() {
   const confPath = path.join(root, 'src-tauri', 'tauri.conf.json');
+  let nsis;
   let configured;
   try {
-    configured = JSON.parse(fs.readFileSync(confPath, 'utf8')).bundle.windows.nsis.languages;
+    nsis = JSON.parse(fs.readFileSync(confPath, 'utf8')).bundle.windows.nsis;
+    configured = nsis.languages;
   } catch (error) {
     console.error(`i18n:check: cannot read NSIS languages: ${error.message}`);
+    recordFailure('Installer language drift');
+    return true;
+  }
+  // The languages are compiled in either way, but without the selector the
+  // wizard silently takes the Windows language and the user never gets to pick
+  // one. The option defaults to false, so losing this line is silent.
+  if (nsis.displayLanguageSelector !== true) {
+    console.error(
+      'i18n:check: tauri.conf.json does not set displayLanguageSelector: true, so the installer never offers the shipped languages'
+    );
     recordFailure('Installer language drift');
     return true;
   }
