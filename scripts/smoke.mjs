@@ -8,6 +8,7 @@
  * in a second, so they can run on every change.
  */
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -184,6 +185,31 @@ check('first-run onboarding gates the tray pin tip until completed', () => {
     'utf8'
   );
   assert(settingsView.includes('onShowOnboarding'), 'SettingsView lacks onboarding replay');
+});
+
+/**
+ * `src-tauri/gen/schemas/` is build output: Tauri writes it on every build and
+ * ships a src-tauri/.gitignore that excludes it. Tracking it was undone twice
+ * in this suite, and a stale copy then looks like an ordinary diff.
+ */
+check('generated Tauri schemas are not tracked', () => {
+  if (!fs.existsSync(path.join(root, 'src-tauri', 'gen'))) return;
+  let tracked;
+  try {
+    tracked = execFileSync('git', ['ls-files', 'src-tauri/gen'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+      .split(/\r?\n/)
+      .filter(Boolean);
+  } catch {
+    // Not a git checkout (an exported release tree, for example).
+    return;
+  }
+  assert(
+    tracked.length === 0,
+    `tracked: ${tracked.join(', ')} (run git rm -r --cached src-tauri/gen)`
+  );
 });
 
 if (failures > 0) {
