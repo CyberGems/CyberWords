@@ -17,6 +17,8 @@ pub mod providers;
 #[cfg(desktop)]
 pub mod shortcuts;
 pub mod updater;
+#[cfg(target_os = "windows")]
+mod windows_notification_area;
 
 use std::sync::Arc;
 
@@ -250,9 +252,7 @@ async fn take_pending_onboarding(state: tauri::State<'_, AppState>) -> Result<bo
 async fn open_taskbar_settings() -> Result<()> {
     #[cfg(target_os = "windows")]
     {
-        let _ = std::process::Command::new("explorer.exe")
-            .arg("ms-settings:taskbar")
-            .spawn();
+        windows_notification_area::open_icon_settings();
     }
     Ok(())
 }
