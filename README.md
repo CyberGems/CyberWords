@@ -109,8 +109,6 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 - Search field for words that cannot be captured from the source app.
 - Interface in six languages (English, Spanish, German, French, Italian and Brazilian Portuguese), with CyberWords, Gray and Light themes plus System.
 
-German, French, Italian and Portuguese were translated without a native reviewer on record. Treat their wording as unverified until a speaker revises it.
-
 ### Sources
 
 All of them are free and keyless, so the app works the moment it is installed.

@@ -109,8 +109,6 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 - Campo de búsqueda para las palabras que no se pueden capturar de la app de origen.
 - Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con temas CyberWords, Gris y Claro más Sistema.
 
-El alemán, el francés, el italiano y el portugués se tradujeron sin un revisor nativo registrado. Trata su redacción como no verificada hasta que la revise un hablante.
-
 ### Fuentes
 
 Todas son gratuitas y sin clave, así que la app funciona al instalarse.
