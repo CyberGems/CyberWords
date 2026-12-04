@@ -67,6 +67,8 @@ Point at a word in any Windows application, press a shortcut, and get its defini
 
 - **Privacy:** see [PRIVACY.md](PRIVACY.md). Only the word you look up leaves your machine, and only to the service chosen for that answer.
 
+> 🌐 The interface supports multiple languages. See [Languages and localization](https://github.com/CyberGems/CyberWords/wiki/Languages-and-Localization) for the current list and how to switch.
+
 ---
 
 <!-- Screenshots: pending the bilingual EN/ES gallery in the capture plan at https://github.com/CyberGems/CyberGems.github.io/blob/main/docs/screenshots.md — replace the blockquote, keep this heading and the TOC entry. -->

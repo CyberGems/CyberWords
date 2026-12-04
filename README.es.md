@@ -67,6 +67,8 @@ Apunta a una palabra en cualquier aplicación de Windows, pulsa un atajo y obté
 
 - **Privacidad:** consulta [PRIVACY.es.md](PRIVACY.es.md). Solo la palabra que buscas sale de tu equipo, y solo hacia el servicio elegido para esa respuesta.
 
+> 🌐 La interfaz admite varios idiomas. Consulta [Idiomas y localización](https://github.com/CyberGems/CyberWords/wiki/Languages-and-Localization-es) para ver la lista actual y cómo cambiarlos.
+
 ---
 
 <!-- Capturas: pendiente de la galería bilingüe EN/ES prevista en https://github.com/CyberGems/CyberGems.github.io/blob/main/docs/screenshots.md — sustituir el blockquote, conservar este encabezado y la entrada del índice. -->
