@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { typographyProblems } = require('../scripts/check-i18n.cjs');
+const { typographyProblems, inlineLanguageMapProblems } = require('../scripts/check-i18n.cjs');
 
 /** `entries` becomes the flat Map the guard builds before calling the rules. */
 const flat = (entries) => new Map(entries);
@@ -101,4 +101,69 @@ test('typography does not apply Italian rules to other languages', () => {
 
 test('typography ignores non-string values instead of throwing', () => {
   assert.deepEqual(typography('it', [['a', 42], ['b', null]]), []);
+});
+
+// Per-language tables. Two apps in the suite shipped `{ es, en }` tables and
+// read them with a language index, so four shipped languages rendered
+// undefined. No key is involved, which is why no other check sees it. The rule
+// counts languages rather than matching a shape: a correct six-language table
+// still writes `en, es` on one line.
+const LOCALES = ['en', 'es', 'de', 'fr', 'it', 'pt'];
+const table = (body) => `const TABLE = {
+${body}
+};
+`;
+const entry = (name, value) => `  ${name}: { ${value} },`;
+const tableProblems = (code) => inlineLanguageMapProblems(code, LOCALES);
+const SIX = "en: 'Clock', es: 'Reloj', de: 'Uhr', fr: 'Horloge', it: 'Orologio', pt: 'Relógio'";
+
+test('a two-language entry is reported with the codes it lacks', () => {
+  const found = tableProblems(table(entry('cyberwords', "es: 'Palabras', en: 'Words'")));
+  assert.equal(found.length, 1);
+  assert.equal(found[0].entry, 'cyberwords');
+  assert.deepEqual(found[0].missing, ['de', 'fr', 'it', 'pt']);
+});
+
+test('a correct six-language table passes', () => {
+  assert.deepEqual(tableProblems(table(entry('cyberwords', SIX))), []);
+});
+
+test('a partial revert is reported even when a sibling entry is complete', () => {
+  const source = `${table(entry('a', SIX))}
+${table(entry('b', "en: 'A', es: 'B'"))}`;
+  const found = tableProblems(source);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].entry, 'b');
+});
+
+test('a single shipped code on its own is reported too', () => {
+  const found = tableProblems(table(entry('x', "en: 'Clock'")));
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0].missing, ['es', 'de', 'fr', 'it', 'pt']);
+});
+
+test('a catalog lookup is not a per-language table', () => {
+  assert.deepEqual(tableProblems(table(entry('x', 't.apps[slug]'))), []);
+});
+
+test('a typed declaration is read through its annotation', () => {
+  const source = `const T: Record<string, Lang> = {
+  x: { en: 'A', es: 'B' },
+};
+`;
+  const found = tableProblems(source);
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0].missing, ['de', 'fr', 'it', 'pt']);
+});
+
+test('an entry nested two levels deep is still found', () => {
+  assert.deepEqual(tableProblems(`const TABLE = {
+  x: { short: { ${SIX} } },
+};
+`), []);
+  const partial = `const TABLE = {
+  x: { short: { en: 'A', es: 'B' } },
+};
+`;
+  assert.equal(tableProblems(partial).length, 1);
 });
