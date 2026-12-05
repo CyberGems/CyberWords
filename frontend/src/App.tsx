@@ -34,7 +34,7 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   history: { width: 430, height: 520 },
   settings: { width: 430, height: 620 },
   update: { width: 430, height: 480 },
-  'tray-pin': { width: 392, height: 338 },
+  'tray-pin': { width: 392, height: 294 },
   onboarding: { width: 460, height: 540 },
 };
 
@@ -145,13 +145,11 @@ export default function App() {
 
   // -- panel sizing ------------------------------------------------------
   useEffect(() => {
+    // TrayPinView measures its own rendered height via ResizeObserver; sending
+    // the static preset here would overwrite that measured height.
+    if (view === 'tray-pin') return;
     const size = PANEL_SIZE[view];
-    const cmd =
-      view === 'tray-pin'
-        ? 'place_panel_tray_corner'
-        : view === 'onboarding'
-          ? 'place_panel_center'
-          : 'place_panel';
+    const cmd = view === 'onboarding' ? 'place_panel_center' : 'place_panel';
     void invoke(cmd, { width: size.width, height: size.height }).catch(() => {});
   }, [view]);
 
@@ -246,6 +244,10 @@ export default function App() {
       void unlistenMode.then((off) => off());
     };
   }, [t, drainPendingCapture]);
+
+  const handleTrayPinResize = useCallback((height: number) => {
+    void invoke('place_panel_tray_corner', { width: 392, height }).catch(() => {});
+  }, []);
 
   const finishOnboarding = useCallback(async () => {
     if (!settings.onboarding_done) {
@@ -563,9 +565,7 @@ export default function App() {
           automatic={trayPinAutomatic}
           onDismiss={(dontShow) => void closeTrayPin(dontShow, false)}
           onOpenSettings={(dontShow) => void closeTrayPin(dontShow, true)}
-          onResize={(height) =>
-            void invoke('place_panel_tray_corner', { width: 392, height }).catch(() => {})
-          }
+          onResize={handleTrayPinResize}
         />
       )}
 

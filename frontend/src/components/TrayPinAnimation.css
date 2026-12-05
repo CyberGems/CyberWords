@@ -82,6 +82,22 @@
   gap: 7px;
 }
 
+.cw-tray-pin-taskbar-apps {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cw-tray-pin-taskbar-app {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: hsl(var(--secondary));
+  border: 1px solid hsl(var(--border) / 0.7);
+  display: block;
+}
+
 .cw-tray-pin-chevron {
   width: 20px;
   height: 20px;
