@@ -180,6 +180,23 @@ export function SettingsView({
   return (
     <div className="scroll-area space-y-4">
       <Section title={t('settings.sections.general')}>
+        {/* The interface language comes first: it is the setting a new user is
+            most likely to reach for, and it changes every other label here. */}
+        <div className="space-y-1">
+          <div className="text-[12px]">{t('settings.uiLanguage')}</div>
+          <select
+            value={settings.ui_language}
+            onChange={(event) => update({ ui_language: event.target.value })}
+            className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
+          >
+            {LANGUAGE_OPTIONS.map((language) => (
+              <option key={language.value} value={language.value}>
+                {language.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="space-y-1">
           <div className="text-[12px]">{t('settings.theme')}</div>
           <div className="flex gap-1">
@@ -259,20 +276,6 @@ export function SettingsView({
           </div>
         </div>
 
-        <div className="space-y-1">
-          <div className="text-[12px]">{t('settings.uiLanguage')}</div>
-          <select
-            value={settings.ui_language}
-            onChange={(event) => update({ ui_language: event.target.value })}
-            className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
-          >
-            {LANGUAGE_OPTIONS.map((language) => (
-              <option key={language.value} value={language.value}>
-                {language.label}
-              </option>
-            ))}
-          </select>
-        </div>
       </Section>
 
       <div className="divider" />
