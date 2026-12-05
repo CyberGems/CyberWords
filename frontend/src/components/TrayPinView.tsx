@@ -4,6 +4,7 @@ import { Check, ChevronUp, X } from 'lucide-react';
 
 import { TrayPinAnimation } from './TrayPinAnimation';
 import { Tooltip } from './Tooltip';
+import { trayPinDontShow } from '../state/trayPinState';
 
 interface TrayPinViewProps {
   automatic: boolean;
@@ -12,7 +13,12 @@ interface TrayPinViewProps {
   onResize?: (height: number) => void;
 }
 
-export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: TrayPinViewProps) {
+export function TrayPinView({
+  automatic,
+  onDismiss,
+  onOpenSettings,
+  onResize,
+}: TrayPinViewProps) {
   const { t, i18n } = useTranslation();
   const [dontShow, setDontShow] = useState(automatic);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -20,7 +26,12 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
 
   useEffect(() => {
     setDontShow(automatic);
+    trayPinDontShow.current = automatic;
   }, [automatic]);
+
+  useEffect(() => {
+    trayPinDontShow.current = dontShow;
+  }, [dontShow]);
 
   useLayoutEffect(() => {
     const node = contentRef.current;
@@ -53,7 +64,7 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
           className="h-6 w-6 shrink-0 rounded-md object-contain"
           draggable={false}
         />
-        <h2 className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-foreground">
+        <h2 className="min-w-0 flex-1 text-sm font-semibold leading-snug text-foreground">
           {t('trayPin.title')}
         </h2>
         <Tooltip label={t('common.close')}>
@@ -68,7 +79,7 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
         </Tooltip>
       </div>
 
-      <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+      <p className="text-[12.5px] leading-[18px] text-muted-foreground">
         {t('trayPin.bodyPrefix')}{' '}
         <span
           className="inline-flex h-[17px] w-[17px] items-center justify-center rounded border border-border bg-secondary align-[-3px] text-foreground"
@@ -90,16 +101,24 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
             className="sr-only"
           />
           <span
-            className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
+            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background ${
               dontShow
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'border-border bg-input text-transparent'
             }`}
             aria-hidden="true"
           >
-            <Check size={11} strokeWidth={2.6} />
+            <Check
+              size={12}
+              strokeWidth={3}
+              className={`transition-[opacity,transform] duration-150 ${
+                dontShow ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+              }`}
+            />
           </span>
-          <span className="text-[11px] text-muted-foreground">{t('trayPin.dontShow')}</span>
+          <span className="text-xs text-muted-foreground transition-colors hover:text-foreground">
+            {t('trayPin.dontShow')}
+          </span>
         </label>
       )}
 

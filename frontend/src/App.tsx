@@ -25,6 +25,7 @@ import { OnboardingView } from './components/OnboardingView';
 import { SettingsView } from './components/SettingsView';
 import { TrayPinView } from './components/TrayPinView';
 import { UpdateView } from './components/UpdateView';
+import { trayPinDontShow } from './state/trayPinState';
 import type { Capture, PanelView, Settings, WordEntry } from './types';
 
 /** Panel dimensions per view; the Rust side positions the window. */
@@ -262,6 +263,28 @@ export default function App() {
     setView('search');
   }, [settings, onboardingReplay, persistSettings]);
 
+  const closeTrayPin = useCallback(
+    async (dontShow: boolean, openSettings: boolean) => {
+      if (trayPinAutomatic && dontShow && !settings.has_seen_tray_pin_tip) {
+        await persistSettings({ ...settings, has_seen_tray_pin_tip: true });
+      }
+      if (openSettings) {
+        await invoke('open_taskbar_settings').catch(() => {});
+      }
+      await invoke('hide_panel').catch(() => {});
+      setView('search');
+    },
+    [trayPinAutomatic, settings, persistSettings]
+  );
+
+  // Escape handling lives in the keyboard effect below, which must not
+  // re-subscribe on every dismiss path; a ref keeps the latest closeTrayPin
+  // reachable without adding it to the effect dependencies.
+  const closeTrayPinRef = useRef(closeTrayPin);
+  useEffect(() => {
+    closeTrayPinRef.current = closeTrayPin;
+  }, [closeTrayPin]);
+
   // -- keyboard ----------------------------------------------------------
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -276,7 +299,10 @@ export default function App() {
           return;
         }
         if (view === 'tray-pin') {
-          setView('search');
+          // Escape is a dismiss: it must honor the "Don't show again"
+          // checkbox, exactly like the X button and both action buttons.
+          void closeTrayPinRef.current(trayPinDontShow.current, false);
+          return;
         }
         void invoke('hide_panel');
       }
@@ -330,20 +356,6 @@ export default function App() {
       window.setTimeout(() => setSpeaking(false), 600);
     }
   }, []);
-
-  const closeTrayPin = useCallback(
-    async (dontShow: boolean, openSettings: boolean) => {
-      if (trayPinAutomatic && dontShow && !settings.has_seen_tray_pin_tip) {
-        await persistSettings({ ...settings, has_seen_tray_pin_tip: true });
-      }
-      if (openSettings) {
-        await invoke('open_taskbar_settings').catch(() => {});
-      }
-      await invoke('hide_panel').catch(() => {});
-      setView('search');
-    },
-    [trayPinAutomatic, settings, persistSettings]
-  );
 
   const headerTitle = useMemo(() => {
     if (view === 'settings') return t('settings.title');
