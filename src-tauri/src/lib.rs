@@ -348,6 +348,17 @@ async fn set_panel_pinned(state: tauri::State<'_, AppState>, pinned: bool) -> Re
     Ok(())
 }
 
+/// Opens the tray menu. The tray icon calls the same helper directly, because
+/// its event handler is not async; this command exists for the single-instance
+/// path and for tests, so both reach the menu the same way.
+#[tauri::command]
+async fn show_tray_menu(app: AppHandle) -> Result<()> {
+    if let Err(error) = open_tray_menu_window(&app) {
+        log::warn!("tray menu: could not open: {error}");
+    }
+    Ok(())
+}
+
 /// State the tray menu renders: version, language, pin and the pending update.
 #[tauri::command]
 async fn tray_menu_state(
@@ -683,9 +694,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 button_state: MouseButtonState::Up,
                 ..
             } => {
-                if let Some(menu) = tray.app_handle().get_webview_window(MAIN_WINDOW) {
-                    let _ = menu.show();
-                }
+                // open_tray_menu_window is the only path that shows the panel
+                // here: showing it first would paint it without z-order and
+                // then elevate it, which flickers the menu behind other apps.
                 if let Err(error) = open_tray_menu_window(tray.app_handle()) {
                     log::warn!("tray menu: could not open: {error}");
                 }
@@ -707,7 +718,7 @@ pub(crate) fn notify_tray_menu(app: &AppHandle) {
     let _ = app.emit("tray-menu-changed", ());
 }
 
-fn open_tray_menu_window(app: &AppHandle) -> tauri::Result<()> {
+pub(crate) fn open_tray_menu_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(state) = app.try_state::<AppState>() {
         *state.tray_menu_open.lock() = true;
         *state.tray_menu_opened_at.lock() = Some(std::time::Instant::now());
@@ -988,6 +999,7 @@ pub fn run_app() {
             profiles_path,
             hide_panel,
             set_panel_pinned,
+            show_tray_menu,
             tray_menu_state,
             close_tray_menu,
             quit_app,
