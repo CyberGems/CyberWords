@@ -337,6 +337,47 @@
     background-color: hsl(var(--border) / 0.6);
   }
 
+  /* Tray menu ----------------------------------------------------------- */
+  /* Rows of the tray menu card. Everything is tokenized: the menu opened from
+     the tray must match the panel in all three themes, and the active row is
+     tinted from the accent so a pinned panel reads at a glance. */
+  .tray-menu-row {
+    @apply flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors;
+    color: hsl(var(--foreground));
+  }
+
+  .tray-menu-row:hover,
+  .tray-menu-row:focus-visible {
+    @apply outline-none;
+    background-color: hsl(var(--secondary));
+  }
+
+  .tray-menu-row.is-active {
+    background-color: hsl(var(--primary) / 0.12);
+    color: hsl(var(--foreground));
+  }
+
+  .tray-menu-row.is-danger:hover,
+  .tray-menu-row.is-danger:focus-visible {
+    background-color: hsl(var(--destructive) / 0.16);
+    color: hsl(var(--destructive));
+  }
+
+  .tray-menu-row-icon {
+    @apply flex h-5 w-5 shrink-0 items-center justify-center;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .tray-menu-row:hover .tray-menu-row-icon,
+  .tray-menu-row:focus-visible .tray-menu-row-icon {
+    color: hsl(var(--primary));
+  }
+
+  .tray-menu-row.is-danger:hover .tray-menu-row-icon,
+  .tray-menu-row.is-danger:focus-visible .tray-menu-row-icon {
+    color: hsl(var(--destructive));
+  }
+
   /* Context menu -------------------------------------------------------- */
   .context-menu {
     @apply fixed z-[100] min-w-[184px] overflow-hidden rounded-xl border p-1;

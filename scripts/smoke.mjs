@@ -494,23 +494,39 @@ check('the panel pin reaches the window and survives blur', () => {
     'set_panel_pinned is not registered as a command',
   );
 
-  // The regression this guards: the window is created always-on-top, so the
-  // blur rule must never derive "pinned" from is_always_on_top. Doing so made
-  // it return early on every blur and the panel never hid.
+  // The regression this guards: the window used to be created always-on-top,
+  // so is_always_on_top() was true all the time and the blur rule, reading it
+  // as "pinned", returned early on every blur. The window must no longer own
+  // z-order from the config, and one show/hide pair must manage it instead.
   const alwaysOnTopWindow = (conf.app?.windows ?? []).some(
     (window) => window.alwaysOnTop === true
   );
-  if (alwaysOnTopWindow) {
-    // Only the call matters; the doc comment above explains why it is wrong.
-    assert(
-      !/\.is_always_on_top\s*\(/.test(lib),
-      'the blur rule reads is_always_on_top, which is always true on an always-on-top window',
-    );
-  }
+  assert(
+    !alwaysOnTopWindow,
+    'the window is created always-on-top again, which makes the pin ambiguous',
+  );
+  assert(
+    !/\.is_always_on_top\s*\(/.test(lib),
+    'the blur rule reads is_always_on_top instead of the stored pin',
+  );
   assert(
     lib.includes('state.pinned.lock()'),
     'the pin is not stored in app state',
   );
+
+  // Every show must elevate and every hide must release, or the panel either
+  // appears behind the app it read or keeps z-order while invisible.
+  const reveal = lib.match(/fn reveal_panel[\s\S]*?\n}/)?.[0] ?? '';
+  const conceal = lib.match(/fn conceal_panel[\s\S]*?\n}/)?.[0] ?? '';
+  assert(reveal.includes('set_always_on_top(true)'), 'reveal_panel does not elevate');
+  assert(reveal.includes('window.show()'), 'reveal_panel does not show');
+  assert(conceal.includes('window.hide()'), 'conceal_panel does not hide');
+  assert(conceal.includes('set_always_on_top(false)'), 'conceal_panel does not release z-order');
+
+  const showCalls = (lib.match(/let _ = window\.show\(\);/g) ?? []).length;
+  assert(showCalls === 1, `a show path bypasses reveal_panel (${showCalls} direct calls)`);
+  const bareHide = (lib.match(/window\.hide\(\)\.ok\(\)/g) ?? []).length;
+  assert(bareHide === 0, 'a hide path bypasses conceal_panel');
 
   // The blur rule has to exist, be on by default, and skip a pinned panel.
   assert(
@@ -600,6 +616,74 @@ check('the dev script only stops this checkout', () => {
   assert(
     script.includes('another project'),
     'the dev script does not report a foreign process on the dev port',
+  );
+});
+
+check('the tray menu is the panel view, not a native menu', () => {
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const view = fs.readFileSync(
+    path.join(root, 'frontend/src/components/TrayMenuView.tsx'),
+    'utf8'
+  );
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+
+  // A native menu cannot carry the suite theme, the pin state or a coloured
+  // update badge, so the tray must not fall back to one.
+  assert(!/Menu::with_items/.test(lib), 'the native tray menu is back');
+  assert(!/\.menu\(&menu\)/.test(lib), 'the tray icon still attaches a native menu');
+
+  // Right click opens the menu; left click keeps the quick lookup.
+  assert(
+    lib.includes('MouseButton::Right') && lib.includes('open_tray_menu_window'),
+    'right click does not open the tray menu',
+  );
+  assert(
+    lib.includes('open_tray_menu_window') && lib.includes('"tray-menu"'),
+    'the tray menu never reaches the panel as a view',
+  );
+
+  // The menu closes on focus loss like any Windows menu, but it must not close
+  // in the instants right after opening: the activation that follows the tray
+  // click bounces, and a menu that vanishes on its own click is unusable.
+  assert(
+    lib.includes('tray_menu_open') && lib.includes('tray_menu_opened_at'),
+    'the tray menu has no open state or settle window',
+  );
+  assert(
+    /if menu_open \{[\s\S]{0,400}menu_settling/.test(lib),
+    'the tray menu ignores its settle window and closes on its own click',
+  );
+  assert(
+    lib.includes('from_millis(400)'),
+    'the tray menu settle window is missing or unbounded',
+  );
+
+  // Its state (version, update, pin) arrives as one payload.
+  assert(
+    lib.includes('struct TrayMenuState') &&
+      lib.includes('async fn tray_menu_state') &&
+      lib.includes('tray_menu_state,'),
+    'the tray menu state command is missing or unregistered',
+  );
+
+  // Choosing a destination keeps the panel up; dismissing it does not.
+  assert(
+    lib.includes('hide: bool') && app.includes("close_tray_menu', { hide: false") &&
+      app.includes("close_tray_menu', { hide: true"),
+    'the tray menu cannot tell choosing a destination from dismissing it',
+  );
+
+  // Every row has to be a real command.
+  for (const command of ['capture_under_cursor', 'quit_app']) {
+    assert(view.includes(`invoke('${command}'`), `the ${command} row does nothing`);
+  }
+  assert(
+    lib.includes('async fn quit_app') && lib.includes('quit_app,'),
+    'quit_app is missing or unregistered',
+  );
+  assert(
+    app.includes("view === 'tray-menu' && (\n        <TrayMenuView"),
+    'the panel does not render the tray menu view',
   );
 });
 

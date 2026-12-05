@@ -24,6 +24,7 @@ import { LookupResult, langLabel } from './components/LookupResult';
 import { HistoryView } from './components/HistoryView';
 import { OnboardingView } from './components/OnboardingView';
 import { SettingsView } from './components/SettingsView';
+import { TrayMenuView } from './components/TrayMenuView';
 import { TrayPinView } from './components/TrayPinView';
 import { UpdateView } from './components/UpdateView';
 import { trayPinDontShow } from './state/trayPinState';
@@ -37,6 +38,7 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   settings: { width: 430, height: 620 },
   update: { width: 430, height: 480 },
   'tray-pin': { width: 392, height: 294 },
+  'tray-menu': { width: 392, height: 430 },
   onboarding: { width: 460, height: 540 },
 };
 
@@ -150,7 +152,7 @@ export default function App() {
   useEffect(() => {
     // TrayPinView measures its own rendered height via ResizeObserver; sending
     // the static preset here would overwrite that measured height.
-    if (view === 'tray-pin') return;
+    if (view === 'tray-pin' || view === 'tray-menu') return;
     const size = PANEL_SIZE[view];
     const cmd = view === 'onboarding' ? 'place_panel_center' : 'place_panel';
     void invoke(cmd, { width: size.width, height: size.height }).catch(() => {});
@@ -234,6 +236,10 @@ export default function App() {
         void invoke('take_pending_onboarding').catch(() => {});
         return;
       }
+      if (event.payload === 'tray-menu') {
+        setView('tray-menu');
+        return;
+      }
       setView(event.payload as PanelView);
       if (event.payload === 'search') {
         window.setTimeout(() => setFocusSignal((current) => current + 1), 60);
@@ -250,6 +256,17 @@ export default function App() {
 
   const handleTrayPinResize = useCallback((height: number) => {
     void invoke('place_panel_tray_corner', { width: 392, height }).catch(() => {});
+  }, []);
+
+  // The tray menu measures itself too: a language with longer labels wraps to
+  // more lines and the window has to grow with it.
+  const handleTrayMenuResize = useCallback((height: number) => {
+    void invoke('place_panel_tray_corner', { width: 392, height }).catch(() => {});
+  }, []);
+
+  const closeTrayMenu = useCallback(() => {
+    setView('search');
+    void invoke('close_tray_menu', { hide: true }).catch(() => {});
   }, []);
 
   const finishOnboarding = useCallback(async () => {
@@ -318,7 +335,7 @@ export default function App() {
         }
         if (chord === TITLEBAR_HOTKEYS.back) {
           event.preventDefault();
-          if (view !== 'tray-pin' && view !== 'onboarding') setView('search');
+          if (view !== 'tray-pin' && view !== 'tray-menu' && view !== 'onboarding') setView('search');
           return;
         }
         if (chord === TITLEBAR_HOTKEYS.close) {
@@ -347,12 +364,21 @@ export default function App() {
           void closeTrayPinRef.current(trayPinDontShow.current, false);
           return;
         }
+        if (view === 'tray-menu') {
+          // Escape dismisses the whole panel, not just the menu: the menu only
+          // exists because the tray was clicked, so leaving it would land the
+          // user on a search field they never asked for.
+          void invoke('close_tray_menu', { hide: true }).catch(() => {});
+          setView('search');
+          return;
+        }
         void invoke('hide_panel');
       }
       // A bare printable key in search mode lands in the field.
       if (
         view !== 'search' &&
         view !== 'tray-pin' &&
+        view !== 'tray-menu' &&
         view !== 'onboarding' &&
         !event.ctrlKey &&
         !event.altKey &&
@@ -420,12 +446,13 @@ export default function App() {
     return t('panel.searchTitle');
   }, [view, entry, t]);
 
-  const showBack = view !== 'search' && view !== 'tray-pin' && view !== 'onboarding';
+  const isTraySurface = view === 'tray-pin' || view === 'tray-menu';
+  const showBack = view !== 'search' && !isTraySurface && view !== 'onboarding';
 
   return (
     <div className="panel-surface select-none">
       {/* Header ------------------------------------------------------- */}
-      {view !== 'tray-pin' && (
+      {!isTraySurface && (
         <header className="panel-header" data-tauri-drag-region="deep">
           {showBack && (
               <Tooltip label={t('common.back')} shortcut={TITLEBAR_HOTKEYS.back}>
@@ -637,6 +664,21 @@ export default function App() {
           onDismiss={(dontShow) => void closeTrayPin(dontShow, false)}
           onOpenSettings={(dontShow) => void closeTrayPin(dontShow, true)}
           onResize={handleTrayPinResize}
+        />
+      )}
+
+      {view === 'tray-menu' && (
+        <TrayMenuView
+          pinned={pinned}
+          onTogglePin={() => void togglePin()}
+          onNavigate={(next) => {
+            setView(next);
+            // Choosing a destination closes the menu but keeps the panel up
+            // showing it, so the flag clears without hiding the window.
+            void invoke('close_tray_menu', { hide: false }).catch(() => {});
+          }}
+          onClose={closeTrayMenu}
+          onResize={handleTrayMenuResize}
         />
       )}
 

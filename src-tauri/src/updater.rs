@@ -167,7 +167,7 @@ pub fn handle_tray_update(app: &AppHandle) {
         if let Err(message) = run_check(&handle, false).await {
             error!("Updater: manual check failed: {message}");
         }
-        crate::refresh_tray_menu(&handle);
+        crate::notify_tray_menu(&handle);
         crate::show_panel(&handle, "update");
     });
 }
@@ -192,7 +192,7 @@ pub async fn run_background_check(app: AppHandle) {
         Ok(_) => {}
         Err(message) => log::info!("Updater: background check skipped: {message}"),
     }
-    crate::refresh_tray_menu(&app);
+    crate::notify_tray_menu(&app);
 }
 
 /// Persist "don't tell me about this version again" and hide the notice.
@@ -216,7 +216,7 @@ pub fn skip_update(app: AppHandle, version: String) -> Result<(), String> {
         emit_status(&app, Some(&pending.status));
     }
     drop(pending);
-    crate::refresh_tray_menu(&app);
+    crate::notify_tray_menu(&app);
     Ok(())
 }
 
@@ -228,7 +228,7 @@ pub struct CheckResult {
 #[tauri::command]
 pub async fn check_for_updates(app: AppHandle, background: bool) -> Result<CheckResult, String> {
     let result = run_check(&app, background).await;
-    crate::refresh_tray_menu(&app);
+    crate::notify_tray_menu(&app);
     result
 }
 

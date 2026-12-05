@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { invoke } from '@tauri-apps/api/core';
+import { getVersion } from '@tauri-apps/api/app';
+import { listen } from '@tauri-apps/api/event';
+import {
+  BookOpen,
+  ChevronRight,
+  Download,
+  History,
+  Pin,
+  PinOff,
+  Power,
+  RefreshCw,
+  Search,
+  Settings2,
+  X,
+} from 'lucide-react';
+
+import type { TrayMenuState } from '../types';
+
+interface TrayMenuViewProps {
+  /** Leaves the menu and shows where the action sent the user. */
+  onNavigate: (view: 'search' | 'history' | 'settings' | 'update') => void;
+  /** The pin lives in the panel header; the menu mirrors it as a row. */
+  pinned: boolean;
+  onTogglePin: () => void;
+  onClose: () => void;
+  /** Reports the rendered height so the window wraps the menu exactly. */
+  onResize?: (height: number) => void;
+}
+
+/**
+ * The tray menu, as a view of the panel.
+ *
+ * It is a view rather than a second window on purpose: CyberPaste needs a whole
+ * extra window because its main window is a clipboard list that must keep its
+ * state. CyberWords' panel already swaps views, so the menu reuses the same
+ * surface, theme tokens, positioning helper and command set. That leaves one
+ * window to hide and one set of strings to translate.
+ *
+ * Every row is a real command: nothing here is decorative. The two rows that
+ * show state (pin, update) report it in their description, so a pinned panel
+ * never looks stuck.
+ */
+export function TrayMenuView({
+  onNavigate,
+  pinned,
+  onTogglePin,
+  onClose,
+  onResize,
+}: TrayMenuViewProps) {
+  const { t } = useTranslation();
+  const [state, setState] = useState<TrayMenuState | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const lastHeightRef = useRef(0);
+
+  const loadState = useCallback(async () => {
+    try {
+      setState(await invoke<TrayMenuState>('tray_menu_state'));
+    } catch {
+      // The command is unavailable (a stale binary); the version row then
+      // simply shows the app version the frontend can read on its own.
+      try {
+        const version = await getVersion();
+        setState({
+          version,
+          update_version: null,
+          pinned,
+          hide_on_blur: true,
+          language: '',
+        });
+      } catch {
+        setState(null);
+      }
+    }
+  }, [pinned]);
+
+  useEffect(() => {
+    void loadState();
+  }, [loadState]);
+
+  // A language change or a finished update check reaches this view while it is
+  // open, so the rows cannot keep advertising a stale version.
+  useEffect(() => {
+    const unlisten = listen('tray-menu-changed', () => void loadState());
+    return () => {
+      void unlisten.then((off) => off());
+    };
+  }, [loadState]);
+
+  // Escape and a click on the panel's own padding both dismiss the menu. The
+  // click that lands outside the window is handled by the focus rule in Rust,
+  // because a webview never sees a pointer event outside its own surface.
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const card = contentRef.current;
+      if (card && !card.contains(event.target as Node)) onClose();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [onClose]);
+
+  useEffect(() => {
+    const node = contentRef.current;
+    if (!node || !onResize) return;
+    const measure = () => {
+      const next = Math.min(560, Math.max(260, Math.ceil(node.getBoundingClientRect().height) + 2));
+      if (next !== lastHeightRef.current) {
+        lastHeightRef.current = next;
+        onResize(next);
+      }
+    };
+    const raf = window.requestAnimationFrame(measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
+  }, [onResize, state]);
+
+  const run = (callback: () => void) => () => callback();
+
+  return (
+    <div
+      ref={contentRef}
+      className="flex flex-col gap-1 px-1.5 py-1.5 fade-in"
+      role="menu"
+      aria-label={t('trayMenu.title')}
+    >
+      {/* Header: identity and version, the same top strip CyberPaste uses. */}
+      <div className="flex items-center gap-2 px-2 pb-1.5 pt-1">
+        <img src="/icon.png" alt="" className="h-4 w-4 shrink-0 object-contain" />
+        <span className="text-[12px] font-semibold">
+          Cyber<span className="text-primary">Words</span>
+        </span>
+        <span className="text-[10px] text-muted-foreground">
+          v{state?.version ?? '…'}
+        </span>
+        {state?.update_version && (
+          <span
+            className="ml-auto h-1.5 w-1.5 rounded-full bg-primary"
+            aria-label={t('trayMenu.updateAvailable', { version: state.update_version })}
+          />
+        )}
+      </div>
+
+      <div className="divider" />
+
+      <MenuRow
+        icon={<Search size={14} />}
+        label={t('trayMenu.search')}
+        onClick={run(() => onNavigate('search'))}
+      />
+      <MenuRow
+        icon={<BookOpen size={14} />}
+        label={t('trayMenu.lookup')}
+        onClick={run(() => void invoke('capture_under_cursor').catch(() => {}))}
+      />
+      <MenuRow
+        icon={<History size={14} />}
+        label={t('trayMenu.history')}
+        onClick={run(() => onNavigate('history'))}
+      />
+      <MenuRow
+        icon={<Settings2 size={14} />}
+        label={t('trayMenu.settings')}
+        onClick={run(() => onNavigate('settings'))}
+      />
+
+      <div className="divider" />
+
+      {/* The two stateful rows. Their description is the point of the row: it
+          answers "why is this panel still here" without opening Settings. */}
+      <MenuRow
+        icon={pinned ? <Pin size={14} /> : <PinOff size={14} />}
+        label={pinned ? t('trayMenu.unpinAction') : t('trayMenu.pinAction')}
+        description={pinned ? t('trayMenu.pinnedOn') : t('trayMenu.pinnedOff')}
+        active={pinned}
+        onClick={run(onTogglePin)}
+      />
+      {state?.update_version ? (
+        <MenuRow
+          icon={<Download size={14} />}
+          label={t('trayMenu.updateAvailable', { version: state.update_version })}
+          active
+          onClick={run(() => onNavigate('update'))}
+        />
+      ) : (
+        <MenuRow
+          icon={<RefreshCw size={14} />}
+          label={t('trayMenu.checkUpdates')}
+          onClick={run(() => onNavigate('update'))}
+        />
+      )}
+
+      <div className="divider" />
+
+      <MenuRow
+        icon={<X size={14} />}
+        label={t('trayMenu.close')}
+        onClick={run(onClose)}
+      />
+      <MenuRow
+        icon={<Power size={14} />}
+        label={t('trayMenu.quit')}
+        danger
+        onClick={run(() => void invoke('quit_app').catch(() => {}))}
+      />
+    </div>
+  );
+}
+
+/** One menu row: icon, label, optional description and a trailing chevron. */
+function MenuRow({
+  icon,
+  label,
+  description,
+  active,
+  danger,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  description?: string;
+  active?: boolean;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={`tray-menu-row${active ? ' is-active' : ''}${danger ? ' is-danger' : ''}`}
+    >
+      <span className="tray-menu-row-icon">{icon}</span>
+      <span className="flex min-w-0 flex-1 flex-col items-start">
+        <span className="truncate text-[12px]">{label}</span>
+        {description && (
+          <span className="truncate text-[10px] text-muted-foreground">{description}</span>
+        )}
+      </span>
+      <ChevronRight size={12} className="shrink-0 text-muted-foreground/60" />
+    </button>
+  );
+}

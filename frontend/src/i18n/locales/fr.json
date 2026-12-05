@@ -187,5 +187,20 @@
     "back": "Retour",
     "next": "Suivant",
     "finish": "Commencer"
+  },
+  "trayMenu": {
+    "title": "Menu",
+    "pinnedOn": "Épinglé : reste ouvert",
+    "pinnedOff": "Se ferme en cliquant ailleurs",
+    "pinAction": "Garder le panneau ouvert",
+    "unpinAction": "Autoriser la fermeture",
+    "lookup": "Chercher le mot sous le curseur",
+    "search": "Rechercher un mot…",
+    "settings": "Paramètres…",
+    "history": "Historique…",
+    "updateAvailable": "Mettre à jour vers v{{version}}",
+    "checkUpdates": "Rechercher des mises à jour…",
+    "quit": "Quitter CyberWords",
+    "close": "Fermer le menu"
   }
 }

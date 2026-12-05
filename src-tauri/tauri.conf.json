@@ -26,7 +26,6 @@
         "visible": false,
         "center": false,
         "skipTaskbar": true,
-        "alwaysOnTop": true,
         "label": "main"
       }
     ],

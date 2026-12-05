@@ -23,7 +23,6 @@ mod windows_notification_area;
 use std::sync::Arc;
 
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow,
 };
@@ -52,6 +51,13 @@ pub struct AppState {
     /// true all the time. Reading it as "pinned" made the hide-on-blur rule
     /// unreachable.
     pub pinned: parking_lot::Mutex<bool>,
+    /// True while the panel shows the tray menu instead of a lookup surface.
+    pub tray_menu_open: parking_lot::Mutex<bool>,
+    /// When the tray menu was last opened. A tray menu is dismissed by losing
+    /// focus, the same as any Windows menu, but the activation that follows
+    /// the tray click bounces for a moment; a blur in those first instants
+    /// must not close the menu the user just asked for.
+    pub tray_menu_opened_at: parking_lot::Mutex<Option<std::time::Instant>>,
 }
 
 impl AppState {
@@ -61,6 +67,19 @@ impl AppState {
 }
 
 const MAIN_WINDOW: &str = "main";
+
+/// What the tray menu needs to render. Sending it as one payload keeps the
+/// version, the update badge and the pin in a single round trip, so the menu
+/// cannot paint three states that disagree with each other.
+#[derive(serde::Serialize)]
+pub struct TrayMenuState {
+    pub version: String,
+    /// Version waiting to be installed, if any; the row only shows when set.
+    pub update_version: Option<String>,
+    pub pinned: bool,
+    pub hide_on_blur: bool,
+    pub language: String,
+}
 
 // ---------------------------------------------------------------------------
 // Commands
@@ -102,7 +121,9 @@ async fn save_settings(
         );
     }
     if previous.ui_language != settings.ui_language {
-        refresh_tray_menu(&app);
+        // The tray menu is a panel view now, so a language change only has to
+        // reach it when it is on screen; it rereads the catalog on notify.
+        notify_tray_menu(&app);
     }
     if !previous.onboarding_done && settings.onboarding_done && !settings.has_seen_tray_pin_tip {
         let pin_handle = app.clone();
@@ -303,9 +324,13 @@ async fn select_source_word(x: i32, y: i32) -> Result<bool> {
 }
 
 #[tauri::command]
-async fn hide_panel(app: AppHandle) -> Result<()> {
+async fn hide_panel(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<()> {
+    // Hiding the panel for any reason ends the tray menu view too, or the
+    // next normal lookup would inherit a stale "menu is open" flag and stop
+    // hiding on blur.
+    *state.tray_menu_open.lock() = false;
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-        window.hide().ok();
+        conceal_panel(&window);
     }
     Ok(())
 }
@@ -320,6 +345,51 @@ async fn hide_panel(app: AppHandle) -> Result<()> {
 #[tauri::command]
 async fn set_panel_pinned(state: tauri::State<'_, AppState>, pinned: bool) -> Result<()> {
     *state.pinned.lock() = pinned;
+    Ok(())
+}
+
+/// State the tray menu renders: version, language, pin and the pending update.
+#[tauri::command]
+async fn tray_menu_state(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<TrayMenuState> {
+    let settings = state.settings_snapshot();
+    Ok(TrayMenuState {
+        version: app.package_info().version.to_string(),
+        update_version: updater::tray_update_version(&app),
+        pinned: *state.pinned.lock(),
+        hide_on_blur: settings.hide_on_blur,
+        language: settings.ui_language,
+    })
+}
+
+/// Leave the tray menu view.
+///
+/// `hide` is what distinguishes the two exits: choosing a destination closes
+/// the menu but keeps the panel on screen showing that destination, while
+/// clicking away or pressing Escape dismisses the panel. Clearing the flag in
+/// both cases is what restores the normal hide-on-blur behaviour.
+#[tauri::command]
+async fn close_tray_menu(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    hide: bool,
+) -> Result<()> {
+    *state.tray_menu_open.lock() = false;
+    if hide {
+        if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+            conceal_panel(&window);
+        }
+    }
+    Ok(())
+}
+
+/// Quit the app. Lives next to the menu commands because the tray menu offers
+/// the same exit the native menu used to.
+#[tauri::command]
+async fn quit_app(app: AppHandle) -> Result<()> {
+    app.exit(0);
     Ok(())
 }
 
@@ -538,12 +608,31 @@ pub(crate) fn show_tray_pin_tip(app: &AppHandle, automatic: bool) {
     }
     let initial_height = if automatic { 294.0 } else { 268.0 };
     position_panel_tray_corner(&window, 392.0, initial_height);
-    let _ = window.show();
+    reveal_panel(&window);
     if !automatic {
         let _ = window.set_focus();
     }
     let mode = if automatic { "tray-pin-auto" } else { "tray-pin" };
     let _ = window.emit("panel-mode", mode);
+}
+
+/// Shows the panel above other windows.
+///
+/// The window is not created always-on-top any more. Holding that flag for the
+/// whole process made the panel topmost even while hidden, and it left no way
+/// to tell a pinned panel from a merely visible one. Elevating right before
+/// each show gives the same experience (the panel always appears over the app
+/// it read) without the window owning z-order while nobody can see it.
+fn reveal_panel(window: &WebviewWindow) {
+    let _ = window.set_always_on_top(true);
+    let _ = window.show();
+}
+
+/// Hides the panel and gives back its z-order, so a window nobody can see is
+/// not holding itself above every other application.
+fn conceal_panel(window: &WebviewWindow) {
+    let _ = window.hide();
+    let _ = window.set_always_on_top(false);
 }
 
 /// Show the panel and tell the frontend which mode to run.
@@ -561,7 +650,7 @@ pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
         let _ = window.set_size(tauri::LogicalSize::new(420.0, 300.0));
         position_panel(&window, 420.0, 300.0);
     }
-    let _ = window.show();
+    reveal_panel(&window);
     let _ = window.set_focus();
     let _ = window.emit("panel-mode", mode);
 }
@@ -570,92 +659,66 @@ pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
 // Tray
 // ---------------------------------------------------------------------------
 
-/// Builds the tray menu. The update entry is the only item whose label changes:
-/// it advertises the version that is actually waiting instead of a generic
-/// "check", which is the whole point of having it in the tray at all.
+/// Builds the tray icon.
 ///
-/// Every other label comes from `languages::tray`, generated from the frontend
-/// catalogs, so the tray speaks all six shipped languages and the stored
-/// `ui_language` is the only switch. The menu is rebuilt on language change by
-/// `save_settings`, not only at startup.
-fn build_menu(app: &AppHandle, update_version: Option<&str>) -> tauri::Result<Menu<tauri::Wry>> {
-    let ui_language = app
-        .try_state::<AppState>()
-        .map(|state| state.settings_snapshot().ui_language)
-        .unwrap_or_else(|| languages::DEFAULT_LANGUAGE.to_string());
-    let labels = languages::tray(&ui_language);
-    let lookup = MenuItem::with_id(app, "lookup", labels.lookup, true, None::<&str>)?;
-    let search = MenuItem::with_id(app, "search", labels.search, true, None::<&str>)?;
-    let settings_item = MenuItem::with_id(app, "settings", labels.settings, true, None::<&str>)?;
-    let tray_pin_item =
-        MenuItem::with_id(app, "tray-pin", labels.keep_visible, true, None::<&str>)?;
-    let update_label = match update_version {
-        Some(version) => labels.update_label(version),
-        None => labels.check_updates.to_string(),
-    };
-    let update_item = MenuItem::with_id(app, "update", update_label, true, None::<&str>)?;
-    let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", labels.quit, true, None::<&str>)?;
-    let items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
-        &lookup,
-        &search,
-        &settings_item,
-        &tray_pin_item,
-        &update_item,
-        &separator,
-        &quit,
-    ];
-    Menu::with_items(app, &items)
-}
-
-/// Replaces the tray menu in place after the update state changes.
-pub(crate) fn refresh_tray_menu(app: &AppHandle) {
-    let version = updater::tray_update_version(app);
-    let menu = match build_menu(app, version.as_deref()) {
-        Ok(menu) => menu,
-        Err(error) => {
-            log::warn!("tray menu: could not build: {error}");
-            return;
-        }
-    };
-    if let Some(tray) = app.tray_by_id("main") {
-        if let Err(error) = tray.set_menu(Some(menu)) {
-            log::warn!("tray menu: could not apply: {error}");
-        }
-    }
-}
-
+/// The menu itself is HTML inside the panel, so the tray carries no native
+/// menu at all: a native menu cannot match the suite card, cannot show a
+/// highlighted pin state or a coloured update badge, and on Windows it ignores
+/// the app's theme tokens. Both mouse buttons open the panel's own menu view,
+/// which is one surface to keep translated, themed and positioned.
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let menu = build_menu(app, updater::tray_update_version(app).as_deref())?;
-
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("CyberWords")
-        .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "lookup" => trigger_capture(app),
-            "search" => show_panel(app, "search"),
-            "settings" => show_panel(app, "settings"),
-            "tray-pin" => show_tray_pin_tip(app, false),
-            "update" => updater::handle_tray_update(app),
-            "quit" => app.exit(0),
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
+        .on_tray_icon_event(|tray, event| match event {
+            // Left click keeps the quick lookup it always had; right click is
+            // the menu, which is what a Windows tray icon is expected to do.
+            TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 ..
-            } = event
-            {
-                show_panel(tray.app_handle(), "search");
+            } => show_panel(tray.app_handle(), "search"),
+            TrayIconEvent::Click {
+                button: MouseButton::Right,
+                button_state: MouseButtonState::Up,
+                ..
+            } => {
+                if let Some(menu) = tray.app_handle().get_webview_window(MAIN_WINDOW) {
+                    let _ = menu.show();
+                }
+                if let Err(error) = open_tray_menu_window(tray.app_handle()) {
+                    log::warn!("tray menu: could not open: {error}");
+                }
             }
+            _ => {}
         });
 
     if let Some(icon) = app.default_window_icon().cloned() {
         builder = builder.icon(icon);
     }
     builder.build(app)?;
+    Ok(())
+}
+
+/// Tells an open tray menu that its state changed, so the update row or the
+/// labels refresh without reopening it. The menu asks for the full state on
+/// mount and after every change, so this carries no payload.
+pub(crate) fn notify_tray_menu(app: &AppHandle) {
+    let _ = app.emit("tray-menu-changed", ());
+}
+
+fn open_tray_menu_window(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(state) = app.try_state::<AppState>() {
+        *state.tray_menu_open.lock() = true;
+        *state.tray_menu_opened_at.lock() = Some(std::time::Instant::now());
+    }
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return Err(tauri::Error::WindowNotFound);
+    };
+    position_panel_tray_corner(&window, 392.0, 430.0);
+    reveal_panel(&window);
+    let _ = window.set_focus();
+    let _ = window.emit("panel-mode", "tray-menu");
     Ok(())
 }
 
@@ -763,6 +826,8 @@ pub fn run_app() {
                 pending_tray_pin: parking_lot::Mutex::new(None),
                 pending_onboarding: parking_lot::Mutex::new(!settings.onboarding_done),
                 pinned: parking_lot::Mutex::new(pinned_by_default),
+                tray_menu_open: parking_lot::Mutex::new(false),
+                tray_menu_opened_at: parking_lot::Mutex::new(None),
             });
 
             shortcuts::register_all(app.handle(), &settings);
@@ -782,17 +847,40 @@ pub fn run_app() {
                             if panel.is_focused().unwrap_or(false) {
                                 return;
                             }
-                            // A pinned panel is meant to stay on screen. The
-                            // pin comes from app state, not from the window:
-                            // the panel is always-on-top for the lookup case.
-                            let (hide_on_blur, pinned) = app
+                            let (hide_on_blur, pinned, menu_open, menu_settling) = app
                                 .try_state::<AppState>()
                                 .map(|state| {
-                                    (state.settings.lock().hide_on_blur, *state.pinned.lock())
+                                    let settling = state
+                                        .tray_menu_opened_at
+                                        .lock()
+                                        .map(|opened| {
+                                            opened.elapsed() < std::time::Duration::from_millis(400)
+                                        })
+                                        .unwrap_or(false);
+                                    (
+                                        state.settings.lock().hide_on_blur,
+                                        *state.pinned.lock(),
+                                        *state.tray_menu_open.lock(),
+                                        settling,
+                                    )
                                 })
-                                .unwrap_or((true, false));
+                                .unwrap_or((true, false, false, false));
+
+                            // An open menu ignores the hide-on-blur preference:
+                            // a tray menu is transient by nature and closes when
+                            // focus leaves, whether or not the panel behind it
+                            // was set to stay open.
+                            if menu_open {
+                                if !menu_settling {
+                                    conceal_panel(&panel);
+                                    if let Some(state) = app.try_state::<AppState>() {
+                                        *state.tray_menu_open.lock() = false;
+                                    }
+                                }
+                                return;
+                            }
                             if hide_on_blur && !pinned {
-                                panel.hide().ok();
+                                conceal_panel(&panel);
                             }
                         });
                     }
@@ -900,6 +988,9 @@ pub fn run_app() {
             profiles_path,
             hide_panel,
             set_panel_pinned,
+            tray_menu_state,
+            close_tray_menu,
+            quit_app,
             place_panel,
             place_panel_tray_corner,
             place_panel_center,
