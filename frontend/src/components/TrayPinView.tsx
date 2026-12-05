@@ -93,18 +93,18 @@ export function TrayPinView({
       <TrayPinAnimation iconSrc="/icon.png" />
 
       {automatic && (
-        <label className="inline-flex cursor-pointer select-none items-center gap-2 pt-0.5">
+        <label className="group inline-flex cursor-pointer select-none items-center gap-2 pt-0.5">
           <input
             type="checkbox"
             checked={dontShow}
             onChange={(event) => setDontShow(event.target.checked)}
-            className="sr-only"
+            className="peer sr-only"
           />
           <span
             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background ${
               dontShow
                 ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-input text-transparent'
+                : 'border-border bg-input text-transparent group-hover:border-primary/70'
             }`}
             aria-hidden="true"
           >
