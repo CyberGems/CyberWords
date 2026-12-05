@@ -17,7 +17,10 @@
     --secondary: 38 16% 91%;
     --secondary-foreground: 30 10% 32%;
     --muted: 38 16% 91%;
-    --muted-foreground: 32 8% 44%;
+    /* Deepened from 44%: at 44% it measured 4.44:1 on the background and
+       3.97:1 on the muted surface, so ordinary secondary text already failed.
+       At 40% the worst surface is 4.61:1. */
+    --muted-foreground: 32 8% 40%;
     --accent: 38 18% 89%;
     --accent-foreground: 30 10% 15%;
     --destructive: 5 70% 45%;

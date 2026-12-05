@@ -253,13 +253,13 @@ export function LookupResult({
 
       {/* Attribution and provider problems ----------------------------- */}
       {entry.sources.length > 0 && (
-        <p className="pt-1 text-[10px] leading-snug text-muted-foreground/80">
+        <p className="pt-1 text-[10px] leading-snug text-muted-foreground">
           {t('panel.attribution', { sources: entry.sources.join(', ') })}
         </p>
       )}
 
       {entry.notices.length > 0 && (
-        <details className="text-[10px] text-muted-foreground/80">
+        <details className="text-[10px] text-muted-foreground">
           <summary className="cursor-pointer select-none">
             {t('panel.providerNotices')} ({entry.notices.length})
           </summary>

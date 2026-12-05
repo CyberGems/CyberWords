@@ -339,6 +339,75 @@ check('the stylesheet declares the default tint it actually paints', () => {
   }
 });
 
+
+check('the light theme keeps its secondary text readable', () => {
+  const css = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
+  const rootBlock = (() => {
+    const start = css.indexOf(':root {');
+    assert(start !== -1, 'index.css has no :root block');
+    return css.slice(start, css.indexOf('}', start));
+  })();
+  const token = (block, name) => {
+    const match = new RegExp(`${name}:\\s+([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%`).exec(block);
+    assert(match, `a face does not declare ${name} as a triplet`);
+    return match.slice(1).map(Number);
+  };
+  const toRgb = ([h, sat, light]) => {
+    const s = sat / 100;
+    const l = light / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    const [r, g, b] =
+      h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+      : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return [r + m, g + m, b + m].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255));
+  };
+  const luminance = (rgb) => {
+    const lin = rgb.map((c) => {
+      const v = c / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  };
+  const contrast = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  const muted = toRgb(token(rootBlock, '--muted-foreground'));
+  for (const name of ['--background', '--card', '--muted']) {
+    const ratio = contrast(muted, toRgb(token(rootBlock, name)));
+    assert(
+      ratio >= 4.5,
+      `the light theme's secondary text is ${ratio.toFixed(2)}:1 on ${name}`,
+    );
+  }
+});
+
+check('user-facing secondary text is not faded below the token', () => {
+  // The token already sits at the readable floor; `text-muted-foreground/60`
+  // multiplied it down to about 2.2:1 on the light face.
+  const components = fs.readdirSync(path.join(root, 'frontend/src/components'));
+  for (const file of components.filter((name) => name.endsWith('.tsx'))) {
+    const source = fs.readFileSync(path.join(root, 'frontend/src/components', file), 'utf8');
+    for (const match of source.matchAll(/text-muted-foreground\/(\d+)/g)) {
+      const opacity = Number(match[1]);
+      // Decorative icons are exempt: the rule is about text a reader has to
+      // make out, and a faded glyph still reads as a shape.
+      const line = source.slice(
+        source.lastIndexOf('\n', match.index),
+        source.indexOf('\n', match.index),
+      );
+      if (/size=\{\d+\}/.test(line)) continue;
+      assert(
+        opacity >= 90,
+        `${file} fades secondary text to ${opacity}%, which drops it under 4.5:1`,
+      );
+    }
+  }
+});
+
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
   process.exit(1);

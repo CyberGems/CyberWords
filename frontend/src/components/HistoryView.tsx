@@ -146,7 +146,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
             >
               <div className="flex items-baseline gap-1.5">
                 <span className="truncate text-[13px] font-medium">{row.word}</span>
-                <span className="shrink-0 text-[10px] uppercase text-muted-foreground/70">
+                <span className="shrink-0 text-[10px] uppercase text-muted-foreground">
                   {row.source_lang}→{row.target_lang}
                 </span>
               </div>
@@ -154,7 +154,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
                 <span className="truncate text-[11px] text-muted-foreground">
                   {row.translation || '—'}
                 </span>
-                <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/60">
+                <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
                   {relativeTime(row.looked_up_at, intlLocale(i18n.language))}
                 </span>
               </div>
