@@ -5,6 +5,7 @@ import { ArrowRight, Check, CheckCircle2, Globe, Keyboard, Monitor, Search } fro
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from '../data/languages';
 import { LANGUAGE_OPTIONS } from '../i18n/languages';
 import type { Settings } from '../types';
+import { TintPicker } from './TintPicker';
 
 interface OnboardingViewProps {
   settings: Settings;
@@ -121,6 +122,14 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
                   );
                 })}
               </div>
+
+              {/* The same accent row Settings draws, so the first-run flow is
+                  not stuck with the default tint. */}
+              {settings.theme !== 'gray' && (
+                <div className="pt-1">
+                  <TintPicker settings={settings} onChange={update} />
+                </div>
+              )}
             </div>
           </>
         )}

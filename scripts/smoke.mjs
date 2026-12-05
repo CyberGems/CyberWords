@@ -408,6 +408,27 @@ check('user-facing secondary text is not faded below the token', () => {
   }
 });
 
+
+check('settings and the first run draw the same accent row', () => {
+  // One component, so the two surfaces cannot offer different palettes or
+  // different disabled rules.
+  for (const file of ['SettingsView.tsx', 'OnboardingView.tsx']) {
+    const source = fs.readFileSync(path.join(root, 'frontend/src/components', file), 'utf8');
+    assert(
+      source.includes("from './TintPicker'"),
+      `${file} does not import the shared accent picker`,
+    );
+    assert(
+      source.includes('<TintPicker'),
+      `${file} imports the accent picker but never renders it`,
+    );
+    assert(
+      !source.includes('TINT_IDS') && !source.includes('tint.cyberwords.hsl'),
+      `${file} reimplements the swatch row instead of using TintPicker`,
+    );
+  }
+});
+
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
   process.exit(1);
