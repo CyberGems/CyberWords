@@ -340,13 +340,13 @@ check('the stylesheet declares the default tint it actually paints', () => {
 });
 
 
-check('the light theme keeps its secondary text readable', () => {
+check('every face keeps its secondary text readable', () => {
   const css = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
-  const rootBlock = (() => {
-    const start = css.indexOf(':root {');
-    assert(start !== -1, 'index.css has no :root block');
+  const faceBlock = (selector) => {
+    const start = css.indexOf(selector);
+    assert(start !== -1, `index.css has no ${selector} block`);
     return css.slice(start, css.indexOf('}', start));
-  })();
+  };
   const token = (block, name) => {
     const match = new RegExp(`${name}:\\s+([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%`).exec(block);
     assert(match, `a face does not declare ${name} as a triplet`);
@@ -375,13 +375,18 @@ check('the light theme keeps its secondary text readable', () => {
     return (hi + 0.05) / (lo + 0.05);
   };
 
-  const muted = toRgb(token(rootBlock, '--muted-foreground'));
-  for (const name of ['--background', '--card', '--muted']) {
-    const ratio = contrast(muted, toRgb(token(rootBlock, name)));
-    assert(
-      ratio >= 4.5,
-      `the light theme's secondary text is ${ratio.toFixed(2)}:1 on ${name}`,
-    );
+  // All three faces: the pale one and the two dark ones. Each failed here at
+  // some point, on the muted surface in particular.
+  for (const selector of [':root {', '.gray {', '.cyberwords {']) {
+    const block = faceBlock(selector);
+    const muted = toRgb(token(block, '--muted-foreground'));
+    for (const name of ['--background', '--card', '--muted']) {
+      const ratio = contrast(muted, toRgb(token(block, name)));
+      assert(
+        ratio >= 4.5,
+        `${selector} secondary text is ${ratio.toFixed(2)}:1 on ${name}`,
+      );
+    }
   }
 });
 
