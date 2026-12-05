@@ -298,6 +298,47 @@ check('the settings default matches the tint table default', () => {
   );
 });
 
+
+check('the stylesheet declares the default tint it actually paints', () => {
+  const tints = fs.readFileSync(path.join(root, 'frontend/src/lib/tints.ts'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
+
+  const cyan = /entry\('cyan',\s*\['([^']+)',\s*'([^']+)'\],\s*\['([^']+)',\s*'([^']+)'\]\)/.exec(tints);
+  assert(cyan, 'lib/tints.ts has no cyan entry to compare against');
+  const [, darkHsl, darkRgb, lightHsl, lightRgb] = cyan;
+
+  // Read a face block: from its selector to the closing brace.
+  const faceBlock = (selector) => {
+    const start = css.indexOf(selector);
+    assert(start !== -1, `index.css has no ${selector} block`);
+    return css.slice(start, css.indexOf('}', start));
+  };
+  const declared = (block, property) => {
+    const match = new RegExp(`${property}:\s*([^;]+);`).exec(block);
+    assert(match, `a face does not declare ${property}`);
+    return match[1].trim();
+  };
+
+  for (const [selector, hsl, rgb] of [
+    ['.cyberwords {', darkHsl, darkRgb],
+    [':root {', lightHsl, lightRgb],
+  ]) {
+    const block = faceBlock(selector);
+    assert(
+      declared(block, '--primary') === hsl,
+      `${selector} declares --primary: ${declared(block, '--primary')}, but the cyan tint paints ${hsl}`,
+    );
+    assert(
+      declared(block, '--ring') === hsl,
+      `${selector} declares --ring: ${declared(block, '--ring')}, but the cyan tint paints ${hsl}`,
+    );
+    assert(
+      declared(block, '--primary-rgb') === rgb,
+      `${selector} declares --primary-rgb: ${declared(block, '--primary-rgb')}, but the cyan tint paints ${rgb}`,
+    );
+  }
+});
+
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
   process.exit(1);

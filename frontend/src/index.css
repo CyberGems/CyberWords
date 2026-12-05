@@ -11,7 +11,8 @@
     --card-foreground: 30 10% 15%;
     --popover: 40 21% 97%;
     --popover-foreground: 30 10% 15%;
-    --primary: 200 85% 34%; /* deep, readable teal-blue */
+    /* Cyan, the default tint's pale value; see the note on the dark face. */
+    --primary: 187 95% 26%;
     --primary-foreground: 40 24% 97%;
     --secondary: 38 16% 91%;
     --secondary-foreground: 30 10% 32%;
@@ -23,8 +24,8 @@
     --destructive-foreground: 40 24% 97%;
     --border: 36 13% 85%;
     --input: 36 13% 88%;
-    --ring: 200 85% 34%;
-    --primary-rgb: 13, 138, 175;
+    --ring: 187 95% 26%;
+    --primary-rgb: 3, 115, 129;
     --surface-shadow: 0 18px 48px -16px rgba(60, 48, 30, 0.28);
   }
 
@@ -61,7 +62,10 @@
     --card-foreground: 214 40% 94%;
     --popover: 230 24% 12%;
     --popover-foreground: 214 40% 94%;
-    --primary: 187 95% 55%; /* luminous cyan */
+    /* Cyan, the default tint. Kept equal to `lib/tints.ts`, which is what
+       actually paints once the hook applies the tint; a different value here
+       would only show for the frame before React first runs. */
+    --primary: 187 95% 37%;
     --primary-foreground: 230 26% 8%;
     --secondary: 230 20% 18%;
     --secondary-foreground: 214 26% 76%;
@@ -73,8 +77,8 @@
     --destructive-foreground: 214 40% 96%;
     --border: 230 18% 20%;
     --input: 230 20% 15%;
-    --ring: 187 95% 55%;
-    --primary-rgb: 51, 222, 240;
+    --ring: 187 95% 37%;
+    --primary-rgb: 5, 163, 184;
     --surface-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.78);
   }
 
