@@ -110,7 +110,17 @@
     "clickButton": "Maustaste",
     "clickButtonLeft": "Links",
     "clickButtonRight": "Rechts",
-    "clickCost": "Die App verbraucht diesen Klick, sodass die Anwendung darunter ihn nicht erhält. Mit „Rechts“ öffnet sich das Kontextmenü der angeklickten App nicht."
+    "clickCost": "Die App verbraucht diesen Klick, sodass die Anwendung darunter ihn nicht erhält. Mit „Rechts“ öffnet sich das Kontextmenü der angeklickten App nicht.",
+    "accentTint": "Akzentfarbe",
+    "tints": {
+      "cyan": "Türkis",
+      "teal": "Blaugrün",
+      "blue": "Blau",
+      "violet": "Violett",
+      "green": "Grün",
+      "amber": "Bernstein",
+      "rose": "Rosé"
+    }
   },
   "update": {
     "title": "Update",

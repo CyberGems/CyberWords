@@ -110,7 +110,17 @@
     "clickButton": "Bouton de la souris",
     "clickButtonLeft": "Gauche",
     "clickButtonRight": "Droit",
-    "clickCost": "L'application consomme ce clic, si bien que l'application en dessous ne le reçoit pas. Avec le bouton droit sélectionné, le menu contextuel de l'application cliquée ne s'ouvrira pas."
+    "clickCost": "L'application consomme ce clic, si bien que l'application en dessous ne le reçoit pas. Avec le bouton droit sélectionné, le menu contextuel de l'application cliquée ne s'ouvrira pas.",
+    "accentTint": "Teinte d'accent",
+    "tints": {
+      "cyan": "Cyan",
+      "teal": "Bleu-vert",
+      "blue": "Bleu",
+      "violet": "Violet",
+      "green": "Vert",
+      "amber": "Ambre",
+      "rose": "Rose"
+    }
   },
   "update": {
     "title": "Mise à jour",

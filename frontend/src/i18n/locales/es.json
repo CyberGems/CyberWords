@@ -110,7 +110,17 @@
     "clickButton": "Botón del ratón",
     "clickButtonLeft": "Izquierdo",
     "clickButtonRight": "Derecho",
-    "clickCost": "La app consume ese clic, así que la aplicación de debajo no lo recibe. Con Derecho seleccionado, no se abrirá el menú de contexto de la app donde hagas clic."
+    "clickCost": "La app consume ese clic, así que la aplicación de debajo no lo recibe. Con Derecho seleccionado, no se abrirá el menú de contexto de la app donde hagas clic.",
+    "accentTint": "Tinte de acento",
+    "tints": {
+      "cyan": "Cian",
+      "teal": "Verde azulado",
+      "blue": "Azul",
+      "violet": "Violeta",
+      "green": "Verde",
+      "amber": "Ámbar",
+      "rose": "Rosa"
+    }
   },
   "update": {
     "title": "Actualización",

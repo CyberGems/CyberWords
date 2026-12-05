@@ -47,6 +47,8 @@ export interface Settings {
   source_language: string;
   target_language: string;
   theme: string;
+  /** Accent tint id; see `lib/tints.ts`. */
+  accent_tint: string;
   lookup_shortcut: string;
   search_shortcut: string;
   shift_click_enabled: boolean;

@@ -218,6 +218,86 @@ check('no ignored file is tracked', () => {
   );
 });
 
+
+// -- accent tints ---------------------------------------------------------
+// Every tint is read twice: as text on the surfaces of its face, and as a fill
+// behind that face's label ink. A tint that ships faint is the failure this
+// catches, and an unknown id must fall back instead of leaving no accent.
+check('every accent tint reads on both of its faces', () => {
+  const source = fs.readFileSync(path.join(root, 'frontend/src/lib/tints.ts'), 'utf8');
+  const start = source.indexOf('export const TINTS');
+  const end = source.indexOf('];', start);
+  assert(start !== -1 && end !== -1, 'lib/tints.ts has no TINTS table');
+
+  const hslToRgb = (h, sat, light) => {
+    const s = sat / 100;
+    const l = light / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    const [r, g, b] =
+      h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+      : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return [r + m, g + m, b + m].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255));
+  };
+  const luminance = (rgb) => {
+    const lin = rgb.map((c) => {
+      const v = c / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  };
+  const contrast = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const parseTriplet = (value) => value.split(/\s+/).map((part) => parseFloat(part));
+
+  // The surfaces each face paints behind text, from index.css.
+  const faces = {
+    cyberwords: {
+      surfaces: [[230, 26, 8], [230, 24, 12], [230, 20, 18], [230, 20, 17], [230, 22, 20], [230, 20, 15]],
+      ink: [230, 26, 8],
+    },
+    light: {
+      surfaces: [[40, 24, 96], [40, 20, 98], [40, 21, 97], [38, 16, 91]],
+      ink: [40, 24, 97],
+    },
+  };
+
+  // Each row is: entry('id', ['h s% l%', 'r, g, b'], ['h s% l%', 'r, g, b'])
+  const rowRe = /entry\('(\w+)',\s*\['([^']+)',\s*'[^']*'\],\s*\['([^']+)',/g;
+  const rows = [...source.slice(start, end).matchAll(rowRe)];
+  assert(rows.length >= 7, `expected at least seven tints, found ${rows.length}`);
+
+  for (const [, id, darkHsl, lightHsl] of rows) {
+    for (const [face, hsl] of [['cyberwords', darkHsl], ['light', lightHsl]]) {
+      const spec = faces[face];
+      const [h, sat, light] = parseTriplet(hsl);
+      const rgb = hslToRgb(h, sat, light);
+      const ink = hslToRgb(...spec.ink);
+
+      for (const surface of spec.surfaces) {
+        const ratio = contrast(rgb, hslToRgb(...surface));
+        assert(ratio >= 4.5, `${id} on ${face} is ${ratio.toFixed(2)}:1 as text`);
+      }
+      const label = contrast(ink, rgb);
+      assert(label >= 4.5, `${id} on ${face} carries its label at ${label.toFixed(2)}:1`);
+    }
+  }
+});
+
+check('the settings default matches the tint table default', () => {
+  const tints = fs.readFileSync(path.join(root, 'frontend/src/lib/tints.ts'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  const tintDefault = /DEFAULT_TINT: TintId = '(\w+)'/.exec(tints);
+  assert(tintDefault, 'lib/tints.ts has no DEFAULT_TINT');
+  assert(
+    app.includes(`accent_tint: '${tintDefault[1]}'`),
+    `App.tsx defaults accent_tint to something other than ${tintDefault[1]}`,
+  );
+});
+
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
   process.exit(1);

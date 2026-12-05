@@ -110,7 +110,17 @@
     "clickButton": "Mouse button",
     "clickButtonLeft": "Left",
     "clickButtonRight": "Right",
-    "clickCost": "The app consumes that click, so the application underneath does not receive it. With Right selected, the context menu of the app you click will not open."
+    "clickCost": "The app consumes that click, so the application underneath does not receive it. With Right selected, the context menu of the app you click will not open.",
+    "accentTint": "Accent tint",
+    "tints": {
+      "cyan": "Cyan",
+      "teal": "Teal",
+      "blue": "Blue",
+      "violet": "Violet",
+      "green": "Green",
+      "amber": "Amber",
+      "rose": "Rose"
+    }
   },
   "update": {
     "title": "Update",

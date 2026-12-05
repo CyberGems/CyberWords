@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ThemeId } from '../types';
+import { tintFaceOf, tintVars } from '../lib/tints';
 
 /**
  * Theme resolution follows the suite convention: a default (own-brand) theme,
@@ -23,19 +24,32 @@ export const resolveTheme = (theme: string): EffectiveTheme => {
  * window behind it, so a frame without theme variables shows an invisible
  * surface; applying the class synchronously avoids that flash.
  */
-export function applyThemeClass(theme: string): EffectiveTheme {
+export function applyThemeClass(theme: string, tint?: string): EffectiveTheme {
   const resolved = resolveTheme(theme);
   const root = window.document.documentElement;
   root.classList.remove(...THEME_CLASSES);
   root.classList.add(resolved);
+
+  // The accent tint is written as inline variables so it wins over the face's
+  // own `--primary`. Clearing them first matters: switching to the gray face
+  // has no tint, and stale inline values would keep painting one.
+  const variables = tintVars(tint, tintFaceOf(theme, resolved === 'cyberwords'));
+  for (const name of ['--primary', '--primary-rgb', '--ring', '--primary-foreground']) {
+    root.style.removeProperty(name);
+  }
+  if (variables) {
+    for (const [name, value] of Object.entries(variables)) {
+      root.style.setProperty(name, value);
+    }
+  }
   return resolved;
 }
 
-export function useTheme(theme: string): EffectiveTheme {
+export function useTheme(theme: string, tint?: string): EffectiveTheme {
   const [effective, setEffective] = useState<EffectiveTheme>(() => resolveTheme(theme));
 
   useEffect(() => {
-    const apply = () => setEffective(applyThemeClass(theme));
+    const apply = () => setEffective(applyThemeClass(theme, tint));
 
     apply();
 
@@ -45,7 +59,7 @@ export function useTheme(theme: string): EffectiveTheme {
       return () => query.removeEventListener('change', apply);
     }
     return undefined;
-  }, [theme]);
+  }, [theme, tint]);
 
   return effective;
 }

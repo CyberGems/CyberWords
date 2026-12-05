@@ -32,6 +32,10 @@ pub struct Settings {
     pub source_language: String,
     /// Theme id: "cyberwords", "gray" or "light".
     pub theme: String,
+    /// Accent tint id. Kept as a string so a profile written by a newer or
+    /// older build still loads; an unknown id falls back to cyan.
+    #[serde(default = "default_accent_tint")]
+    pub accent_tint: String,
     /// Global shortcut that captures the word under the cursor.
     pub lookup_shortcut: String,
     /// Global shortcut that opens the search bar.
@@ -85,6 +89,7 @@ impl Default for Settings {
             ui_language,
             source_language: "auto".into(),
             theme: "cyberwords".into(),
+            accent_tint: default_accent_tint(),
             lookup_shortcut: "Ctrl+Shift+D".into(),
             search_shortcut: "Ctrl+Shift+F".into(),
             shift_click_enabled: false,
@@ -116,6 +121,10 @@ fn default_auto() -> String {
 
 fn default_left() -> String {
     "left".into()
+}
+
+fn default_accent_tint() -> String {
+    "cyan".into()
 }
 
 /// Shipped interface language for the system locale, or the default language.

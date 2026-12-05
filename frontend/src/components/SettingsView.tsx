@@ -9,6 +9,7 @@ import { Tooltip } from './Tooltip';
 import { SOURCE_LANGUAGES } from '../data/languages';
 import { LANGUAGE_OPTIONS } from '../i18n/languages';
 import { ContextMenu, useTextFieldContextMenu } from './ContextMenu';
+import { TINTS, type TintId } from '../lib/tints';
 
 interface SettingsViewProps {
   settings: Settings;
@@ -19,6 +20,18 @@ interface SettingsViewProps {
 
 const THEMES = ['cyberwords', 'gray', 'light', 'system'] as const;
 
+
+// A tint id from the settings may be anything the row stored, including an id
+// from a newer build; the row highlights the default in that case.
+function normalizeSelected(value: string): TintId {
+  return TINTS.some((tint) => tint.id === value) ? (value as TintId) : 'cyan';
+}
+
+// The swatch shows the colour the selected face would actually paint, so the
+// row never advertises a neon accent while the pale face would darken it.
+function settleSwatch(tint: (typeof TINTS)[number], theme: string): string {
+  return `hsl(${theme === 'light' ? tint.light.hsl : tint.cyberwords.hsl})`;
+}
 const CLICK_BUTTONS = ['left', 'right'] as const;
 // The hook supports exactly these three; the list drives what Settings offers.
 const MODIFIERS = ['Ctrl', 'Alt', 'Shift'];
@@ -184,6 +197,33 @@ export function SettingsView({
                 {t(`settings.themes.${theme}`)}
               </button>
             ))}
+          </div>
+
+          {/* The tint row is dimmed on the gray face, which is monochrome by
+              design, rather than hidden: the palette stays discoverable. */}
+          <div className="space-y-1 pt-1">
+            <div className="text-[12px]">{t('settings.accentTint')}</div>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('settings.accentTint')}>
+              {TINTS.map((tint) => {
+                const selected = normalizeSelected(settings.accent_tint) === tint.id;
+                const disabled = settings.theme === 'gray';
+                return (
+                  <button
+                    key={tint.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={t(`settings.tints.${tint.id}`)}
+                    disabled={disabled}
+                    onClick={() => update({ accent_tint: tint.id as TintId })}
+                    className={`h-6 w-6 rounded-full border transition-transform ${
+                      selected ? 'ring-2 ring-offset-1 ring-offset-card ring-foreground/60' : ''
+                    } ${disabled ? 'cursor-not-allowed opacity-40' : 'hover:scale-110'}`}
+                    style={{ backgroundColor: settleSwatch(tint, settings.theme) }}
+                  />
+                );
+              })}
+            </div>
           </div>
         </div>
 

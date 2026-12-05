@@ -39,7 +39,7 @@ const DEFAULT_LOCALE = REGISTRY.defaultLanguage;
 const STATIC_KEY_RE = /\bt\(\s*['"]([a-zA-Z][a-zA-Z0-9_.-]*)['"]\s*[,)]/g;
 
 /** Keys the source builds at runtime, e.g. `settings.themes.${theme}`. */
-const DYNAMIC_PREFIXES = ['settings.themes.', 'onboarding.themeDesc.'];
+const DYNAMIC_PREFIXES = ['settings.themes.', 'settings.tints.', 'onboarding.themeDesc.'];
 
 /** Keys read outside `t()`, by Rust, through the generated artifact. */
 const CONSUMED_PREFIXES = ['tray.'];

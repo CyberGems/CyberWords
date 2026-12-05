@@ -43,6 +43,7 @@ const DEFAULT_SETTINGS: Settings = {
   source_language: 'auto',
   target_language: 'es',
   theme: 'cyberwords',
+  accent_tint: 'cyan',
   lookup_shortcut: 'Ctrl+Shift+D',
   search_shortcut: 'Ctrl+Shift+F',
   shift_click_enabled: false,
@@ -81,7 +82,7 @@ export default function App() {
   // capturing it directly would keep the first render's target language.
   const lookupRef = useRef<(word: string) => Promise<void>>(async () => {});
 
-  useTheme(settings.theme);
+  useTheme(settings.theme, settings.accent_tint);
 
   // -- settings ----------------------------------------------------------
   useEffect(() => {
