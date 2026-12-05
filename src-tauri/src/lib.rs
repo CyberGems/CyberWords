@@ -474,6 +474,41 @@ fn position_panel_center(window: &WebviewWindow, width: f64, height: f64) {
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
 }
 
+/// Suppresses the Windows 11 DWM border and 8px corner mask/shadow so the
+/// CSS rounded card renders cleanly on a transparent borderless window.
+fn suppress_window_chrome(window: &WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    if let Ok(handle) = window.hwnd() {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWINDOWATTRIBUTE, DWMWA_WINDOW_CORNER_PREFERENCE,
+            DWMWCP_DONOTROUND,
+        };
+        let hwnd = HWND(handle.0 as _);
+        let corner_pref = DWMWCP_DONOTROUND.0 as u32;
+        // DWMWA_BORDER_COLOR (34) = DWMWA_COLOR_NONE suppresses the active/inactive border line.
+        let color_none: u32 = 0xFFFFFFFE;
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &corner_pref as *const _ as *const _,
+                std::mem::size_of::<u32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWINDOWATTRIBUTE(34),
+                &color_none as *const _ as *const _,
+                std::mem::size_of::<u32>() as u32,
+            );
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = window;
+    }
+}
+
 pub(crate) fn show_tray_pin_tip(app: &AppHandle, automatic: bool) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         log::error!("show_tray_pin_tip: window {MAIN_WINDOW} not found");
@@ -747,6 +782,10 @@ pub fn run_app() {
                 db_path.display()
             );
             build_tray(app.handle())?;
+
+            if let Some(main_win) = app.get_webview_window(MAIN_WINDOW) {
+                suppress_window_chrome(&main_win);
+            }
 
             if !settings.onboarding_done {
                 let onb_handle = app.handle().clone();

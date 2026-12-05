@@ -136,14 +136,14 @@
 }
 
 @layer components {
-  /* The floating panel surface: one rounded card with a hairline edge,
-     matching the glass treatment used across the suite. */
+  /* The floating panel surface: one rounded card with a hairline edge.
+     Because the panel fills the edge-to-edge transparent window, an outer
+     box-shadow only bleeds into the four rounded corner cutouts as dark
+     rectangular smudges; omit it so the corners stay crisp. */
   .panel-surface {
     @apply flex h-full w-full flex-col overflow-hidden rounded-2xl border;
-    background-color: hsl(var(--card) / 0.97);
+    background-color: hsl(var(--card));
     border-color: hsl(var(--border) / 0.9);
-    box-shadow: var(--surface-shadow);
-    backdrop-filter: blur(24px) saturate(150%);
   }
 
   .panel-header {

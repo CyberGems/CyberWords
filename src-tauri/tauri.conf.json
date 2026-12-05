@@ -22,7 +22,6 @@
         "fullscreen": false,
         "decorations": false,
         "transparent": true,
-        "backgroundColor": [10, 12, 20, 255],
         "shadow": false,
         "visible": false,
         "center": false,
