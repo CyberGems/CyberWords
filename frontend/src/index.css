@@ -390,6 +390,21 @@
     animation: tooltip-pop 0.14s cubic-bezier(0.4, 0, 0.2, 1) both;
   }
 
+  /* The label and its chord share one line, the suite tooltip pattern. */
+  .tooltip-label-with-shortcut {
+    @apply inline-flex items-center gap-1.5;
+  }
+
+  .tooltip-shortcut-key {
+    @apply shrink-0 rounded px-1 text-[9.5px] font-bold leading-[1.4];
+    /* Tinted from the secondary text rather than from --border: an outline in
+       the border token vanished on the pale theme's tooltip. */
+    border: 1px solid hsl(var(--muted-foreground) / 0.34);
+    background-color: hsl(var(--muted-foreground) / 0.12);
+    color: hsl(var(--muted-foreground));
+    font-family: ui-monospace, monospace;
+  }
+
   .tooltip-arrow {
     @apply absolute h-2 w-2 rotate-45;
     background-color: hsl(var(--popover) / 0.97);

@@ -249,8 +249,10 @@ La interfaz React se comunica con el núcleo Rust mediante comandos Tauri. Los a
 | `Ctrl+Shift+D` | Buscar la palabra bajo el cursor |
 | `Ctrl+Shift+F` | Abrir el panel de búsqueda |
 | `Ctrl` / `Alt` / `Shift` + clic | Buscar una palabra al hacer clic (opcional, Alt por defecto) |
+| `Alt+P` / `Alt+H` / `Alt+S` | Fijar el panel, abrir el historial, abrir los ajustes |
+| `Alt+B` / `Alt+W` | Volver a la búsqueda, cerrar el panel |
 
-Los dos atajos globales se configuran en Ajustes y la app se niega a guardar una combinación que otra aplicación ya ocupe. Consulta [Atajos de teclado](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts-es) para la referencia completa.
+Los dos atajos globales se configuran en Ajustes y la app se niega a guardar una combinación que otra aplicación ya ocupe. Los atajos con `Alt` funcionan mientras el panel tiene el foco, y cada tooltip de la cabecera muestra el suyo. Consulta [Atajos de teclado](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts-es) para la referencia completa.
 
 ---
 

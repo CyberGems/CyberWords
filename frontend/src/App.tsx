@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import { useTheme } from './hooks/useTheme';
+import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { TextField } from './components/TextField';
 import { Tooltip } from './components/Tooltip';
@@ -286,9 +287,50 @@ export default function App() {
     closeTrayPinRef.current = closeTrayPin;
   }, [closeTrayPin]);
 
+  // The same trick for the pin: the keyboard effect must not re-subscribe
+  // every time the pin flips, but it still has to call the latest handler.
+  const togglePinRef = useRef<() => Promise<void>>(async () => {});
+
   // -- keyboard ----------------------------------------------------------
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // The titlebar chords. Alt is the modifier so a plain key still opens the
+      // search field, and every combination here is one modifier plus a key,
+      // which is the suite rule for local shortcuts.
+      const chord = chordFromEvent(event);
+      if (chord) {
+        // Onboarding owns the whole gestures for its walkthrough, so every
+        // panel action is gated on it, the same as the toolbar buttons.
+        if (chord === TITLEBAR_HOTKEYS.pin) {
+          event.preventDefault();
+          if (view !== 'onboarding') void togglePinRef.current();
+          return;
+        }
+        if (chord === TITLEBAR_HOTKEYS.history) {
+          event.preventDefault();
+          if (view !== 'onboarding') setView('history');
+          return;
+        }
+        if (chord === TITLEBAR_HOTKEYS.settings) {
+          event.preventDefault();
+          if (view !== 'onboarding') setView('settings');
+          return;
+        }
+        if (chord === TITLEBAR_HOTKEYS.back) {
+          event.preventDefault();
+          if (view !== 'tray-pin' && view !== 'onboarding') setView('search');
+          return;
+        }
+        if (chord === TITLEBAR_HOTKEYS.close) {
+          event.preventDefault();
+          if (view === 'onboarding') {
+            void finishOnboarding();
+          } else {
+            void invoke('hide_panel');
+          }
+          return;
+        }
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         if (view === 'onboarding') {
@@ -351,6 +393,10 @@ export default function App() {
     }
   }, [pinned]);
 
+  useEffect(() => {
+    togglePinRef.current = togglePin;
+  }, [togglePin]);
+
   // Speak anything: the headword in its own language, or the translation in
   // the target language. The inline buttons pass what they need.
   const pronounceText = useCallback(async (text: string, language: string) => {
@@ -382,13 +428,13 @@ export default function App() {
       {view !== 'tray-pin' && (
         <header className="panel-header" data-tauri-drag-region="deep">
           {showBack && (
-            <Tooltip label={t('common.back')}>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => setView('search')}
-                aria-label={t('common.back')}
-              >
+              <Tooltip label={t('common.back')} shortcut={TITLEBAR_HOTKEYS.back}>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setView('search')}
+                  aria-label={t('common.back')}
+                >
                 <ArrowLeft size={13} />
               </button>
             </Tooltip>
@@ -416,7 +462,10 @@ export default function App() {
             {/* The pin belongs to the window, not to one view, so it is in the
                 header everywhere except the onboarding walkthrough. */}
             {view !== 'onboarding' && (
-              <Tooltip label={pinned ? t('panel.unpin') : t('panel.pin')}>
+              <Tooltip
+                label={pinned ? t('panel.unpin') : t('panel.pin')}
+                shortcut={TITLEBAR_HOTKEYS.pin}
+              >
                 <button
                   type="button"
                   className={`icon-button${pinned ? ' is-active' : ''}`}
@@ -430,7 +479,7 @@ export default function App() {
             )}
             {view !== 'onboarding' && (
               <>
-                <Tooltip label={t('history.title')}>
+                <Tooltip label={t('history.title')} shortcut={TITLEBAR_HOTKEYS.history}>
                   <button
                     type="button"
                     className="icon-button"
@@ -440,7 +489,7 @@ export default function App() {
                     <History size={12} />
                   </button>
                 </Tooltip>
-                <Tooltip label={t('settings.title')}>
+                <Tooltip label={t('settings.title')} shortcut={TITLEBAR_HOTKEYS.settings}>
                   <button
                     type="button"
                     className="icon-button"
@@ -452,7 +501,7 @@ export default function App() {
                 </Tooltip>
               </>
             )}
-            <Tooltip label={t('common.close')}>
+            <Tooltip label={t('common.close')} shortcut={TITLEBAR_HOTKEYS.close}>
               <button
                 type="button"
                 className="icon-button"

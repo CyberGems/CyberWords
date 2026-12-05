@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Instant dictionary and translator for the word under your cursor",
   "scripts": {
-    "predev": "node -e \"try { require('child_process').execSync('taskkill /f /im CyberWords.exe', { stdio: 'ignore' }); } catch {}\"",
+    "predev": "node scripts/stop-dev-instance.mjs",
     "dev": "vite --force",
     "build": "tsc && vite build",
     "preview": "vite preview",

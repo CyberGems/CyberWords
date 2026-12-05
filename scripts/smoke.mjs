@@ -475,20 +475,41 @@ check('the panel pin reaches the window and survives blur', () => {
   const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
   const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
   const db = fs.readFileSync(path.join(root, 'src-tauri/src/database.rs'), 'utf8');
+  const conf = JSON.parse(
+    fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')
+  );
 
-  // A pin that only flips React state is a button that lies: it has to lift the
-  // real window.
+  // A pin that only flips React state is a button that lies: it has to reach
+  // the Rust side, which is the only place that knows whether the panel stays.
   assert(
     app.includes("invoke('set_panel_pinned'"),
     'the pin button never calls set_panel_pinned',
   );
   assert(
-    lib.includes('async fn set_panel_pinned') && lib.includes('set_always_on_top(pinned)'),
-    'set_panel_pinned does not change the window',
+    lib.includes('async fn set_panel_pinned'),
+    'set_panel_pinned does not exist',
   );
   assert(
     lib.includes('set_panel_pinned,'),
     'set_panel_pinned is not registered as a command',
+  );
+
+  // The regression this guards: the window is created always-on-top, so the
+  // blur rule must never derive "pinned" from is_always_on_top. Doing so made
+  // it return early on every blur and the panel never hid.
+  const alwaysOnTopWindow = (conf.app?.windows ?? []).some(
+    (window) => window.alwaysOnTop === true
+  );
+  if (alwaysOnTopWindow) {
+    // Only the call matters; the doc comment above explains why it is wrong.
+    assert(
+      !/\.is_always_on_top\s*\(/.test(lib),
+      'the blur rule reads is_always_on_top, which is always true on an always-on-top window',
+    );
+  }
+  assert(
+    lib.includes('state.pinned.lock()'),
+    'the pin is not stored in app state',
   );
 
   // The blur rule has to exist, be on by default, and skip a pinned panel.
@@ -497,7 +518,7 @@ check('the panel pin reaches the window and survives blur', () => {
     'hide_on_blur is not stored with an on default',
   );
   assert(
-    lib.includes('Focused(false)') && lib.includes('is_always_on_top'),
+    lib.includes('Focused(false)') && lib.includes('hide_on_blur && !pinned'),
     'the blur handler does not skip a pinned panel',
   );
 });
@@ -509,12 +530,76 @@ check('the pin is offered on every panel view', () => {
   const button = /view === 'lookup' && \(\s*<Tooltip label=\{pinned/.test(app);
   assert(!button, 'the pin button is still limited to the lookup view');
   assert(
-    app.includes("view !== 'onboarding' && (\n              <Tooltip label={pinned"),
+    app.includes("view !== 'onboarding' && (\n              <Tooltip\n                label={pinned"),
     'the pin button is not in the header for every other view',
   );
   assert(
     app.includes("' is-active'"),
     'the active class is concatenated without a separating space',
+  );
+});
+
+check('every titlebar button advertises the key that actually fires it', () => {
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  const hotkeys = fs.readFileSync(path.join(root, 'frontend/src/lib/hotkeys.ts'), 'utf8');
+
+  // One map feeds the chips and the handler. A chord written twice drifts, and
+  // the tooltip ends up advertising a key that does nothing.
+  for (const name of ['pin', 'history', 'settings', 'back', 'close']) {
+    assert(
+      new RegExp(`${name}:\\s*'Alt\\+`).test(hotkeys),
+      `the ${name} shortcut is not declared`,
+    );
+  }
+  assert(
+    app.includes('shortcut={TITLEBAR_HOTKEYS.pin}') &&
+      app.includes('shortcut={TITLEBAR_HOTKEYS.history}') &&
+      app.includes('shortcut={TITLEBAR_HOTKEYS.settings}') &&
+      app.includes('shortcut={TITLEBAR_HOTKEYS.back}') &&
+      app.includes('shortcut={TITLEBAR_HOTKEYS.close}'),
+    'a titlebar tooltip does not show its shortcut chip',
+  );
+
+  // Suite rule: a local action never takes a two-modifier chord, and it must
+  // not steal a chord Windows already resolves inside a text field (Alt+Left
+  // moves the caret by word, so the back action uses Alt+B instead).
+  const chords = [...hotkeys.matchAll(/'Alt\+(\w+)'/g)].map((match) => match[1]);
+  assert(chords.length >= 5, 'the shortcut map lost entries');
+  assert(
+    !/'(Ctrl|Shift|Super)\+/.test(hotkeys.split('export type')[0]),
+    'a local shortcut uses a reserved two-modifier chord',
+  );
+  assert(
+    !hotkeys.includes("'Alt+Left'"),
+    'the back shortcut steals Alt+Left from text editing',
+  );
+
+  // The handler and the map must share one chord builder, or a tooltip can
+  // advertise a key the handler never matches.
+  assert(
+    app.includes('chordFromEvent(event)') &&
+      hotkeys.includes('export function chordFromEvent'),
+    'the handler builds chords on its own instead of using the shared map',
+  );
+});
+
+check('the dev script only stops this checkout', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const script = fs.readFileSync(path.join(root, 'scripts/stop-dev-instance.mjs'), 'utf8');
+
+  // `taskkill /im` matches the image name alone and can kill another agent's
+  // build or a release copy the user has open.
+  assert(
+    !/taskkill/.test(pkg.scripts.predev ?? ''),
+    'predev still kills by image name',
+  );
+  assert(
+    script.includes('ExecutablePath') && script.includes('devBinary'),
+    'the dev script does not decide ownership by executable path',
+  );
+  assert(
+    script.includes('another project'),
+    'the dev script does not report a foreign process on the dev port',
   );
 });
 

@@ -249,8 +249,10 @@ Found a wording issue or a better translation? Open a pull request against one l
 | `Ctrl+Shift+D` | Look up the word under the cursor |
 | `Ctrl+Shift+F` | Open the search panel |
 | `Ctrl` / `Alt` / `Shift` + click | Look up a word on click (opt-in, Alt by default) |
+| `Alt+P` / `Alt+H` / `Alt+S` | Pin the panel, open history, open settings |
+| `Alt+B` / `Alt+W` | Back to search, close the panel |
 
-Both global shortcuts are configurable in Settings, and the app refuses to save a combination another application already holds. See [Keyboard Shortcuts](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts) for the complete reference.
+Both global shortcuts are configurable in Settings, and the app refuses to save a combination another application already holds. The `Alt` chords work while the panel has focus, and each header tooltip shows its own. See [Keyboard Shortcuts](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts) for the complete reference.
 
 ---
 

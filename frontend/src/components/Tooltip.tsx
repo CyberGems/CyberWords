@@ -15,6 +15,11 @@ type Placement = 'top' | 'bottom' | 'left' | 'right';
 interface TooltipProps {
   /** Bilingual help text, or a node that includes shortcut chips. */
   label: ReactNode;
+  /**
+   * The chord that triggers the same action, shown as a chip after the label
+   * and on the same line, as the suite tooltips do.
+   */
+  shortcut?: string;
   placement?: Placement;
   /** A single element, cloned so flex layouts are preserved. */
   children: ReactElement;
@@ -45,6 +50,7 @@ function clamp(value: number, min: number, max: number): number {
  */
 export function Tooltip({
   label,
+  shortcut,
   placement = 'bottom',
   children,
   disabled = false,
@@ -209,7 +215,14 @@ export function Tooltip({
               visibility: pos ? 'visible' : 'hidden',
             }}
           >
-            {label}
+            {shortcut ? (
+              <span className="tooltip-label-with-shortcut">
+                <span>{label}</span>
+                <kbd className="tooltip-shortcut-key">{shortcut}</kbd>
+              </span>
+            ) : (
+              label
+            )}
             <span
               className={`tooltip-arrow tooltip-arrow--${pos?.side ?? placement}`}
               style={arrowStyle}
