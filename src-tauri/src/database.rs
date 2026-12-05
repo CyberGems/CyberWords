@@ -76,6 +76,10 @@ pub struct Settings {
     /// Whether the first-run welcome guide has been completed.
     #[serde(default)]
     pub onboarding_done: bool,
+    /// Hide the panel when it loses focus, the same behaviour CyberPaste ships.
+    /// On by default; a pinned panel stays open regardless.
+    #[serde(default = "default_true")]
+    pub hide_on_blur: bool,
 }
 
 impl Default for Settings {
@@ -107,6 +111,7 @@ impl Default for Settings {
             skipped_update_version: String::new(),
             has_seen_tray_pin_tip: false,
             onboarding_done: false,
+            hide_on_blur: true,
         }
     }
 }

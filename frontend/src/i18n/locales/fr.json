@@ -121,7 +121,9 @@
       "amber": "Ambre",
       "rose": "Rose"
     },
-    "systemResolved": "Système ({{face}})"
+    "systemResolved": "Système ({{face}})",
+    "hideOnBlur": "Masquer quand il perd le focus",
+    "hideOnBlurDesc": "Le panneau se ferme quand vous cliquez en dehors. Un panneau épinglé reste ouvert."
   },
   "update": {
     "title": "Mise à jour",

@@ -121,7 +121,9 @@
       "amber": "Ambra",
       "rose": "Rosa"
     },
-    "systemResolved": "Sistema ({{face}})"
+    "systemResolved": "Sistema ({{face}})",
+    "hideOnBlur": "Nascondi quando perde il focus",
+    "hideOnBlurDesc": "Il pannello si chiude quando fai clic fuori. Un pannello bloccato resta aperto."
   },
   "update": {
     "title": "Aggiornamento",

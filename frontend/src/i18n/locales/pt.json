@@ -121,7 +121,9 @@
       "amber": "Âmbar",
       "rose": "Rosa"
     },
-    "systemResolved": "Sistema ({{face}})"
+    "systemResolved": "Sistema ({{face}})",
+    "hideOnBlur": "Ocultar ao perder o foco",
+    "hideOnBlurDesc": "O painel fecha quando você clica fora. Um painel fixado permanece aberto."
   },
   "update": {
     "title": "Atualização",

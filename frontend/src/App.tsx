@@ -62,6 +62,7 @@ const DEFAULT_SETTINGS: Settings = {
   skipped_update_version: '',
   has_seen_tray_pin_tip: false,
   onboarding_done: true,
+  hide_on_blur: true,
 };
 
 export default function App() {
@@ -340,8 +341,15 @@ export default function App() {
   );
 
   const togglePin = useCallback(async () => {
-    setPinned((current) => !current);
-  }, []);
+    const next = !pinned;
+    setPinned(next);
+    try {
+      await invoke('set_panel_pinned', { pinned: next });
+    } catch {
+      // The window refused the change; keep the button honest about it.
+      setPinned(!next);
+    }
+  }, [pinned]);
 
   // Speak anything: the headword in its own language, or the translation in
   // the target language. The inline buttons pass what they need.
@@ -405,11 +413,13 @@ export default function App() {
           )}
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
-            {view === 'lookup' && (
+            {/* The pin belongs to the window, not to one view, so it is in the
+                header everywhere except the onboarding walkthrough. */}
+            {view !== 'onboarding' && (
               <Tooltip label={pinned ? t('panel.unpin') : t('panel.pin')}>
                 <button
                   type="button"
-                  className={`icon-button${pinned ? 'is-active' : ''}`}
+                  className={`icon-button${pinned ? ' is-active' : ''}`}
                   onClick={() => void togglePin()}
                   aria-label={pinned ? t('panel.unpin') : t('panel.pin')}
                   aria-pressed={pinned}

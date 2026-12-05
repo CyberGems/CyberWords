@@ -70,6 +70,8 @@ export interface Settings {
   has_seen_tray_pin_tip: boolean;
   /** Whether the first-run welcome guide has been completed. */
   onboarding_done: boolean;
+  /** Hide the panel when it loses focus. On by default; a pinned panel stays open. */
+  hide_on_blur: boolean;
 }
 
 /** Panel views. The panel is a single window that swaps views. */

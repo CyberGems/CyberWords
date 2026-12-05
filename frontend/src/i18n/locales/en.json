@@ -121,7 +121,9 @@
       "amber": "Amber",
       "rose": "Rose"
     },
-    "systemResolved": "System ({{face}})"
+    "systemResolved": "System ({{face}})",
+    "hideOnBlur": "Hide when it loses focus",
+    "hideOnBlurDesc": "The panel closes when you click outside it. A pinned panel stays open."
   },
   "update": {
     "title": "Update",

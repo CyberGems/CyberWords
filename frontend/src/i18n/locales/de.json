@@ -121,7 +121,9 @@
       "amber": "Bernstein",
       "rose": "Rosé"
     },
-    "systemResolved": "System ({{face}})"
+    "systemResolved": "System ({{face}})",
+    "hideOnBlur": "Ausblenden bei Fokusverlust",
+    "hideOnBlurDesc": "Das Panel schließt sich, wenn du außerhalb klickst. Ein angeheftetes Panel bleibt offen."
   },
   "update": {
     "title": "Update",

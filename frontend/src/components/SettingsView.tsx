@@ -335,6 +335,13 @@ export function SettingsView({
           onChange={(next) => update({ copy_on_click: next })}
           label={t('settings.copyOnClick')}
         />
+        {/* On by default, like CyberPaste: the panel is a transient surface. */}
+        <Toggle
+          checked={settings.hide_on_blur}
+          onChange={(next) => update({ hide_on_blur: next })}
+          label={t('settings.hideOnBlur')}
+          hint={t('settings.hideOnBlurDesc')}
+        />
       </Section>
 
       <div className="divider" />

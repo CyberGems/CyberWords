@@ -304,6 +304,18 @@ async fn hide_panel(app: AppHandle) -> Result<()> {
     Ok(())
 }
 
+/// Pin or unpin the panel. A pinned panel ignores the hide-on-blur rule and
+/// stays above other windows, which is what the toolbar button promises.
+#[tauri::command]
+async fn set_panel_pinned(app: AppHandle, pinned: bool) -> Result<()> {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        log::error!("set_panel_pinned: window {MAIN_WINDOW} not found");
+        return Ok(());
+    };
+    window.set_always_on_top(pinned).ok();
+    Ok(())
+}
+
 /// Resize and position the panel next to the cursor, staying on screen.
 #[tauri::command]
 async fn place_panel(app: AppHandle, width: f64, height: f64) -> Result<()> {
@@ -744,6 +756,37 @@ pub fn run_app() {
 
             shortcuts::register_all(app.handle(), &settings);
 
+            // Hide the panel when it loses focus, the same rule CyberPaste uses:
+            // a pinned panel stays open, and a short grace lets the webview's own
+            // activation settle before deciding the user really left.
+            if let Some(panel) = app.get_webview_window(MAIN_WINDOW) {
+                let panel_events = panel.clone();
+                let app_events = app.handle().clone();
+                panel.on_window_event(move |event| {
+                    if let tauri::WindowEvent::Focused(false) = event {
+                        let app = app_events.clone();
+                        let panel = panel_events.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(90));
+                            if panel.is_focused().unwrap_or(false) {
+                                return;
+                            }
+                            // A pinned panel is meant to stay on screen.
+                            if panel.is_always_on_top().unwrap_or(false) {
+                                return;
+                            }
+                            let hide_on_blur = app
+                                .try_state::<AppState>()
+                                .map(|state| state.settings.lock().hide_on_blur)
+                                .unwrap_or(true);
+                            if hide_on_blur {
+                                panel.hide().ok();
+                            }
+                        });
+                    }
+                });
+            }
+
             // The click hook is installed once and then toggled through
             // settings, so enabling or disabling it never needs a restart.
             let click_app = app.handle().clone();
@@ -844,6 +887,7 @@ pub fn run_app() {
             read_clipboard,
             profiles_path,
             hide_panel,
+            set_panel_pinned,
             place_panel,
             place_panel_tray_corner,
             place_panel_center,

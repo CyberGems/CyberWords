@@ -470,6 +470,54 @@ check('the System theme label resolves to a real face', () => {
   }
 });
 
+
+check('the panel pin reaches the window and survives blur', () => {
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const db = fs.readFileSync(path.join(root, 'src-tauri/src/database.rs'), 'utf8');
+
+  // A pin that only flips React state is a button that lies: it has to lift the
+  // real window.
+  assert(
+    app.includes("invoke('set_panel_pinned'"),
+    'the pin button never calls set_panel_pinned',
+  );
+  assert(
+    lib.includes('async fn set_panel_pinned') && lib.includes('set_always_on_top(pinned)'),
+    'set_panel_pinned does not change the window',
+  );
+  assert(
+    lib.includes('set_panel_pinned,'),
+    'set_panel_pinned is not registered as a command',
+  );
+
+  // The blur rule has to exist, be on by default, and skip a pinned panel.
+  assert(
+    db.includes('hide_on_blur: bool') && db.includes('hide_on_blur: true'),
+    'hide_on_blur is not stored with an on default',
+  );
+  assert(
+    lib.includes('Focused(false)') && lib.includes('is_always_on_top'),
+    'the blur handler does not skip a pinned panel',
+  );
+});
+
+check('the pin is offered on every panel view', () => {
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  // The button used to render only on a lookup, so it vanished as soon as the
+  // user opened history or settings.
+  const button = /view === 'lookup' && \(\s*<Tooltip label=\{pinned/.test(app);
+  assert(!button, 'the pin button is still limited to the lookup view');
+  assert(
+    app.includes("view !== 'onboarding' && (\n              <Tooltip label={pinned"),
+    'the pin button is not in the header for every other view',
+  );
+  assert(
+    app.includes("' is-active'"),
+    'the active class is concatenated without a separating space',
+  );
+});
+
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
   process.exit(1);
