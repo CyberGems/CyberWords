@@ -434,6 +434,39 @@ check('settings and the first run draw the same accent row', () => {
   }
 });
 
+
+check('the System theme label resolves to a real face', () => {
+  // "System (CyberWords)" has to name one of the three faces, and the label
+  // carrying it has to exist in every catalog.
+  const view = fs.readFileSync(path.join(root, 'frontend/src/components/SettingsView.tsx'), 'utf8');
+  assert(
+    view.includes("settings.systemResolved"),
+    'SettingsView no longer uses the systemResolved label',
+  );
+  assert(
+    view.includes('effectiveTheme'),
+    'SettingsView no longer receives the resolved face',
+  );
+
+  const locales = fs.readdirSync(path.join(root, 'frontend/src/i18n/locales'))
+    .filter((name) => name.endsWith('.json'));
+  for (const file of locales) {
+    const data = JSON.parse(fs.readFileSync(path.join(root, 'frontend/src/i18n/locales', file), 'utf8'));
+    const label = data?.settings?.systemResolved;
+    assert(label, `${file} is missing settings.systemResolved`);
+    assert(
+      label.includes('{{face}}'),
+      `${file} systemResolved does not interpolate the resolved face`,
+    );
+    for (const face of ['cyberwords', 'gray', 'light']) {
+      assert(
+        data.settings.themes?.[face],
+        `${file} has no name for the ${face} face`,
+      );
+    }
+  }
+});
+
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
   process.exit(1);

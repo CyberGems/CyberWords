@@ -13,6 +13,8 @@ import { TintPicker } from './TintPicker';
 
 interface SettingsViewProps {
   settings: Settings;
+  /** The face `system` resolved to, so its button can say which one is up. */
+  effectiveTheme: 'cyberwords' | 'gray' | 'light';
   onChange: (next: Settings) => void;
   onCheckUpdates: () => void;
   onShowOnboarding: () => void;
@@ -124,6 +126,7 @@ function ShortcutField({
 
 export function SettingsView({
   settings,
+  effectiveTheme,
   onChange,
   onCheckUpdates,
   onShowOnboarding,
@@ -199,7 +202,9 @@ export function SettingsView({
                     : 'border-border hover:bg-accent/60'
                 }`}
               >
-                {t(`settings.themes.${theme}`)}
+                {theme === 'system'
+                  ? t('settings.systemResolved', { face: t(`settings.themes.${effectiveTheme}`) })
+                  : t(`settings.themes.${theme}`)}
               </button>
             ))}
           </div>

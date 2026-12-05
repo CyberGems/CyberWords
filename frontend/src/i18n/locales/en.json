@@ -120,7 +120,8 @@
       "green": "Green",
       "amber": "Amber",
       "rose": "Rose"
-    }
+    },
+    "systemResolved": "System ({{face}})"
   },
   "update": {
     "title": "Update",

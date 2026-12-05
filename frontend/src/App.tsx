@@ -82,7 +82,7 @@ export default function App() {
   // capturing it directly would keep the first render's target language.
   const lookupRef = useRef<(word: string) => Promise<void>>(async () => {});
 
-  useTheme(settings.theme, settings.accent_tint);
+  const effectiveTheme = useTheme(settings.theme, settings.accent_tint);
 
   // -- settings ----------------------------------------------------------
   useEffect(() => {
@@ -580,6 +580,7 @@ export default function App() {
       {view === 'settings' && (
         <SettingsView
           settings={settings}
+          effectiveTheme={effectiveTheme}
           onChange={(next) => void persistSettings(next)}
           onCheckUpdates={() => setView('update')}
           onShowOnboarding={() => {

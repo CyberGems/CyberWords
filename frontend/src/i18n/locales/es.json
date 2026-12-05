@@ -120,7 +120,8 @@
       "green": "Verde",
       "amber": "Ámbar",
       "rose": "Rosa"
-    }
+    },
+    "systemResolved": "Sistema ({{face}})"
   },
   "update": {
     "title": "Actualización",
