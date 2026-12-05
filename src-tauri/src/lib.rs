@@ -46,6 +46,12 @@ pub struct AppState {
     pub pending_tray_pin: parking_lot::Mutex<Option<bool>>,
     /// True when the first-run onboarding guide should open as soon as the webview attaches.
     pub pending_onboarding: parking_lot::Mutex<bool>,
+    /// Whether the user pinned the panel. Kept apart from the window's
+    /// z-order: the panel is created always-on-top so it can float over the
+    /// app it looks words up in, and `is_always_on_top` therefore reports
+    /// true all the time. Reading it as "pinned" made the hide-on-blur rule
+    /// unreachable.
+    pub pinned: parking_lot::Mutex<bool>,
 }
 
 impl AppState {
@@ -304,15 +310,16 @@ async fn hide_panel(app: AppHandle) -> Result<()> {
     Ok(())
 }
 
-/// Pin or unpin the panel. A pinned panel ignores the hide-on-blur rule and
-/// stays above other windows, which is what the toolbar button promises.
+/// Pin or unpin the panel. A pinned panel ignores the hide-on-blur rule, which
+/// is what the toolbar button promises.
+///
+/// The pin is stored in `AppState` instead of being read back from the window.
+/// The panel is created always-on-top so it floats over the app being read,
+/// so the z-order says nothing about whether the user pinned it; deriving the
+/// pin from it would keep the panel permanently exempt from hide-on-blur.
 #[tauri::command]
-async fn set_panel_pinned(app: AppHandle, pinned: bool) -> Result<()> {
-    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
-        log::error!("set_panel_pinned: window {MAIN_WINDOW} not found");
-        return Ok(());
-    };
-    window.set_always_on_top(pinned).ok();
+async fn set_panel_pinned(state: tauri::State<'_, AppState>, pinned: bool) -> Result<()> {
+    *state.pinned.lock() = pinned;
     Ok(())
 }
 
@@ -744,6 +751,9 @@ pub fn run_app() {
             let db_path = database::data_dir()?.join("cyberwords.db");
             let db = Database::open(&db_path)?;
             let settings = db.load_settings()?;
+            // The pin starts from the saved preference, so a user who asked for
+            // a pinned panel never sees it close on the first click away.
+            let pinned_by_default = settings.pin_by_default;
 
             app.manage(AppState {
                 lookup: LookupService::new(db.clone()),
@@ -752,6 +762,7 @@ pub fn run_app() {
                 pending_capture: parking_lot::Mutex::new(None),
                 pending_tray_pin: parking_lot::Mutex::new(None),
                 pending_onboarding: parking_lot::Mutex::new(!settings.onboarding_done),
+                pinned: parking_lot::Mutex::new(pinned_by_default),
             });
 
             shortcuts::register_all(app.handle(), &settings);
@@ -771,15 +782,16 @@ pub fn run_app() {
                             if panel.is_focused().unwrap_or(false) {
                                 return;
                             }
-                            // A pinned panel is meant to stay on screen.
-                            if panel.is_always_on_top().unwrap_or(false) {
-                                return;
-                            }
-                            let hide_on_blur = app
+                            // A pinned panel is meant to stay on screen. The
+                            // pin comes from app state, not from the window:
+                            // the panel is always-on-top for the lookup case.
+                            let (hide_on_blur, pinned) = app
                                 .try_state::<AppState>()
-                                .map(|state| state.settings.lock().hide_on_blur)
-                                .unwrap_or(true);
-                            if hide_on_blur {
+                                .map(|state| {
+                                    (state.settings.lock().hide_on_blur, *state.pinned.lock())
+                                })
+                                .unwrap_or((true, false));
+                            if hide_on_blur && !pinned {
                                 panel.hide().ok();
                             }
                         });
