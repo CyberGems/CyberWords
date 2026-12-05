@@ -379,13 +379,16 @@ check('every face keeps its secondary text readable', () => {
   // some point, on the muted surface in particular.
   for (const selector of [':root {', '.gray {', '.cyberwords {']) {
     const block = faceBlock(selector);
-    const muted = toRgb(token(block, '--muted-foreground'));
-    for (const name of ['--background', '--card', '--muted']) {
-      const ratio = contrast(muted, toRgb(token(block, name)));
-      assert(
-        ratio >= 4.5,
-        `${selector} secondary text is ${ratio.toFixed(2)}:1 on ${name}`,
-      );
+    // Every token painted as text: secondary, tertiary and the error colour.
+    for (const property of ['--muted-foreground', '--secondary-foreground', '--destructive']) {
+      const ink = toRgb(token(block, property));
+      for (const name of ['--background', '--card', '--muted']) {
+        const ratio = contrast(ink, toRgb(token(block, name)));
+        assert(
+          ratio >= 4.5,
+          `${selector} ${property} is ${ratio.toFixed(2)}:1 on ${name}`,
+        );
+      }
     }
   }
 });
