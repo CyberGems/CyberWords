@@ -210,6 +210,19 @@ The release build signs the updater artifacts, so it needs the minisign key: set
 
 The live provider tests hit real services and are ignored by default so the normal suite stays offline and fast.
 
+### Inspecting a running dev build
+
+`npm run tauri dev` opens a WebView2 debugging port on loopback, in development builds only. `npm run inspect` drives it, which is how to see what the panel really renders without clicking the window:
+
+```bash
+npm run inspect -- state                    # settings and tray menu state
+npm run inspect -- menu                     # open the tray menu, print its rows
+npm run inspect -- shot panel.png --theme=light
+npm run inspect -- eval "document.title"
+```
+
+A screenshot caught a header icon that read as a smudge at 16 px, a defect that reading the DOM had missed. The port is compiled out of release builds, so this exists only while developing.
+
 ### 🏗️ Architecture
 
 ```text

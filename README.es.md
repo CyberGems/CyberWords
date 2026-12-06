@@ -210,6 +210,19 @@ La compilación de versión firma los artefactos del actualizador, así que nece
 
 Las pruebas de proveedores en vivo consultan servicios reales y están ignoradas por defecto para que la suite normal quede offline y rápida.
 
+### Inspeccionar una compilación de desarrollo
+
+`npm run tauri dev` abre un puerto de depuración de WebView2 en loopback, solo en compilaciones de desarrollo. `npm run inspect` lo usa, y es la forma de ver lo que el panel dibuja de verdad sin hacer clic en la ventana:
+
+```bash
+npm run inspect -- state                    # ajustes y estado del menú de bandeja
+npm run inspect -- menu                     # abre el menú y lista sus filas
+npm run inspect -- shot panel.png --theme=light
+npm run inspect -- eval "document.title"
+```
+
+Una captura descubrió un icono de cabecera que a 16 px se veía como una mancha, un defecto que leer el DOM no mostraba. El puerto no existe en la versión publicada, así que esto solo está disponible mientras desarrollas.
+
 ### 🏗️ Arquitectura
 
 ```text
