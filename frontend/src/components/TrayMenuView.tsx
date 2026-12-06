@@ -137,9 +137,10 @@ export function TrayMenuView({
     >
       {/* Header: identity and version, the same top strip CyberPaste uses. */}
       <div className="flex items-center gap-2 px-2 pb-1.5 pt-1">
-        {/* The app icon, decoded at 512 px and drawn at 16. Keeping it means
-            no second binary to keep in sync with the real icon. */}
-        <img src="/icon.png" alt="" className="h-4 w-4 shrink-0 object-contain" />
+        {/* The wordmark, not the app icon. The icon is a cyan disc with a
+            tiny "S" in it: at 16 px that reads as a smudge, which looks like a
+            broken image rather than a logo. The header already spells the name,
+            so the readable text carries the identity instead. */}
         <span className="text-[12px] font-semibold">
           Cyber<span className="text-primary">Words</span>
         </span>
