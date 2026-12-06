@@ -697,6 +697,30 @@ check('the tray menu is the panel view, not a native menu', () => {
   );
 });
 
+check('the inspect script targets the same port the app opens', () => {
+  const inspect = fs.readFileSync(path.join(root, 'scripts/inspect.mjs'), 'utf8');
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+
+  // Two copies of the port number would drift the moment one moves.
+  const appPort = lib.match(/remote-debugging-port=(\d+)/)?.[1];
+  const scriptPort = inspect.match(/const DEFAULT_PORT = (\d+)/)?.[1];
+  assert(appPort, 'the development build does not publish a debugging port');
+  assert(
+    appPort === scriptPort,
+    `the inspect script uses port ${scriptPort} while the app opens ${appPort}`,
+  );
+  assert(
+    pkg.scripts.inspect === 'node scripts/inspect.mjs',
+    'the inspect script is not wired into package.json',
+  );
+  // It must fail cleanly instead of hanging when the app is not running.
+  assert(
+    inspect.includes('process.exit(1)') && inspect.includes('no debugging port'),
+    'the inspect script does not explain a missing port',
+  );
+});
+
 check('the debugging port exists in development only', () => {
   const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
 

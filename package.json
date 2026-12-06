@@ -14,6 +14,7 @@
     "format:check": "prettier --check \"frontend/src/**/*.{ts,tsx,css}\"",
     "i18n:check": "node scripts/check-i18n.cjs",
     "i18n:sync": "node scripts/sync-languages.mjs",
+    "inspect": "node scripts/inspect.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
