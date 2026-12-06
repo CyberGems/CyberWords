@@ -17,14 +17,29 @@
  *   node scripts/inspect.mjs eval "<expression>"   evaluate JS in the webview
  *
  * Options:
- *   --port <n>   debugging port, default 9222
+ *   --port <n>    debugging port, default 9222
  *   --theme <id>  cyberwords | gray | light, applied before the action
+ *   --themes      the three shipped faces in one run; `shot` writes one file
+ *                 per theme, so `<file>` becomes a base name
  *
  * It talks to the DevTools protocol directly over `WebSocket`, which Node has
  * built in, so the script needs no dependencies and no install step.
  */
 
 const DEFAULT_PORT = 9222;
+
+/** The faces a screenshot run covers when `--themes` is passed. */
+const THEMES = ['cyberwords', 'gray', 'light'];
+
+/**
+ * Splits `panel.png` into `panel-cyberwords.png` and so on. A name without an
+ * extension is kept as a base, so `panel` yields `panel-cyberwords.png`.
+ */
+function themedFileName(file, theme) {
+  const dot = file.lastIndexOf('.');
+  if (dot === -1) return `${file}-${theme}.png`;
+  return `${file.slice(0, dot)}-${theme}${file.slice(dot)}`;
+}
 
 /** Parses `--name value` and `--name=value` into a map, leaving positionals. */
 function parseArgs(argv) {
@@ -186,30 +201,6 @@ async function run() {
       return;
     }
 
-    if (command === 'menu') {
-      await client.invoke('show_tray_menu');
-      // The panel animates in; reading before it paints yields nulls.
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      await applyTheme(client, options.theme);
-      const rows = await client.evaluate(
-        'JSON.stringify([...document.querySelectorAll("[role=menuitem]")].map(r => r.innerText.trim()))',
-      );
-      const label = await client.evaluate(
-        'document.querySelector("[role=menu]")?.getAttribute("aria-label") ?? null',
-      );
-      const images = await client.evaluate(
-        'document.querySelectorAll("[role=menu] img").length',
-      );
-      console.log(
-        JSON.stringify(
-          { label, images, rows: rows ? JSON.parse(rows) : [] },
-          null,
-          2,
-        ),
-      );
-      return;
-    }
-
     if (command === 'shot') {
       const file = positional[1];
       if (!file) throw new Error('shot needs a file path');
@@ -217,11 +208,54 @@ async function run() {
         await client.invoke('show_tray_menu');
         await new Promise((resolve) => setTimeout(resolve, 700));
       }
-      await applyTheme(client, options.theme);
-      const shot = await client.send('Page.captureScreenshot', { format: 'png' });
       const fs = await import('node:fs');
-      fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
-      console.log(`inspect: wrote ${file}`);
+
+      // `--themes` covers every face in one run. The menu is reopened for each
+      // theme on purpose: swapping the class on a panel that already closed
+      // captured the search view once, which looked like a menu bug.
+      const themes = options.themes
+        ? THEMES
+        : [options.theme].filter(Boolean);
+      if (themes.length === 0) themes.push(undefined);
+
+      for (const theme of themes) {
+        if (options.menu && themes.length > 1) {
+          await client.invoke('show_tray_menu');
+          await new Promise((resolve) => setTimeout(resolve, 550));
+        }
+        await applyTheme(client, theme);
+        const shot = await client.send('Page.captureScreenshot', { format: 'png' });
+        const target = theme ? themedFileName(file, theme) : file;
+        fs.writeFileSync(target, Buffer.from(shot.data, 'base64'));
+        console.log(`inspect: wrote ${target}`);
+      }
+      return;
+    }
+
+    if (command === 'menu') {
+      // `--themes` prints the same rows under each face, which is the quickest
+      // way to catch a label that only fits in one language or one theme.
+      const themes = options.themes ? THEMES : [options.theme].filter(Boolean);
+      if (themes.length === 0) themes.push(undefined);
+      for (const theme of themes) {
+        await client.invoke('show_tray_menu');
+        await new Promise((resolve) => setTimeout(resolve, 650));
+        await applyTheme(client, theme);
+        const rows = await client.evaluate(
+          'JSON.stringify([...document.querySelectorAll("[role=menuitem]")].map(r => r.innerText.trim()))',
+        );
+        const label = await client.evaluate(
+          'document.querySelector("[role=menu]")?.getAttribute("aria-label") ?? null',
+        );
+        const images = await client.evaluate('document.querySelectorAll("[role=menu] img").length');
+        console.log(
+          JSON.stringify(
+            { theme: theme ?? 'current', label, images, rows: rows ? JSON.parse(rows) : [] },
+            null,
+            2,
+          ),
+        );
+      }
       return;
     }
 

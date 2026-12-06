@@ -714,6 +714,21 @@ check('the inspect script targets the same port the app opens', () => {
     pkg.scripts.inspect === 'node scripts/inspect.mjs',
     'the inspect script is not wired into package.json',
   );
+  // `--themes` must cover the faces the app ships, and a multi-theme run must
+  // reopen the menu per theme: swapping the class on a closed panel once
+  // captured the search view and looked like a menu bug.
+  assert(
+    inspect.includes("const THEMES = ['cyberwords', 'gray', 'light']"),
+    'the inspect script lost the shipped faces',
+  );
+  assert(
+    inspect.includes('themedFileName(file, theme)'),
+    'a multi-theme run would overwrite one file',
+  );
+  assert(
+    /if \(options\.menu && themes\.length > 1\)[\s\S]{0,200}show_tray_menu/.test(inspect),
+    'a multi-theme run does not reopen the menu per theme',
+  );
   // It must fail cleanly instead of hanging when the app is not running.
   assert(
     inspect.includes('process.exit(1)') && inspect.includes('no debugging port'),

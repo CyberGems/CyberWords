@@ -218,6 +218,7 @@ The live provider tests hit real services and are ignored by default so the norm
 npm run inspect -- state                    # settings and tray menu state
 npm run inspect -- menu                     # open the tray menu, print its rows
 npm run inspect -- shot panel.png --theme=light
+npm run inspect -- shot panel.png --menu --themes   # panel-cyberwords/gray/light.png
 npm run inspect -- eval "document.title"
 ```
 

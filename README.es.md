@@ -218,6 +218,7 @@ Las pruebas de proveedores en vivo consultan servicios reales y están ignoradas
 npm run inspect -- state                    # ajustes y estado del menú de bandeja
 npm run inspect -- menu                     # abre el menú y lista sus filas
 npm run inspect -- shot panel.png --theme=light
+npm run inspect -- shot panel.png --menu --themes   # panel-cyberwords/gray/light.png
 npm run inspect -- eval "document.title"
 ```
 
