@@ -697,6 +697,42 @@ check('the tray menu is the panel view, not a native menu', () => {
   );
 });
 
+check('the debugging port exists in development only', () => {
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+
+  // A remote debugging port is an attack surface. It must be gated on
+  // debug_assertions so the packaged build never opens one.
+  const gateStart = lib.indexOf('#[cfg(debug_assertions)]');
+  const gateEnd = lib.indexOf('#[cfg(not(debug_assertions))]');
+  assert(gateStart !== -1 && gateEnd > gateStart, 'the debugging gate is missing');
+  const devFn = lib.slice(gateStart, gateEnd);
+  assert(
+    devFn.includes('fn enable_dev_remote_debugging'),
+    'the development gate does not define the debugging helper',
+  );
+  assert(
+    devFn.includes('remote-debugging-port=9222'),
+    'development does not open a debugging port',
+  );
+  assert(
+    devFn.includes('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'),
+    'the port is set through Tauri options, which drops wry defaults',
+  );
+  assert(
+    lib.includes('#[cfg(not(debug_assertions))]\nfn enable_dev_remote_debugging() {}'),
+    'the release build has no empty counterpart, so the call site would not compile',
+  );
+  assert(
+    lib.includes('fn run_app() {\n    enable_dev_remote_debugging();'),
+    'run_app never calls the debugging gate',
+  );
+  // The Tauri option would replace wry's default --disable-features list.
+  assert(
+    !lib.includes('additional_browser_args('),
+    "the app sets additional_browser_args, dropping wry's default feature list",
+  );
+});
+
 check('the pin survives a restart without overriding a deliberate unpin', () => {
   const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
   const db = fs.readFileSync(path.join(root, 'src-tauri/src/database.rs'), 'utf8');

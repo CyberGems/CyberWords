@@ -766,7 +766,48 @@ fn trigger_capture(app: &AppHandle) {
 // Bootstrap
 // ---------------------------------------------------------------------------
 
+/// Opens a WebView2 remote debugging port in development builds only.
+///
+/// This lets a session drive the webview (invoke a command, inspect a view,
+/// read a computed style) without depending on a human click. The packaged
+/// release never has it: `debug_assertions` is off there, and an open remote
+/// debugging port is an attack surface nobody should ship.
+///
+/// WebView2 reads `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` itself. Using that
+/// variable instead of Tauri's `additional_browser_args` keeps wry's default
+/// `--disable-features` list intact; the Tauri option replaces that list, and
+/// dropping `msWebOOUI`/`msPdfOOUI` would change how the panel's own webview
+/// behaves.
+#[cfg(debug_assertions)]
+fn enable_dev_remote_debugging() {
+    // Loopback only: the browser side binds 127.0.0.1, not 0.0.0.0.
+    const DEBUG_ARG: &str = "--remote-debugging-port=9222";
+
+    match std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+        Ok(existing) if existing.contains("remote-debugging-port") => {
+            log::info!("devtools: keeping the debugging port from the environment");
+        }
+        Ok(existing) if !existing.trim().is_empty() => {
+            std::env::set_var(
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                format!("{existing} {DEBUG_ARG}"),
+            );
+            log::info!("devtools: remote debugging on 127.0.0.1:9222");
+        }
+        _ => {
+            std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", DEBUG_ARG);
+            log::info!("devtools: remote debugging on 127.0.0.1:9222");
+        }
+    }
+}
+
+/// The release build has no debugging port. Keeping the call site identical
+/// means `run_app` needs no `cfg` of its own.
+#[cfg(not(debug_assertions))]
+fn enable_dev_remote_debugging() {}
+
 pub fn run_app() {
+    enable_dev_remote_debugging();
     tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::new()
