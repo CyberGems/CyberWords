@@ -673,10 +673,21 @@ check('the tray menu is the panel view, not a native menu', () => {
     'the tray menu cannot tell choosing a destination from dismissing it',
   );
 
-  // Every row has to be a real command.
-  for (const command of ['capture_under_cursor', 'quit_app']) {
+  // Every row has to be a real command. The lookup row especially: it used to
+  // call capture_under_cursor and drop the returned word, so clicking it did
+  // nothing. It now goes through capture_from_tray, which hides the menu first,
+  // because the pointer is over the menu when the row is clicked.
+  for (const command of ['capture_from_tray', 'quit_app']) {
     assert(view.includes(`invoke('${command}'`), `the ${command} row does nothing`);
   }
+  assert(
+    !view.includes("invoke('capture_under_cursor'"),
+    'the lookup row captures while the menu is still on screen',
+  );
+  assert(
+    lib.includes('async fn capture_from_tray') && lib.includes('capture_from_tray,'),
+    'capture_from_tray is missing or unregistered',
+  );
   assert(
     lib.includes('async fn quit_app') && lib.includes('quit_app,'),
     'quit_app is missing or unregistered',
@@ -684,6 +695,47 @@ check('the tray menu is the panel view, not a native menu', () => {
   assert(
     app.includes("view === 'tray-menu' && (\n        <TrayMenuView"),
     'the panel does not render the tray menu view',
+  );
+});
+
+check('the pin survives a restart without overriding a deliberate unpin', () => {
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const db = fs.readFileSync(path.join(root, 'src-tauri/src/database.rs'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  const types = fs.readFileSync(path.join(root, 'frontend/src/types/index.ts'), 'utf8');
+
+  // A bool cannot tell "never chose a pin" from "chose to unpin", and the
+  // second case must not be undone by pin_by_default on the next launch.
+  assert(
+    db.includes('pub pinned: Option<bool>'),
+    'the saved pin is a bool, so a deliberate unpin cannot be told from no choice',
+  );
+  assert(
+    lib.includes('settings.pinned.unwrap_or(settings.pin_by_default)'),
+    'startup does not fall back to pin_by_default only when no pin was recorded',
+  );
+  // Scoped to the command's own body: save_settings appears elsewhere in the
+  // file, so a bare includes() would pass even with persistence removed here.
+  const pinCommand = lib.match(/async fn set_panel_pinned[\s\S]*?\n}/)?.[0] ?? '';
+  assert(
+    pinCommand.includes('settings.pinned = Some(pinned)') &&
+      pinCommand.includes('save_settings(&settings)'),
+    'the pin is not saved when it changes',
+  );
+  assert(
+    pinCommand.includes('if settings.pinned != Some(pinned)'),
+    'the pin saves on every click instead of only on change',
+  );
+
+  // The frontend has to read the saved value too, and its type must admit
+  // "never chosen".
+  assert(
+    app.includes('loaded.pinned ?? loaded.pin_by_default'),
+    'the panel ignores the saved pin on load',
+  );
+  assert(
+    types.includes('pinned: boolean | null'),
+    'the settings type cannot represent a pin that was never chosen',
   );
 });
 

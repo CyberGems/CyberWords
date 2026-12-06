@@ -72,6 +72,8 @@ export interface Settings {
   onboarding_done: boolean;
   /** Hide the panel when it loses focus. On by default; a pinned panel stays open. */
   hide_on_blur: boolean;
+  /** The pin the user last chose; null means they never did. */
+  pinned: boolean | null;
 }
 
 /** Panel views. The panel is a single window that swaps views. */

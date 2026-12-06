@@ -80,6 +80,12 @@ pub struct Settings {
     /// On by default; a pinned panel stays open regardless.
     #[serde(default = "default_true")]
     pub hide_on_blur: bool,
+    /// The pin as the user last left it. `None` means they never chose one, and
+    /// `pin_by_default` decides how the first panel starts; `Some(false)` is a
+    /// deliberate unpin and must not be overridden by that default. A plain
+    /// bool could not tell those two cases apart.
+    #[serde(default)]
+    pub pinned: Option<bool>,
 }
 
 impl Default for Settings {
@@ -112,6 +118,7 @@ impl Default for Settings {
             has_seen_tray_pin_tip: false,
             onboarding_done: false,
             hide_on_blur: true,
+            pinned: None,
         }
     }
 }
@@ -466,6 +473,41 @@ mod tests {
         let reloaded = db.load_settings().unwrap();
         assert_eq!(reloaded.theme, "light");
         assert_eq!(reloaded.history_limit, 42);
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_saved_unpin_survives_a_reload() {
+        let (db, dir) = temp_db();
+
+        // Never chosen: no value, so the caller falls back to the preference.
+        let fresh = db.load_settings().unwrap();
+        assert_eq!(
+            fresh.pinned, None,
+            "a new profile should not claim a pin choice"
+        );
+
+        // A deliberate unpin is a value, not "no choice". If it came back as
+        // None, pin_by_default would resurrect the pin on the next launch.
+        let mut settings = fresh;
+        settings.pin_by_default = true;
+        settings.pinned = Some(false);
+        db.save_settings(&settings).unwrap();
+
+        let reloaded = db.load_settings().unwrap();
+        assert_eq!(reloaded.pinned, Some(false));
+        assert!(
+            !reloaded.pinned.unwrap_or(reloaded.pin_by_default),
+            "a saved unpin must win over pin_by_default"
+        );
+
+        // And an anchor round-trips too.
+        let mut pinned = reloaded;
+        pinned.pinned = Some(true);
+        db.save_settings(&pinned).unwrap();
+        assert_eq!(db.load_settings().unwrap().pinned, Some(true));
+
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -339,12 +339,25 @@ async fn hide_panel(app: AppHandle, state: tauri::State<'_, AppState>) -> Result
 /// is what the toolbar button promises.
 ///
 /// The pin is stored in `AppState` instead of being read back from the window.
-/// The panel is created always-on-top so it floats over the app being read,
-/// so the z-order says nothing about whether the user pinned it; deriving the
-/// pin from it would keep the panel permanently exempt from hide-on-blur.
+/// The panel is elevated while visible and released while hidden, so the
+/// z-order says nothing about whether the user pinned it.
+///
+/// The value is also saved, so an anchored panel survives a restart. It is a
+/// different field from `pin_by_default`: that one says how a fresh panel
+/// starts, this one records what the user last chose.
 #[tauri::command]
 async fn set_panel_pinned(state: tauri::State<'_, AppState>, pinned: bool) -> Result<()> {
     *state.pinned.lock() = pinned;
+    let mut settings = state.settings.lock();
+    if settings.pinned != Some(pinned) {
+        settings.pinned = Some(pinned);
+        // A save failure must not make the button look broken: the pin already
+        // took effect in this session and only the restart persistence would be
+        // lost, which the log records.
+        if let Err(error) = state.db.save_settings(&settings) {
+            log::warn!("pin: could not persist: {error}");
+        }
+    }
     Ok(())
 }
 
@@ -401,6 +414,39 @@ async fn close_tray_menu(
 #[tauri::command]
 async fn quit_app(app: AppHandle) -> Result<()> {
     app.exit(0);
+    Ok(())
+}
+
+/// Read the word under the pointer for the tray menu's lookup row.
+///
+/// The row cannot capture while the menu is on screen: the pointer is over the
+/// menu, so the capture would read our own surface. The order is therefore
+/// hide, wait for the window to actually leave the screen, then capture and
+/// show the lookup. The wait is a real handoff, not a guess: `is_visible` is
+/// polled until the hide lands, because UIA resolves the element under the
+/// pointer at the moment it runs.
+#[tauri::command]
+async fn capture_from_tray(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<()> {
+    *state.tray_menu_open.lock() = false;
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        conceal_panel(&window);
+    }
+
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(250);
+        while std::time::Instant::now() < deadline {
+            let still_visible = handle
+                .get_webview_window(MAIN_WINDOW)
+                .and_then(|window| window.is_visible().ok())
+                .unwrap_or(false);
+            if !still_visible {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        trigger_capture(&handle);
+    });
     Ok(())
 }
 
@@ -827,7 +873,11 @@ pub fn run_app() {
             let settings = db.load_settings()?;
             // The pin starts from the saved preference, so a user who asked for
             // a pinned panel never sees it close on the first click away.
-            let pinned_by_default = settings.pin_by_default;
+            // A recorded pin wins on a restart, including a recorded `false`:
+            // a user who unpinned the panel yesterday should not have it
+            // resurrected by `pin_by_default`. Only a profile that never chose
+            // one falls back to that preference.
+            let pinned_by_default = settings.pinned.unwrap_or(settings.pin_by_default);
 
             app.manage(AppState {
                 lookup: LookupService::new(db.clone()),
@@ -1003,6 +1053,7 @@ pub fn run_app() {
             tray_menu_state,
             close_tray_menu,
             quit_app,
+            capture_from_tray,
             place_panel,
             place_panel_tray_corner,
             place_panel_center,

@@ -66,6 +66,7 @@ const DEFAULT_SETTINGS: Settings = {
   has_seen_tray_pin_tip: false,
   onboarding_done: true,
   hide_on_blur: true,
+  pinned: null,
 };
 
 export default function App() {
@@ -94,7 +95,9 @@ export default function App() {
     void invoke<Settings>('get_settings')
       .then((loaded) => {
         setSettings(loaded);
-        setPinned(loaded.pin_by_default);
+        // A saved pin, including a saved "off", wins over the preference; only
+        // a profile that never chose one follows `pin_by_default`.
+        setPinned(loaded.pinned ?? loaded.pin_by_default);
         if (!loaded.onboarding_done) {
           setOnboardingReplay(false);
           setView('onboarding');

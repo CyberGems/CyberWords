@@ -138,6 +138,8 @@ export function TrayMenuView({
     >
       {/* Header: identity and version, the same top strip CyberPaste uses. */}
       <div className="flex items-center gap-2 px-2 pb-1.5 pt-1">
+        {/* The app icon, decoded at 512 px and drawn at 16. Keeping it means
+            no second binary to keep in sync with the real icon. */}
         <img src="/icon.png" alt="" className="h-4 w-4 shrink-0 object-contain" />
         <span className="text-[12px] font-semibold">
           Cyber<span className="text-primary">Words</span>
@@ -163,7 +165,9 @@ export function TrayMenuView({
       <MenuRow
         icon={<BookOpen size={14} />}
         label={t('trayMenu.lookup')}
-        onClick={run(() => void invoke('capture_under_cursor').catch(() => {}))}
+        // The backend hides the menu first and captures once the window is
+        // gone: capturing from here would read our own menu surface.
+        onClick={run(() => void invoke('capture_from_tray').catch(() => {}))}
       />
       <MenuRow
         icon={<History size={14} />}
