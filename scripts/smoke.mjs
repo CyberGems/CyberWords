@@ -673,21 +673,20 @@ check('the tray menu is the panel view, not a native menu', () => {
     'the tray menu cannot tell choosing a destination from dismissing it',
   );
 
-  // Every row has to be a real command. The lookup row especially: it used to
-  // call capture_under_cursor and drop the returned word, so clicking it did
-  // nothing. It now goes through capture_from_tray, which hides the menu first,
-  // because the pointer is over the menu when the row is clicked.
-  for (const command of ['capture_from_tray', 'quit_app']) {
-    assert(view.includes(`invoke('${command}'`), `the ${command} row does nothing`);
-  }
+  // Every row has to be a real command, and the menu must not offer a capture
+  // row at all. "Look up the word under the cursor" cannot work from a menu:
+  // the pointer is over the menu while the row is clicked, so the capture would
+  // read our own surface. That row existed in the native menu and was carried
+  // over by mistake; a bare key stroke or the global hotkey is the way in.
   assert(
-    !view.includes("invoke('capture_under_cursor'"),
-    'the lookup row captures while the menu is still on screen',
+    !view.includes('trayMenu.lookup'),
+    'the tray menu offers a capture row that cannot see the user word',
   );
   assert(
-    lib.includes('async fn capture_from_tray') && lib.includes('capture_from_tray,'),
-    'capture_from_tray is missing or unregistered',
+    !lib.includes('capture_from_tray') && !lib.includes('capture_under_cursor'),
+    'a capture command with no menu row is still registered',
   );
+  assert(view.includes("invoke('quit_app'"), 'the quit row does nothing');
   assert(
     lib.includes('async fn quit_app') && lib.includes('quit_app,'),
     'quit_app is missing or unregistered',

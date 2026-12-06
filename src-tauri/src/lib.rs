@@ -152,24 +152,6 @@ async fn save_settings(
     Ok(settings)
 }
 
-/// Capture the word under the pointer and return it with its metadata.
-#[tauri::command]
-async fn capture_under_cursor(state: tauri::State<'_, AppState>) -> Result<capture::Capture> {
-    let (x, y) = capture::cursor_position();
-    let mut captured = capture::capture_at(x, y);
-    if captured.word.is_empty() {
-        return Err(AppError::Invalid("no word under the cursor".into()));
-    }
-    let settings = state.settings_snapshot();
-    captured.process = if captured.process.is_empty() {
-        "unknown".into()
-    } else {
-        captured.process
-    };
-    let _ = settings;
-    Ok(captured)
-}
-
 /// Look up a word. `target` empty means "use the configured target language".
 #[tauri::command]
 async fn lookup_word(
@@ -414,39 +396,6 @@ async fn close_tray_menu(
 #[tauri::command]
 async fn quit_app(app: AppHandle) -> Result<()> {
     app.exit(0);
-    Ok(())
-}
-
-/// Read the word under the pointer for the tray menu's lookup row.
-///
-/// The row cannot capture while the menu is on screen: the pointer is over the
-/// menu, so the capture would read our own surface. The order is therefore
-/// hide, wait for the window to actually leave the screen, then capture and
-/// show the lookup. The wait is a real handoff, not a guess: `is_visible` is
-/// polled until the hide lands, because UIA resolves the element under the
-/// pointer at the moment it runs.
-#[tauri::command]
-async fn capture_from_tray(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<()> {
-    *state.tray_menu_open.lock() = false;
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-        conceal_panel(&window);
-    }
-
-    let handle = app.clone();
-    std::thread::spawn(move || {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(250);
-        while std::time::Instant::now() < deadline {
-            let still_visible = handle
-                .get_webview_window(MAIN_WINDOW)
-                .and_then(|window| window.is_visible().ok())
-                .unwrap_or(false);
-            if !still_visible {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(15));
-        }
-        trigger_capture(&handle);
-    });
     Ok(())
 }
 
@@ -1036,7 +985,6 @@ pub fn run_app() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             save_settings,
-            capture_under_cursor,
             lookup_word,
             translate_term,
             get_history,
@@ -1053,7 +1001,6 @@ pub fn run_app() {
             tray_menu_state,
             close_tray_menu,
             quit_app,
-            capture_from_tray,
             place_panel,
             place_panel_tray_corner,
             place_panel_center,

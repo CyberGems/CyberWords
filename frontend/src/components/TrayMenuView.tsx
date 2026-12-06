@@ -4,7 +4,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import { listen } from '@tauri-apps/api/event';
 import {
-  BookOpen,
   ChevronRight,
   Download,
   History,
@@ -161,13 +160,6 @@ export function TrayMenuView({
         icon={<Search size={14} />}
         label={t('trayMenu.search')}
         onClick={run(() => onNavigate('search'))}
-      />
-      <MenuRow
-        icon={<BookOpen size={14} />}
-        label={t('trayMenu.lookup')}
-        // The backend hides the menu first and captures once the window is
-        // gone: capturing from here would read our own menu surface.
-        onClick={run(() => void invoke('capture_from_tray').catch(() => {}))}
       />
       <MenuRow
         icon={<History size={14} />}
