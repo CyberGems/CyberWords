@@ -79,7 +79,7 @@ export function LookupResult({
   if (loading) {
     return (
       <div className="scroll-area flex items-center justify-center">
-        <span className="text-[12px] text-muted-foreground">{t('common.loading')}</span>
+        <span className="text-[13px] text-muted-foreground">{t('common.loading')}</span>
       </div>
     );
   }
@@ -88,7 +88,7 @@ export function LookupResult({
     return (
       <div className="scroll-area flex flex-col items-center justify-center gap-2 text-center">
         <AlertCircle size={18} className="text-destructive" />
-        <p className="max-w-[260px] text-[12px] leading-snug text-muted-foreground">{error}</p>
+        <p className="max-w-[260px] text-[13px] leading-snug text-muted-foreground">{error}</p>
       </div>
     );
   }
@@ -96,7 +96,7 @@ export function LookupResult({
   if (!entry) {
     return (
       <div className="scroll-area flex items-center justify-center">
-        <p className="max-w-[260px] text-center text-[12px] leading-snug text-muted-foreground">
+        <p className="max-w-[260px] text-center text-[13px] leading-snug text-muted-foreground">
           {t('panel.noDefinitions')}
         </p>
       </div>
@@ -135,7 +135,7 @@ export function LookupResult({
           </div>
           {entry.phonetic && (
             <div className="flex items-center gap-1.5 px-2">
-              <span className="text-[11px] italic text-muted-foreground">{entry.phonetic}</span>
+              <span className="text-[12.5px] italic text-muted-foreground">{entry.phonetic}</span>
               <SpeakButton
                 text={entry.query}
                 language={entry.source_lang}
@@ -168,7 +168,7 @@ export function LookupResult({
                 ))}
               </div>
               {sense.reverse.length > 0 && (
-                <p className="mt-1 truncate text-[10px] text-muted-foreground">
+                <p className="mt-1 truncate text-[12px] text-muted-foreground">
                   {sense.reverse.slice(0, 6).join(' · ')}
                 </p>
               )}
@@ -187,7 +187,7 @@ export function LookupResult({
               .filter((sense) => sense.definition.trim().length > 0)
               .slice(0, 6)
               .map((sense, index) => (
-                <li key={`def-${index}`} className="text-[12px] leading-snug">
+                <li key={`def-${index}`} className="text-[13px] leading-snug">
                   {sense.part_of_speech && (
                     <span className="mr-1 italic text-muted-foreground">
                       {sense.part_of_speech}.
@@ -195,7 +195,7 @@ export function LookupResult({
                   )}
                   <span>{sense.definition}</span>
                   {sense.example && (
-                    <p className="mt-0.5 border-l border-border pl-2 text-[11px] italic text-muted-foreground">
+                    <p className="mt-0.5 border-l border-border pl-2 text-[12.5px] italic text-muted-foreground">
                       {sense.example}
                     </p>
                   )}
@@ -206,7 +206,7 @@ export function LookupResult({
       )}
 
       {!entry.translation && !hasDefinitions && !hasTerms && (
-        <p className="py-4 text-center text-[12px] text-muted-foreground">
+        <p className="py-4 text-center text-[13px] text-muted-foreground">
           {t('panel.noDefinitions')}
         </p>
       )}
@@ -253,13 +253,13 @@ export function LookupResult({
 
       {/* Attribution and provider problems ----------------------------- */}
       {entry.sources.length > 0 && (
-        <p className="pt-1 text-[10px] leading-snug text-muted-foreground">
+        <p className="pt-1 text-[12px] leading-snug text-muted-foreground">
           {t('panel.attribution', { sources: entry.sources.join(', ') })}
         </p>
       )}
 
       {entry.notices.length > 0 && (
-        <details className="text-[10px] text-muted-foreground">
+        <details className="text-[12px] text-muted-foreground">
           <summary className="cursor-pointer select-none">
             {t('panel.providerNotices')} ({entry.notices.length})
           </summary>

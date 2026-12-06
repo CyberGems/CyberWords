@@ -130,12 +130,12 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
 
       <div className="scroll-area space-y-0.5">
         {loading && (
-          <p className="py-6 text-center text-[11px] text-muted-foreground">
+          <p className="py-6 text-center text-[12.5px] text-muted-foreground">
             {t('common.loading')}
           </p>
         )}
         {!loading && visible.length === 0 && (
-          <p className="py-6 text-center text-[11px] text-muted-foreground">{t('history.empty')}</p>
+          <p className="py-6 text-center text-[12.5px] text-muted-foreground">{t('history.empty')}</p>
         )}
         {visible.map((row) => (
           <div key={row.id} className="row-item group">
@@ -145,16 +145,16 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
               onClick={() => onSelect(row.word)}
             >
               <div className="flex items-baseline gap-1.5">
-                <span className="truncate text-[13px] font-medium">{row.word}</span>
-                <span className="shrink-0 text-[10px] uppercase text-muted-foreground">
+                <span className="truncate text-[14px] font-medium">{row.word}</span>
+                <span className="shrink-0 text-[12px] uppercase text-muted-foreground">
                   {row.source_lang}→{row.target_lang}
                 </span>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="truncate text-[11px] text-muted-foreground">
+                <span className="truncate text-[12.5px] text-muted-foreground">
                   {row.translation || '—'}
                 </span>
-                <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                <span className="ml-auto shrink-0 text-[12px] text-muted-foreground">
                   {relativeTime(row.looked_up_at, intlLocale(i18n.language))}
                 </span>
               </div>

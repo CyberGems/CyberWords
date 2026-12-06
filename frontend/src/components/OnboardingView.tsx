@@ -37,7 +37,7 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
           return (
             <div
               key={label}
-              className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors ${
+              className={`flex items-center gap-1.5 text-[12.5px] font-medium transition-colors ${
                 active ? 'text-foreground' : done ? 'text-primary' : 'text-muted-foreground'
               }`}
             >
@@ -56,21 +56,27 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
       <div className="scroll-area flex flex-1 flex-col gap-3 px-4 py-3.5 fade-in">
         {step === 0 && (
           <>
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10">
-              <img src="/icon.png" alt="" className="h-7 w-7 object-contain" draggable={false} />
-            </div>
+            {/* The mark stands on its own. A tinted, bordered box around an
+                icon that already has its own rounded square doubled the frame
+                and made it look boxed-in rather than branded. */}
+            <img
+              src="/icon.png"
+              alt=""
+              className="mx-auto h-11 w-11 rounded-xl object-contain"
+              draggable={false}
+            />
 
             <div className="space-y-1 text-center">
               <h2 className="text-[16px] font-bold tracking-tight text-foreground">
                 {t('onboarding.step1Title')}
               </h2>
-              <p className="mx-auto max-w-[360px] text-[11.5px] leading-relaxed text-muted-foreground">
+              <p className="mx-auto max-w-[360px] text-[13px] leading-relaxed text-muted-foreground">
                 {t('onboarding.step1Sub')}
               </p>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 {t('onboarding.step1Language')}
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -81,7 +87,7 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
                       key={lang.value}
                       type="button"
                       onClick={() => update({ ui_language: lang.value })}
-                      className={`rounded-lg border px-3 py-2 text-[12px] font-semibold transition-colors ${
+                      className={`rounded-lg border px-3 py-2 text-[13px] font-semibold transition-colors ${
                         active
                           ? 'border-primary bg-primary/15 text-foreground'
                           : 'border-border bg-input/70 text-muted-foreground hover:border-primary/50 hover:text-foreground'
@@ -95,7 +101,7 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 {t('onboarding.step1Theme')}
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -112,10 +118,10 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
                           : 'border-border bg-input/70 hover:border-primary/50'
                       }`}
                     >
-                      <span className="text-[12px] font-semibold text-foreground">
+                      <span className="text-[13px] font-semibold text-foreground">
                         {t(`settings.themes.${theme}`)}
                       </span>
-                      <span className="text-[10px] leading-snug text-muted-foreground">
+                      <span className="text-[12px] leading-snug text-muted-foreground">
                         {t(`onboarding.themeDesc.${theme}`)}
                       </span>
                     </button>
@@ -140,20 +146,20 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
               <h2 className="text-[16px] font-bold tracking-tight text-foreground">
                 {t('onboarding.step2Title')}
               </h2>
-              <p className="mx-auto max-w-[360px] text-[11.5px] leading-relaxed text-muted-foreground">
+              <p className="mx-auto max-w-[360px] text-[13px] leading-relaxed text-muted-foreground">
                 {t('onboarding.step2Sub')}
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1">
-                <label className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <label className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   {t('onboarding.step2Source')}
                 </label>
                 <select
                   value={settings.source_language}
                   onChange={(event) => update({ source_language: event.target.value })}
-                  className="w-full rounded-lg border border-border bg-input px-2 py-1.5 text-[12px] outline-none focus:border-primary/60"
+                  className="w-full rounded-lg border border-border bg-input px-2 py-1.5 text-[13px] outline-none focus:border-primary/60"
                 >
                   {SOURCE_LANGUAGES.map((language) => (
                     <option key={language.value} value={language.value}>
@@ -163,13 +169,13 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <label className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   {t('onboarding.step2Target')}
                 </label>
                 <select
                   value={settings.target_language}
                   onChange={(event) => update({ target_language: event.target.value })}
-                  className="w-full rounded-lg border border-border bg-input px-2 py-1.5 text-[12px] outline-none focus:border-primary/60"
+                  className="w-full rounded-lg border border-border bg-input px-2 py-1.5 text-[13px] outline-none focus:border-primary/60"
                 >
                   {TARGET_LANGUAGES.map((language) => (
                     <option key={language.value} value={language.value}>
@@ -181,18 +187,18 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
             </div>
 
             <div className="space-y-1.5 rounded-lg border border-border bg-input/60 p-2.5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 {t('onboarding.step2Shortcuts')}
               </div>
-              <div className="flex items-center justify-between text-[11.5px]">
+              <div className="flex items-center justify-between text-[13px]">
                 <span className="text-foreground">{t('onboarding.step2LookupLabel')}</span>
-                <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[10.5px] font-semibold text-primary">
+                <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[12.5px] font-semibold text-primary">
                   {settings.lookup_shortcut}
                 </kbd>
               </div>
-              <div className="flex items-center justify-between text-[11.5px]">
+              <div className="flex items-center justify-between text-[13px]">
                 <span className="text-foreground">{t('onboarding.step2SearchLabel')}</span>
-                <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[10.5px] font-semibold text-primary">
+                <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[12.5px] font-semibold text-primary">
                   {settings.search_shortcut}
                 </kbd>
               </div>
@@ -216,10 +222,10 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
                 <Check size={11} strokeWidth={2.6} />
               </span>
               <span className="min-w-0">
-                <span className="block text-[12px] font-medium text-foreground">
+                <span className="block text-[13px] font-medium text-foreground">
                   {t('onboarding.step2ClickCapture')}
                 </span>
-                <span className="mt-0.5 block text-[10.5px] leading-snug text-muted-foreground">
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">
                   {t('onboarding.step2ClickCaptureHint')}
                 </span>
               </span>
@@ -237,31 +243,31 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
               <h2 className="text-[16px] font-bold tracking-tight text-foreground">
                 {t('onboarding.step3Title')}
               </h2>
-              <p className="mx-auto max-w-[360px] text-[11.5px] leading-relaxed text-muted-foreground">
+              <p className="mx-auto max-w-[360px] text-[13px] leading-relaxed text-muted-foreground">
                 {t('onboarding.step3Sub')}
               </p>
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[11.5px] text-foreground">
+              <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[13px] text-foreground">
                 <Keyboard size={14} className="mt-0.5 shrink-0 text-primary" />
                 <span>
                   {t('onboarding.step3TipCursor', { shortcut: settings.lookup_shortcut })}
                 </span>
               </div>
-              <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[11.5px] text-foreground">
+              <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[13px] text-foreground">
                 <Search size={14} className="mt-0.5 shrink-0 text-primary" />
                 <span>
                   {t('onboarding.step3TipSearch', { shortcut: settings.search_shortcut })}
                 </span>
               </div>
-              <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[11.5px] text-foreground">
+              <div className="flex items-start gap-2.5 rounded-lg border border-border bg-input/60 px-3 py-2 text-[13px] text-foreground">
                 <Monitor size={14} className="mt-0.5 shrink-0 text-primary" />
                 <span>{t('onboarding.step3TipTray')}</span>
               </div>
             </div>
 
-            <p className="mt-auto text-center text-[10.5px] text-muted-foreground">
+            <p className="mt-auto text-center text-[12.5px] text-muted-foreground">
               <Globe size={11} className="mr-1 inline align-[-2px]" />
               {t('onboarding.step3Hint')}
             </p>
@@ -274,7 +280,7 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
         <button
           type="button"
           onClick={onFinish}
-          className="rounded-lg px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+          className="rounded-lg px-2 py-1 text-[12.5px] text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
         >
           {t('onboarding.skip')}
         </button>

@@ -31,7 +31,7 @@ export function TintPicker({ settings, onChange }: TintPickerProps) {
 
   return (
     <div className="space-y-1">
-      <div className="text-[12px]">{t('settings.accentTint')}</div>
+      <div className="text-[13px]">{t('settings.accentTint')}</div>
       <div
         className="flex flex-wrap gap-1.5"
         role="radiogroup"

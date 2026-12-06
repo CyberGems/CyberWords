@@ -32,7 +32,7 @@ const isWindows = navigator.userAgent.includes('Windows');
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+      <h3 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
         {title}
       </h3>
       <div className="space-y-2">{children}</div>
@@ -60,9 +60,9 @@ function Toggle({
         onChange={(event) => onChange(event.target.checked)}
       />
       <span className="min-w-0">
-        <span className="block text-[12px] leading-snug">{label}</span>
+        <span className="block text-[13px] leading-snug">{label}</span>
         {hint && (
-          <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground">
+          <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
             {hint}
           </span>
         )}
@@ -95,7 +95,7 @@ function ShortcutField({
 
   return (
     <div className="space-y-1">
-      <div className="text-[12px] leading-snug">{label}</div>
+      <div className="text-[13px] leading-snug">{label}</div>
       <input
         ref={inputRef}
         type="text"
@@ -116,9 +116,9 @@ function ShortcutField({
         }}
         onContextMenu={onContextMenu}
         onChange={(event) => handleChange(event as React.ChangeEvent<HTMLInputElement>)}
-        className="w-full cursor-pointer rounded-lg border border-border bg-input px-2 py-1 text-[12px] tabular-nums outline-none focus:border-primary/60"
+        className="w-full cursor-pointer rounded-lg border border-border bg-input px-2 py-1 text-[13px] tabular-nums outline-none focus:border-primary/60"
       />
-      {hint && <p className="text-[10px] leading-snug text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[12px] leading-snug text-muted-foreground">{hint}</p>}
       <ContextMenu position={menuPos} options={options} onClose={closeMenu} />
     </div>
   );
@@ -174,11 +174,11 @@ export function SettingsView({
         {/* The interface language comes first: it is the setting a new user is
             most likely to reach for, and it changes every other label here. */}
         <div className="space-y-1">
-          <div className="text-[12px]">{t('settings.uiLanguage')}</div>
+          <div className="text-[13px]">{t('settings.uiLanguage')}</div>
           <select
             value={settings.ui_language}
             onChange={(event) => update({ ui_language: event.target.value })}
-            className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
+            className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[13px] outline-none focus:border-primary/60"
           >
             {LANGUAGE_OPTIONS.map((language) => (
               <option key={language.value} value={language.value}>
@@ -189,14 +189,14 @@ export function SettingsView({
         </div>
 
         <div className="space-y-1">
-          <div className="text-[12px]">{t('settings.theme')}</div>
+          <div className="text-[13px]">{t('settings.theme')}</div>
           <div className="flex gap-1">
             {THEMES.map((theme) => (
               <button
                 key={theme}
                 type="button"
                 onClick={() => update({ theme })}
-                className={`flex-1 rounded-lg border px-1.5 py-1 text-[11px] transition-colors ${
+                className={`flex-1 rounded-lg border px-1.5 py-1 text-[12.5px] transition-colors ${
                   settings.theme === theme
                     ? 'border-primary/60 bg-primary/15 text-primary'
                     : 'border-border hover:bg-accent/60'
@@ -216,11 +216,11 @@ export function SettingsView({
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <div className="text-[12px]">{t('panel.sourceLanguage')}</div>
+            <div className="text-[13px]">{t('panel.sourceLanguage')}</div>
             <select
               value={settings.source_language}
               onChange={(event) => update({ source_language: event.target.value })}
-              className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
+              className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[13px] outline-none focus:border-primary/60"
             >
               <option value="auto">{t('panel.autoDetect')}</option>
               {SOURCE_LANGUAGES.map((language) => (
@@ -231,11 +231,11 @@ export function SettingsView({
             </select>
           </div>
           <div className="space-y-1">
-            <div className="text-[12px]">{t('settings.targetLanguage')}</div>
+            <div className="text-[13px]">{t('settings.targetLanguage')}</div>
             <select
               value={settings.target_language}
               onChange={(event) => update({ target_language: event.target.value })}
-              className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
+              className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[13px] outline-none focus:border-primary/60"
             >
               {SOURCE_LANGUAGES.filter((language) => language.value !== 'auto').map((language) => (
                 <option key={language.value} value={language.value}>
@@ -275,14 +275,14 @@ export function SettingsView({
         />
         {settings.shift_click_enabled && (
           <div className="flex items-center gap-2 pl-6">
-            <span className="text-[11px] text-muted-foreground">{t('settings.modifier')}</span>
+            <span className="text-[12.5px] text-muted-foreground">{t('settings.modifier')}</span>
             <div className="flex gap-1">
               {MODIFIERS.map((modifier) => (
                 <button
                   key={modifier}
                   type="button"
                   onClick={() => update({ shift_click_modifier: modifier })}
-                  className={`rounded-md border px-1.5 py-0.5 text-[10px] transition-colors ${
+                  className={`rounded-md border px-1.5 py-0.5 text-[12px] transition-colors ${
                     settings.shift_click_modifier === modifier
                       ? 'border-primary/60 bg-primary/15 text-primary'
                       : 'border-border hover:bg-accent/60'
@@ -296,14 +296,14 @@ export function SettingsView({
         )}
         {settings.shift_click_enabled && (
           <div className="flex items-center gap-2 pl-6">
-            <span className="text-[11px] text-muted-foreground">{t('settings.clickButton')}</span>
+            <span className="text-[12.5px] text-muted-foreground">{t('settings.clickButton')}</span>
             <div className="flex gap-1">
               {CLICK_BUTTONS.map((button) => (
                 <button
                   key={button}
                   type="button"
                   onClick={() => update({ shift_click_button: button })}
-                  className={`rounded-md border px-1.5 py-0.5 text-[10px] transition-colors ${
+                  className={`rounded-md border px-1.5 py-0.5 text-[12px] transition-colors ${
                     settings.shift_click_button === button
                       ? 'border-primary/60 bg-primary/15 text-primary'
                       : 'border-border hover:bg-accent/60'
@@ -316,12 +316,12 @@ export function SettingsView({
           </div>
         )}
         {settings.shift_click_enabled && (
-          <p className="pl-6 text-[10px] leading-snug text-muted-foreground">
+          <p className="pl-6 text-[12px] leading-snug text-muted-foreground">
             {t('settings.clickCost')}
           </p>
         )}
         {settings.shift_click_enabled && !isWindows && (
-          <p className="pl-6 text-[10px] leading-snug text-destructive">
+          <p className="pl-6 text-[12px] leading-snug text-destructive">
             {t('settings.shiftClickUnavailable')}
           </p>
         )}
@@ -347,7 +347,7 @@ export function SettingsView({
       <div className="divider" />
 
       <Section title={t('settings.sections.providers')}>
-        <p className="px-1 text-[10px] leading-snug text-muted-foreground">
+        <p className="px-1 text-[12px] leading-snug text-muted-foreground">
           {t('settings.providersIntro')}
         </p>
         <Toggle
@@ -368,7 +368,7 @@ export function SettingsView({
               value={settings.mymemory_email}
               onChange={(next) => update({ mymemory_email: next })}
               placeholder={t('settings.mymemoryEmail')}
-              className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[12px] outline-none focus:border-primary/60"
+              className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[13px] outline-none focus:border-primary/60"
             />
           </div>
         )}
@@ -390,7 +390,7 @@ export function SettingsView({
 
       <Section title={t('settings.sections.data')}>
         <div className="flex items-center gap-2">
-          <span className="text-[12px]">{t('settings.historyLimit')}</span>
+          <span className="text-[13px]">{t('settings.historyLimit')}</span>
           <input
             type="number"
             min={50}
@@ -398,23 +398,23 @@ export function SettingsView({
             step={50}
             value={settings.history_limit}
             onChange={(event) => update({ history_limit: Number(event.target.value) || 500 })}
-            className="w-20 rounded-lg border border-border bg-input px-2 py-0.5 text-[12px] outline-none focus:border-primary/60"
+            className="w-20 rounded-lg border border-border bg-input px-2 py-0.5 text-[13px] outline-none focus:border-primary/60"
           />
         </div>
         <button
           type="button"
           onClick={() => void clearCache()}
-          className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
+          className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[12.5px] transition-colors hover:bg-accent/60"
         >
           {cacheCleared ? <Check size={11} /> : <Trash2 size={11} />}
           {cacheCleared ? t('settings.cacheCleared') : t('settings.clearCache')}
         </button>
         <div className="space-y-1">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <div className="text-[12px] uppercase tracking-wide text-muted-foreground">
             {t('settings.profilePath')}
           </div>
           <div className="flex items-center gap-1">
-            <code className="min-w-0 flex-1 truncate rounded-md bg-input px-1.5 py-1 text-[10px]">
+            <code className="min-w-0 flex-1 truncate rounded-md bg-input px-1.5 py-1 text-[12px]">
               {profilePath || '—'}
             </code>
             <Tooltip label={t('settings.copyPath')}>
@@ -435,10 +435,10 @@ export function SettingsView({
 
       <Section title={t('settings.sections.about')}>
         <div className="space-y-1 px-1">
-          <p className="text-[10px] leading-snug text-muted-foreground">
+          <p className="text-[12px] leading-snug text-muted-foreground">
             CyberWords · {t('settings.license')} · {t('settings.madeBy')}
           </p>
-          <p className="text-[10px] tabular-nums text-muted-foreground">
+          <p className="text-[12px] tabular-nums text-muted-foreground">
             {t('settings.version', { version: appVersion || '—' })}
           </p>
         </div>
@@ -452,7 +452,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={onCheckUpdates}
-            className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
+            className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[12.5px] transition-colors hover:bg-accent/60"
           >
             <RefreshCw size={11} />
             {t('settings.checkNow')}
@@ -460,7 +460,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={onShowOnboarding}
-            className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
+            className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[12.5px] transition-colors hover:bg-accent/60"
           >
             <BookOpen size={11} />
             {t('settings.showOnboarding')}

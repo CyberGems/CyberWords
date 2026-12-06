@@ -141,10 +141,10 @@ export function TrayMenuView({
             tiny "S" in it: at 16 px that reads as a smudge, which looks like a
             broken image rather than a logo. The header already spells the name,
             so the readable text carries the identity instead. */}
-        <span className="text-[12px] font-semibold">
+        <span className="text-[13px] font-semibold">
           Cyber<span className="text-primary">Words</span>
         </span>
-        <span className="text-[10px] text-muted-foreground">
+        <span className="text-[12px] text-muted-foreground">
           v{state?.version ?? '…'}
         </span>
         {state?.update_version && (
@@ -241,9 +241,9 @@ function MenuRow({
     >
       <span className="tray-menu-row-icon">{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col items-start">
-        <span className="truncate text-[12px]">{label}</span>
+        <span className="truncate text-[13px]">{label}</span>
         {description && (
-          <span className="truncate text-[10px] text-muted-foreground">{description}</span>
+          <span className="truncate text-[12px] text-muted-foreground">{description}</span>
         )}
       </span>
       <ChevronRight size={12} className="shrink-0 text-muted-foreground/60" />

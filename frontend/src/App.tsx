@@ -474,7 +474,7 @@ export default function App() {
             <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
               <h1 className="word-heading">{entry.query}</h1>
               {entry.phonetic && (
-                <span className="truncate text-[10px] text-muted-foreground">{entry.phonetic}</span>
+                <span className="truncate text-[12px] text-muted-foreground">{entry.phonetic}</span>
               )}
               <span className="lang-chip ml-auto shrink-0">
                 {langLabel(entry.source_lang)} → {langLabel(entry.target_lang)}
@@ -483,7 +483,7 @@ export default function App() {
           ) : view === 'lookup' ? (
             <h1 className="word-heading flex-1">{query}</h1>
           ) : (
-            <h1 className="flex-1 truncate text-[12px] font-medium text-muted-foreground">
+            <h1 className="flex-1 truncate text-[13px] font-medium text-muted-foreground">
               {headerTitle}
             </h1>
           )}
@@ -643,11 +643,11 @@ export default function App() {
       {view === 'search' && (
         <div className="scroll-area flex flex-col items-center justify-center gap-3 text-center">
           <BookOpen size={22} className="text-muted-foreground/50" />
-          <p className="max-w-[280px] text-[11px] leading-relaxed text-muted-foreground">
+          <p className="max-w-[280px] text-[12.5px] leading-relaxed text-muted-foreground">
             {t('panel.noWordHint', { shortcut: settings.lookup_shortcut })}
           </p>
           {captureInfo && (
-            <p className="text-[10px] text-muted-foreground/60">
+            <p className="text-[12px] text-muted-foreground/60">
               {t('panel.listenSource', {
                 method: captureInfo.source.toUpperCase(),
                 ms: captureInfo.elapsed_ms,

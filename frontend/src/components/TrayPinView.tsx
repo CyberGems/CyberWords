@@ -79,7 +79,7 @@ export function TrayPinView({
         </Tooltip>
       </div>
 
-      <p className="text-[12.5px] leading-[18px] text-muted-foreground">
+      <p className="text-[13.5px] leading-[18px] text-muted-foreground">
         {t('trayPin.bodyPrefix')}{' '}
         <span
           className="inline-flex h-[17px] w-[17px] items-center justify-center rounded border border-border bg-secondary align-[-3px] text-foreground"

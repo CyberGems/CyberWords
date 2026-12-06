@@ -149,11 +149,11 @@ export function UpdateView({ onClose }: UpdateViewProps) {
             <>
               {/* A failed check must never read as "up to date": the portable
                   build and a network error both land here. */}
-              <p className="text-[10px] leading-snug text-destructive">{error}</p>
+              <p className="text-[12px] leading-snug text-destructive">{error}</p>
               <button
                 type="button"
                 onClick={() => void check()}
-                className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
+                className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[12.5px] transition-colors hover:bg-accent/60"
               >
                 <RefreshCw size={11} />
                 {t('common.retry')}
@@ -162,11 +162,11 @@ export function UpdateView({ onClose }: UpdateViewProps) {
           ) : (
             <>
               <ShieldCheck size={20} className="text-muted-foreground/50" />
-              <p className="text-[11px] text-muted-foreground">{t('update.upToDate')}</p>
+              <p className="text-[12.5px] text-muted-foreground">{t('update.upToDate')}</p>
               <button
                 type="button"
                 onClick={() => void check()}
-                className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[11px] transition-colors hover:bg-accent/60"
+                className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[12.5px] transition-colors hover:bg-accent/60"
               >
                 <RefreshCw size={11} />
                 {t('update.checkAgain')}
@@ -177,21 +177,21 @@ export function UpdateView({ onClose }: UpdateViewProps) {
       )}
 
       {!version && !checked && (
-        <p className="text-[11px] text-muted-foreground">{t('update.checking')}</p>
+        <p className="text-[12.5px] text-muted-foreground">{t('update.checking')}</p>
       )}
 
       {version && (
         <>
-          <p className="text-[12px] leading-snug">{t('update.available')}</p>
+          <p className="text-[13px] leading-snug">{t('update.available')}</p>
 
           {notes.length > 0 && (
             <div className="space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+              <div className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 {t('update.notes')}
               </div>
               <ul className="space-y-1">
                 {notes.map((note) => (
-                  <li key={note} className="flex gap-1.5 text-[11px] leading-snug">
+                  <li key={note} className="flex gap-1.5 text-[12.5px] leading-snug">
                     <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary/70" />
                     <span className="min-w-0 flex-1 break-words">{note}</span>
                   </li>
@@ -211,7 +211,7 @@ export function UpdateView({ onClose }: UpdateViewProps) {
               >
                 <div className="update-progress-bar" style={{ width: `${percent ?? 8}%` }} />
               </div>
-              <div className="flex justify-between text-[10px] text-muted-foreground">
+              <div className="flex justify-between text-[12px] text-muted-foreground">
                 <span>{status?.cancelling ? t('update.cancelling') : t('update.downloading')}</span>
                 {percent !== null && <span className="tabular-nums">{percent}%</span>}
               </div>
@@ -219,10 +219,10 @@ export function UpdateView({ onClose }: UpdateViewProps) {
           )}
 
           {phase === 'installing' && (
-            <p className="text-[11px] text-muted-foreground">{t('update.installing')}</p>
+            <p className="text-[12.5px] text-muted-foreground">{t('update.installing')}</p>
           )}
 
-          {error && <p className="text-[10px] leading-snug text-destructive">{error}</p>}
+          {error && <p className="text-[12px] leading-snug text-destructive">{error}</p>}
 
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             {phase === 'available' && !status?.failed && (
