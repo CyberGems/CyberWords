@@ -13,12 +13,7 @@ interface TrayPinViewProps {
   onResize?: (height: number) => void;
 }
 
-export function TrayPinView({
-  automatic,
-  onDismiss,
-  onOpenSettings,
-  onResize,
-}: TrayPinViewProps) {
+export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: TrayPinViewProps) {
   const { t, i18n } = useTranslation();
   const [dontShow, setDontShow] = useState(automatic);
   const contentRef = useRef<HTMLDivElement>(null);

@@ -51,7 +51,7 @@ export function TintPicker({ settings, onChange }: TintPickerProps) {
               disabled={disabled}
               onClick={() => onChange({ accent_tint: tint.id as TintId })}
               className={`h-6 w-6 rounded-full border transition-transform ${
-                selected ? 'ring-2 ring-offset-1 ring-offset-card ring-foreground/60' : ''
+                selected ? 'ring-2 ring-foreground/60 ring-offset-1 ring-offset-card' : ''
               } ${disabled ? 'cursor-not-allowed opacity-40' : 'hover:scale-110'}`}
               style={{ backgroundColor: settleSwatch(tint, settings.theme) }}
             />

@@ -338,7 +338,8 @@ export default function App() {
         }
         if (chord === TITLEBAR_HOTKEYS.back) {
           event.preventDefault();
-          if (view !== 'tray-pin' && view !== 'tray-menu' && view !== 'onboarding') setView('search');
+          if (view !== 'tray-pin' && view !== 'tray-menu' && view !== 'onboarding')
+            setView('search');
           return;
         }
         if (chord === TITLEBAR_HOTKEYS.close) {
@@ -458,13 +459,13 @@ export default function App() {
       {!isTraySurface && (
         <header className="panel-header" data-tauri-drag-region="deep">
           {showBack && (
-              <Tooltip label={t('common.back')} shortcut={TITLEBAR_HOTKEYS.back}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => setView('search')}
-                  aria-label={t('common.back')}
-                >
+            <Tooltip label={t('common.back')} shortcut={TITLEBAR_HOTKEYS.back}>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setView('search')}
+                aria-label={t('common.back')}
+              >
                 <ArrowLeft size={13} />
               </button>
             </Tooltip>
@@ -498,7 +499,7 @@ export default function App() {
               >
                 <button
                   type="button"
-                  className={`icon-button${pinned ? ' is-active' : ''}`}
+                  className={`icon-button${pinned ? 'is-active' : ''}`}
                   onClick={() => void togglePin()}
                   aria-label={pinned ? t('panel.unpin') : t('panel.pin')}
                   aria-pressed={pinned}

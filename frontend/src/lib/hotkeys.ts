@@ -45,4 +45,3 @@ export function chordFromEvent(event: KeyboardEvent): string | null {
   const key = named[name] ?? (name.length === 1 ? name.toUpperCase() : name);
   return `Alt+${key}`;
 }
-

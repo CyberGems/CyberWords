@@ -144,9 +144,7 @@ export function TrayMenuView({
         <span className="text-[13px] font-semibold">
           Cyber<span className="text-primary">Words</span>
         </span>
-        <span className="text-[12px] text-muted-foreground">
-          v{state?.version ?? '…'}
-        </span>
+        <span className="text-[12px] text-muted-foreground">v{state?.version ?? '…'}</span>
         {state?.update_version && (
           <span
             className="ml-auto h-1.5 w-1.5 rounded-full bg-primary"
@@ -201,11 +199,7 @@ export function TrayMenuView({
 
       <div className="divider" />
 
-      <MenuRow
-        icon={<X size={14} />}
-        label={t('trayMenu.close')}
-        onClick={run(onClose)}
-      />
+      <MenuRow icon={<X size={14} />} label={t('trayMenu.close')} onClick={run(onClose)} />
       <MenuRow
         icon={<Power size={14} />}
         label={t('trayMenu.quit')}
@@ -237,7 +231,7 @@ function MenuRow({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`tray-menu-row${active ? ' is-active' : ''}${danger ? ' is-danger' : ''}`}
+      className={`tray-menu-row${active ? 'is-active' : ''}${danger ? 'is-danger' : ''}`}
     >
       <span className="tray-menu-row-icon">{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col items-start">

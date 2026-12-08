@@ -245,7 +245,6 @@ export function SettingsView({
             </select>
           </div>
         </div>
-
       </Section>
 
       <div className="divider" />

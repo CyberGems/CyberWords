@@ -135,7 +135,9 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
           </p>
         )}
         {!loading && visible.length === 0 && (
-          <p className="py-6 text-center text-[12.5px] text-muted-foreground">{t('history.empty')}</p>
+          <p className="py-6 text-center text-[12.5px] text-muted-foreground">
+            {t('history.empty')}
+          </p>
         )}
         {visible.map((row) => (
           <div key={row.id} className="row-item group">

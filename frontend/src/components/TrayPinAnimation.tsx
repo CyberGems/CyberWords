@@ -35,7 +35,6 @@ export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProp
       </div>
 
       <div className="cw-tray-pin-taskbar">
-
         <span className="cw-tray-pin-chevron">
           <svg viewBox="0 0 12 12">
             <path

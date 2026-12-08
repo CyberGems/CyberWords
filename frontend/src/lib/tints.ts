@@ -109,7 +109,7 @@ export function tintFaceOf(theme: string, systemIsDark: boolean): 'cyberwords' |
  */
 export function tintVars(
   id: unknown,
-  face: 'cyberwords' | 'gray' | 'light',
+  face: 'cyberwords' | 'gray' | 'light'
 ): Record<string, string> | null {
   if (face === 'gray') return null;
   const colors = getTint(id)[face];
