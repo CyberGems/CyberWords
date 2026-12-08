@@ -1,8 +1,10 @@
 # AI Disclosure
 
-CyberWords does not use artificial intelligence to answer lookups.
+CyberWords does not run a language model of its own.
 
-Definitions, translations, synonyms and antonyms come from public linguistic services, not from a language model:
+Definitions, synonyms and antonyms come from public linguistic services. Translations come from Google Translate, a machine-translation service, with MyMemory as fallback. Every one of them returns text produced elsewhere; CyberWords does not generate or rewrite it.
+
+The services behind an answer are:
 
 - Google Translate's `gtx` client endpoint
 - MyMemory
@@ -18,7 +20,7 @@ A dictionary entry is a citation: a person wrote it and a publisher stands behin
 
 ## Where a provider does use AI
 
-Google's translation endpoint may return machine-generated text, which is what any translation service does. It is labelled as an unofficial source in Settings and can be disabled; MyMemory then handles translation alone. CyberWords itself makes no AI calls and holds no model credentials.
+Google's translation endpoint may return machine-generated text, which is what any translation service does. It is labelled as an unofficial source in Settings and can be disabled; MyMemory then handles translation alone. CyberWords makes no model calls of its own and holds no model credentials.
 
 ## No generated code in the shipped app
 

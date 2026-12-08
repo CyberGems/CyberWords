@@ -12,7 +12,17 @@ Solo la palabra o frase que consultas, y solo a los servicios que responden:
 - Wiktionary (`*.wiktionary.org`) para otros idiomas
 - Datamuse (`api.datamuse.com`) para sinónimos y antónimos
 
-Esas peticiones llevan el texto de la consulta y el User-Agent propio de la app. Cada servicio aplica su propia política de privacidad; CyberWords no añade identificadores propios. Puedes desactivar cualquier fuente en Ajustes, y mientras esté desactivada no se hace ninguna petición.
+Esas peticiones llevan el texto de la consulta y el User-Agent propio de la app. Cada servicio aplica su propia política de privacidad. Puedes desactivar cualquier fuente en Ajustes, y mientras esté desactivada no se le hace ninguna petición.
+
+Si introduces un correo para elevar la cuota de MyMemory, esa dirección se envía a MyMemory con cada traducción de respaldo, como parámetro `de`. Si dejas el campo vacío, no se envía ninguna dirección.
+
+### Pronunciación
+
+El botón del altavoz pide un MP3 a `translate.googleapis.com/translate_tts`. Solo ocurre cuando lo pulsas, y sigue el interruptor de Google Translate: con esa fuente desactivada, la pronunciación usa una voz instalada de Windows y no se hace ninguna petición.
+
+## Comprobación de actualizaciones
+
+Unos tres segundos después del arranque, CyberWords lee un manifiesto firmado en `raw.githubusercontent.com/CyberGems/CyberWords/updater/latest.json`. La petición no lleva el texto de tus consultas ni ningún identificador tuyo; GitHub ve tu dirección IP y el User-Agent de la app. Puedes desactivarla en Ajustes → Acerca de. Las versiones portables no comprueban nada automáticamente.
 
 ## Qué se queda en tu equipo
 

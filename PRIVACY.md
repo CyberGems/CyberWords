@@ -12,7 +12,17 @@ Only the word or phrase you look up, and only to the services that answer it:
 - Wiktionary (`*.wiktionary.org`) for other languages
 - Datamuse (`api.datamuse.com`) for synonyms and antonyms
 
-Those requests carry the query text and the app's own User-Agent. Each service applies its own privacy policy; CyberWords does not add identifiers of its own. You can disable any source in Settings, and nothing is requested while a source is off.
+Those requests carry the query text and the app's own User-Agent. Each service applies its own privacy policy. You can disable any source in Settings, and nothing is requested from a source while it is off.
+
+If you enter an email address to raise the MyMemory quota, that address is sent to MyMemory with each fallback translation, as the `de` parameter. Leave the field empty and no address is sent.
+
+### Pronunciation
+
+The speaker button requests an MP3 from `translate.googleapis.com/translate_tts`. It happens only when you press it, and it follows the Google Translate switch: with that source off, pronunciation uses an installed Windows voice and no request is made.
+
+## Update checks
+
+About three seconds after startup, CyberWords reads a signed update manifest from `raw.githubusercontent.com/CyberGems/CyberWords/updater/latest.json`. The request carries no lookup text and no identifier of yours; GitHub sees your IP address and the app's User-Agent. Turn it off in Settings → About. Portable builds do not check automatically.
 
 ## What stays on your machine
 

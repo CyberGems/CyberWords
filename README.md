@@ -16,7 +16,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-2563EB?style=flat-square" alt="Windows 10 and 11" />
   <img src="https://img.shields.io/badge/Framework-Tauri%202.x-334155?style=flat-square&logo=tauri&logoColor=white" alt="Framework: Tauri 2" />
-  <img src="https://img.shields.io/badge/License-GPL--3.0-334155?style=flat-square" alt="License: GPL-3.0" />
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-334155?style=flat-square" alt="License: GPL-3.0-only" />
   <a href="https://github.com/CyberGems/CyberWords/wiki"><img src="https://img.shields.io/badge/Wiki-Documentation-334155?style=flat-square&logo=gitbook&logoColor=white" alt="Wiki" /></a>
   <a href="https://github.com/CyberGems/CyberWords/blob/master/CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-475569?style=flat-square" alt="Changelog" /></a>
 </p>
@@ -65,7 +65,7 @@ Point at a word in any Windows application, press a shortcut, and get its defini
 
 *Free and open source (GPLv3): no ads, no analytics and no cloud collection. Automatic update checks only contact GitHub, and lookups go only to the source that answers them.*
 
-- **Privacy:** see [PRIVACY.md](PRIVACY.md). Only the word you look up leaves your machine, and only to the service chosen for that answer.
+- **Privacy:** see [PRIVACY.md](PRIVACY.md). Only the word you look up leaves your machine, and only to the service chosen for that answer. The automatic update check and the pronunciation request are described there too.
 
 > 🌐 The interface supports multiple languages. See [Languages and localization](https://github.com/CyberGems/CyberWords/wiki/Languages-and-Localization) for the current list and how to switch.
 
@@ -75,7 +75,7 @@ Point at a word in any Windows application, press a shortcut, and get its defini
 
 ## 🖼️ Screenshots
 
-See the full screenshot gallery on [cybergems.org](https://cybergems.org/apps/cyberwords#screenshots).
+Screenshots are not published yet. Until they are, the [wiki](https://github.com/CyberGems/CyberWords/wiki) describes the panel and the dictionary card in detail.
 
 ---
 
@@ -101,7 +101,7 @@ Windows exposes text through several unrelated mechanisms, and no single one cov
 
 The panel is borderless, always on top, placed next to the cursor on the monitor it is on, and flipped when it would overflow that monitor's work area. It never steals focus from the app you were reading. When the source app supports accessible text ranges, the captured word stays highlighted there while the panel is open.
 
-Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. This is opt-in (**Alt** is the default) because the app consumes that click: with Ctrl selected, Ctrl+Click no longer opens a link in a new tab. Unmodified clicks are never touched, and a drag is ignored.
+Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. The gesture is off by default; once you enable it, **Alt** is the default modifier, because Ctrl+Click and Shift+Click already mean something in browsers and editors. With Ctrl selected, Ctrl+Click no longer opens a link in a new tab. Unmodified clicks are never touched, and a drag is ignored.
 
 ### Answers
 
@@ -142,7 +142,7 @@ Download `CyberWords_{version}_x64-setup.exe` from the [release list](https://gi
 
 1. Download and run the installer.
 2. Start CyberWords from the Start menu; it stays in the system tray.
-3. Point at a word in any application and press `Ctrl+Shift+D`.
+3. Point at a word in any application and press `Alt+Shift+D`.
 
 This release targets **Windows 10 and Windows 11, 64-bit**, with the WebView2 runtime (included in both by default).
 
@@ -157,7 +157,7 @@ The installer is not Authenticode-signed, so Windows may show a SmartScreen warn
 <details>
 <summary><strong>See how to run the installer (step by step)</strong></summary>
 
-1. Run `CyberWords_0.1.0_x64-setup.exe`. Windows may show the blue "Windows protected your PC" dialog.
+1. Run the setup file you downloaded, for example `CyberWords_<version>_x64-setup.exe`. Windows may show the blue "Windows protected your PC" dialog.
 2. Click the small **More info** link; the expanded dialog shows the installer name.
 3. Click **Run anyway**. The installer starts normally.
 
@@ -171,7 +171,7 @@ You can verify the file independently: compare its SHA-256 with the release, sca
 
 CyberWords starts in the system tray; no main window opens on launch.
 
-1. Point at a word in the app you are reading and press `Ctrl+Shift+D` to open the panel beside the pointer.
+1. Point at a word in the app you are reading and press `Alt+Shift+D` to open the panel beside the pointer.
 2. Type a word in the panel's search field when capture is not available, and choose the target language there.
 3. Open **History** to revisit or save a lookup, or **Settings** to change languages, sources, shortcuts and the theme.
 
@@ -260,13 +260,13 @@ Found a wording issue or a better translation? Open a pull request against one l
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+Shift+D` | Look up the word under the cursor |
-| `Ctrl+Shift+F` | Open the search panel |
-| `Ctrl` / `Alt` / `Shift` + click | Look up a word on click (opt-in, Alt by default) |
+| `Alt+Shift+D` | Look up the word under the cursor |
+| `Alt+Shift+F` | Open the search panel |
+| `Ctrl` / `Alt` / `Shift` + click | Look up a word on click (off by default, Alt as the default modifier) |
 | `Alt+P` / `Alt+H` / `Alt+S` | Pin the panel, open history, open settings |
 | `Alt+B` / `Alt+W` | Back to search, close the panel |
 
-Both global shortcuts are configurable in Settings, and the app refuses to save a combination another application already holds. The `Alt` chords work while the panel has focus, and each header tooltip shows its own. See [Keyboard Shortcuts](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts) for the complete reference.
+Both global shortcuts are configurable in Settings. If Windows refuses a combination because another application already holds it, the app keeps running, but that shortcut will not fire until you choose a different one. The `Alt` chords work while the panel has focus, and each header tooltip shows its own. See [Keyboard Shortcuts](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts) for the complete reference.
 
 ---
 
@@ -326,7 +326,7 @@ Enjoying **CyberWords**? Leave a ⭐ on GitHub to support development and help o
 
 ## 📄 License
 
-CyberWords is distributed under the terms of the GNU General Public License v3.0. See [LICENSE](LICENSE) for the full license text.
+CyberWords is distributed under the terms of the GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE) for the full license text.
 
 This project uses AI coding assistants. See [AI disclosure](AI-DISCLOSURE.md).
 

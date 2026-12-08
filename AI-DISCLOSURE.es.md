@@ -1,8 +1,10 @@
 # Divulgación de IA
 
-CyberWords no usa inteligencia artificial para responder consultas.
+CyberWords no ejecuta un modelo de lenguaje propio.
 
-Las definiciones, traducciones, sinónimos y antónimos vienen de servicios lingüísticos públicos, no de un modelo de lenguaje:
+Las definiciones, los sinónimos y los antónimos vienen de servicios lingüísticos públicos. Las traducciones vienen de Google Translate, un servicio de traducción automática, con MyMemory como respaldo. Todos ellos devuelven texto producido fuera; CyberWords no lo genera ni lo reescribe.
+
+Los servicios que hay detrás de una respuesta son:
 
 - El endpoint `gtx` de Google Translate
 - MyMemory
@@ -18,7 +20,7 @@ Una entrada de diccionario es una cita: alguien la escribió y un editor la resp
 
 ## Dónde sí hay IA de un proveedor
 
-El endpoint de traducción de Google puede devolver texto generado automáticamente, que es lo que hace cualquier servicio de traducción. Está etiquetado como fuente no oficial en Ajustes y se puede desactivar; entonces MyMemory se encarga solo de la traducción. CyberWords no hace llamadas de IA ni guarda credenciales de ningún modelo.
+El endpoint de traducción de Google puede devolver texto generado automáticamente, que es lo que hace cualquier servicio de traducción. Está etiquetado como fuente no oficial en Ajustes y se puede desactivar; entonces MyMemory se encarga solo de la traducción. CyberWords no hace llamadas a modelos propios ni guarda credenciales de ningún modelo.
 
 ## Sin código generado en la app distribuida
 

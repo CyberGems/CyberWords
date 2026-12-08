@@ -16,7 +16,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Plataforma-Windows%2010%2F11-2563EB?style=flat-square" alt="Windows 10 y 11" />
   <img src="https://img.shields.io/badge/Framework-Tauri%202.x-334155?style=flat-square&logo=tauri&logoColor=white" alt="Framework: Tauri 2" />
-  <img src="https://img.shields.io/badge/Licencia-GPL--3.0-334155?style=flat-square" alt="Licencia: GPL-3.0" />
+  <img src="https://img.shields.io/badge/Licencia-GPL--3.0--only-334155?style=flat-square" alt="Licencia: GPL-3.0-only" />
   <a href="https://github.com/CyberGems/CyberWords/wiki/Home-es"><img src="https://img.shields.io/badge/Wiki-Documentación-334155?style=flat-square&logo=gitbook&logoColor=white" alt="Wiki" /></a>
   <a href="https://github.com/CyberGems/CyberWords/blob/master/CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-475569?style=flat-square" alt="Registro de cambios" /></a>
 </p>
@@ -65,7 +65,7 @@ Apunta a una palabra en cualquier aplicación de Windows, pulsa un atajo y obté
 
 *Libre y de código abierto (GPLv3): sin anuncios, sin analítica y sin recogida de datos en la nube. La comprobación automática de actualizaciones solo contacta con GitHub, y cada consulta llega únicamente al servicio que la responde.*
 
-- **Privacidad:** consulta [PRIVACY.es.md](PRIVACY.es.md). Solo la palabra que buscas sale de tu equipo, y solo hacia el servicio elegido para esa respuesta.
+- **Privacidad:** consulta [PRIVACY.es.md](PRIVACY.es.md). Solo la palabra que buscas sale de tu equipo, y solo hacia el servicio elegido para esa respuesta. La comprobación automática de actualizaciones y la petición de pronunciación también se describen ahí.
 
 > 🌐 La interfaz admite varios idiomas. Consulta [Idiomas y localización](https://github.com/CyberGems/CyberWords/wiki/Languages-and-Localization-es) para ver la lista actual y cómo cambiarlos.
 
@@ -75,7 +75,7 @@ Apunta a una palabra en cualquier aplicación de Windows, pulsa un atajo y obté
 
 ## 🖼️ Capturas
 
-Consulta la galería completa de capturas en [cybergems.org](https://cybergems.org/es/apps/cyberwords#capturas).
+Todavía no hay capturas publicadas. Mientras tanto, la [wiki](https://github.com/CyberGems/CyberWords/wiki/Home-es) describe el panel y la ficha de diccionario en detalle.
 
 ---
 
@@ -101,7 +101,7 @@ Windows expone texto mediante mecanismos que no tienen relación entre sí, y ni
 
 El panel no tiene bordes, está siempre visible, se coloca junto al cursor en el monitor donde este se encuentra y se voltea si se saldría del área de trabajo. Nunca roba el foco a la aplicación que estabas leyendo. Cuando la app de origen soporta rangos de texto accesibles, la palabra capturada queda resaltada allí mientras el panel está abierto.
 
-Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía Babylon. Es opcional (**Alt** es el valor por defecto) porque la app consume ese clic: con Ctrl seleccionado, Ctrl+clic ya no abre un enlace en pestaña nueva. Los clics sin modificador no se tocan y un arrastre se ignora.
+Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía Babylon. El gesto viene desactivado; al activarlo, **Alt** es el modificador por defecto, porque Ctrl+clic y Shift+clic ya significan algo en navegadores y editores. Con Ctrl seleccionado, Ctrl+clic ya no abre un enlace en pestaña nueva. Los clics sin modificador no se tocan y un arrastre se ignora.
 
 ### Respuestas
 
@@ -142,7 +142,7 @@ Descarga `CyberWords_{version}_x64-setup.exe` desde la [lista de versiones](http
 
 1. Descarga y ejecuta el instalador.
 2. Inicia CyberWords desde el menú Inicio; se queda en la bandeja del sistema.
-3. Apunta a una palabra en cualquier aplicación y pulsa `Ctrl+Shift+D`.
+3. Apunta a una palabra en cualquier aplicación y pulsa `Alt+Shift+D`.
 
 Esta versión es para **Windows 10 y Windows 11 de 64 bits**, con el runtime WebView2 (incluido en ambos por defecto).
 
@@ -157,7 +157,7 @@ El instalador no está firmado con Authenticode, así que Windows puede mostrar 
 <details>
 <summary><strong>Consulta cómo ejecutar el instalador (paso a paso)</strong></summary>
 
-1. Ejecuta `CyberWords_0.1.0_x64-setup.exe`. Windows puede mostrar el diálogo azul «Windows protegió tu PC».
+1. Ejecuta el archivo de instalación que descargaste, por ejemplo `CyberWords_<version>_x64-setup.exe`. Windows puede mostrar el diálogo azul «Windows protegió tu PC».
 2. Pulsa el pequeño enlace **Más información**; el diálogo ampliado muestra el nombre del instalador.
 3. Pulsa **Ejecutar de todos modos**. El instalador empieza normalmente.
 
@@ -171,7 +171,7 @@ Puedes verificar el archivo por tu cuenta: compara su SHA-256 con el de la versi
 
 CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar.
 
-1. Apunta a una palabra en la app que estás leyendo y pulsa `Ctrl+Shift+D` para abrir el panel junto al puntero.
+1. Apunta a una palabra en la app que estás leyendo y pulsa `Alt+Shift+D` para abrir el panel junto al puntero.
 2. Escribe una palabra en el campo de búsqueda del panel cuando la captura no esté disponible, y elige allí el idioma de destino.
 3. Abre **Historial** para revisar o guardar una consulta, o **Ajustes** para cambiar idiomas, fuentes, atajos y tema.
 
@@ -260,13 +260,13 @@ La interfaz React se comunica con el núcleo Rust mediante comandos Tauri. Los a
 
 | Atajo | Acción |
 |---|---|
-| `Ctrl+Shift+D` | Buscar la palabra bajo el cursor |
-| `Ctrl+Shift+F` | Abrir el panel de búsqueda |
-| `Ctrl` / `Alt` / `Shift` + clic | Buscar una palabra al hacer clic (opcional, Alt por defecto) |
+| `Alt+Shift+D` | Buscar la palabra bajo el cursor |
+| `Alt+Shift+F` | Abrir el panel de búsqueda |
+| `Ctrl` / `Alt` / `Shift` + clic | Buscar una palabra al hacer clic (desactivado por defecto, Alt como modificador por defecto) |
 | `Alt+P` / `Alt+H` / `Alt+S` | Fijar el panel, abrir el historial, abrir los ajustes |
 | `Alt+B` / `Alt+W` | Volver a la búsqueda, cerrar el panel |
 
-Los dos atajos globales se configuran en Ajustes y la app se niega a guardar una combinación que otra aplicación ya ocupe. Los atajos con `Alt` funcionan mientras el panel tiene el foco, y cada tooltip de la cabecera muestra el suyo. Consulta [Atajos de teclado](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts-es) para la referencia completa.
+Los dos atajos globales se configuran en Ajustes. Si Windows rechaza una combinación porque otra aplicación ya la ocupa, la app sigue funcionando, pero ese atajo no se activará hasta que elijas otra. Los atajos con `Alt` funcionan mientras el panel tiene el foco, y cada tooltip de la cabecera muestra el suyo. Consulta [Atajos de teclado](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts-es) para la referencia completa.
 
 ---
 
@@ -326,7 +326,7 @@ Los dos atajos globales se configuran en Ajustes y la app se niega a guardar una
 
 ## 📄 Licencia
 
-CyberWords se distribuye bajo los términos de la GNU General Public License v3.0. Consulta [LICENSE](LICENSE) para el texto completo.
+CyberWords se distribuye bajo los términos de la GNU General Public License v3.0 únicamente (GPL-3.0-only). Consulta [LICENSE](LICENSE) para el texto completo.
 
 Este proyecto usa asistentes de programación con IA. Consulta la [declaración de IA](AI-DISCLOSURE.es.md).
 
