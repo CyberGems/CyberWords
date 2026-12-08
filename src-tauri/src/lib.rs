@@ -269,30 +269,42 @@ async fn open_taskbar_settings() -> Result<()> {
 /// Speak `text` in `language`. Tries the online voice first because it sounds
 /// better and matches the target accent, then falls back to an installed
 /// system voice so pronunciation still works offline.
+///
+/// The Google source switch governs every request to that endpoint, audio
+/// included: with it off, pronunciation goes straight to the system voice.
 #[tauri::command]
-async fn pronounce(text: String, language: String) -> Result<pronounce::Pronunciation> {
-    match pronounce::fetch_audio(&text, &language).await {
-        Ok(bytes) => {
-            // Playback blocks until the clip ends, so keep it off the runtime.
-            std::thread::spawn(move || {
-                if let Err(error) = pronounce::play_mp3(bytes) {
-                    log::warn!("pronunciation playback failed: {error}");
-                }
-            });
-            Ok(pronounce::Pronunciation {
-                source: pronounce::PronounceSource::Online,
-                language,
-            })
-        }
-        Err(error) => {
-            log::warn!("online pronunciation unavailable ({error}); using the system voice");
-            pronounce::speak_system(&text, &language)?;
-            Ok(pronounce::Pronunciation {
-                source: pronounce::PronounceSource::System,
-                language,
-            })
+async fn pronounce(
+    state: tauri::State<'_, AppState>,
+    text: String,
+    language: String,
+) -> Result<pronounce::Pronunciation> {
+    let online_enabled = state.settings.lock().use_google_translate;
+
+    if online_enabled {
+        match pronounce::fetch_audio(&text, &language).await {
+            Ok(bytes) => {
+                // Playback blocks until the clip ends, so keep it off the runtime.
+                std::thread::spawn(move || {
+                    if let Err(error) = pronounce::play_mp3(bytes) {
+                        log::warn!("pronunciation playback failed: {error}");
+                    }
+                });
+                return Ok(pronounce::Pronunciation {
+                    source: pronounce::PronounceSource::Online,
+                    language,
+                });
+            }
+            Err(error) => {
+                log::warn!("online pronunciation unavailable ({error}); using the system voice");
+            }
         }
     }
+
+    pronounce::speak_system(&text, &language)?;
+    Ok(pronounce::Pronunciation {
+        source: pronounce::PronounceSource::System,
+        language,
+    })
 }
 
 /// Highlight the captured word in its source application, when that app
