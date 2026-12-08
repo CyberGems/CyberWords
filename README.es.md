@@ -109,7 +109,7 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 - Sinónimos y antónimos como chips clicables; un clic copia el término.
 - Transcripción fonética y pronunciación, primero con Google Translate TTS y con las voces del sistema de Windows como respaldo sin conexión.
 - Campo de búsqueda para las palabras que no se pueden capturar de la app de origen.
-- Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con temas CyberWords, Gris y Claro más Sistema.
+- Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con 3 temas (CyberWords, Gris y Claro) más Sistema.
 - Siete tintes de acento (cian, verde azulado, azul, violeta, verde, ámbar y rosa) para los temas CyberWords y Claro. El tema Gris se mantiene plateado por diseño.
 
 ### Fuentes
