@@ -63,7 +63,7 @@
 
 Point at a word in any Windows application, press a shortcut, and get its definition, translation, synonyms and antonyms in a small panel next to the pointer. CyberWords is a lightweight desktop dictionary and translator with no account, no telemetry and no bundled word lists to update: it asks free public services and caches the answers locally. Built with **Tauri 2** and **React**.
 
-*Free and open source (GPLv3): no ads, no analytics and no cloud collection. Automatic update checks only contact GitHub, and lookups go only to the source that answers them.*
+*Free and open source (GPL-3.0-only): no ads, no analytics and no cloud collection. Automatic update checks only contact GitHub, and lookups go only to the source that answers them.*
 
 - **Privacy:** see [PRIVACY.md](PRIVACY.md). Only the word you look up leaves your machine, and only to the service chosen for that answer. The automatic update check and the pronunciation request are described there too.
 
