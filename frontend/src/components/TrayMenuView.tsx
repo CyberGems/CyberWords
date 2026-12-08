@@ -231,7 +231,7 @@ function MenuRow({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`tray-menu-row${active ? 'is-active' : ''}${danger ? 'is-danger' : ''}`}
+      className={['tray-menu-row', active ? 'is-active' : '', danger ? 'is-danger' : ''].join(' ')}
     >
       <span className="tray-menu-row-icon">{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col items-start">

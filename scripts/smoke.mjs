@@ -550,7 +550,7 @@ check('the pin is offered on every panel view', () => {
     'the pin button is not in the header for every other view',
   );
   assert(
-    app.includes("' is-active'"),
+    app.includes('icon-button is-active'),
     'the active class is concatenated without a separating space',
   );
 });

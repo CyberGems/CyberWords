@@ -499,7 +499,7 @@ export default function App() {
               >
                 <button
                   type="button"
-                  className={`icon-button${pinned ? 'is-active' : ''}`}
+                  className={pinned ? 'icon-button is-active' : 'icon-button'}
                   onClick={() => void togglePin()}
                   aria-label={pinned ? t('panel.unpin') : t('panel.pin')}
                   aria-pressed={pinned}
