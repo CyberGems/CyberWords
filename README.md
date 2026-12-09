@@ -111,6 +111,7 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 - Search field for words that cannot be captured from the source app.
 - Interface in six languages (English, Spanish, German, French, Italian and Brazilian Portuguese), with 3 themes (CyberWords, Gray and Light) plus System.
 - Seven accent tints (cyan, teal, blue, violet, green, amber and rose) for the CyberWords and Light themes. The Gray theme stays silver by design.
+- A three-step first-run guide for the interface language, theme, tint, languages, shortcuts and click capture, reopenable from About.
 
 ### Sources
 
@@ -142,7 +143,8 @@ Download `CyberWords_{version}_x64-setup.exe` from the [release list](https://gi
 
 1. Download and run the installer.
 2. Start CyberWords from the Start menu; it stays in the system tray.
-3. Point at a word in any application and press `Alt+Shift+D`.
+3. Complete the three-step first-run guide, or reopen it later from About.
+4. Point at a word in any application and press `Alt+Shift+D`.
 
 This release targets **Windows 10 and Windows 11, 64-bit**, with the WebView2 runtime (included in both by default).
 
@@ -169,7 +171,7 @@ You can verify the file independently: compare its SHA-256 with the release, sca
 
 ## 🧭 Using the App
 
-CyberWords starts in the system tray; no main window opens on launch.
+CyberWords starts in the system tray; no main window opens on launch. Clicking the tray icon opens the menu inside the panel, with search, history, settings, a pin toggle and the update notice.
 
 1. Point at a word in the app you are reading and press `Alt+Shift+D` to open the panel beside the pointer.
 2. Type a word in the panel's search field when capture is not available, and choose the target language there.

@@ -111,6 +111,7 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 - Campo de búsqueda para las palabras que no se pueden capturar de la app de origen.
 - Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con 3 temas (CyberWords, Gris y Claro) más Sistema.
 - Siete tintes de acento (cian, verde azulado, azul, violeta, verde, ámbar y rosa) para los temas CyberWords y Claro. El tema Gris se mantiene plateado por diseño.
+- Guía de primer arranque en tres pasos para el idioma de interfaz, el tema, el tinte, los idiomas, los atajos y la captura con clic, reabrible desde Acerca de.
 
 ### Fuentes
 
@@ -142,7 +143,8 @@ Descarga `CyberWords_{version}_x64-setup.exe` desde la [lista de versiones](http
 
 1. Descarga y ejecuta el instalador.
 2. Inicia CyberWords desde el menú Inicio; se queda en la bandeja del sistema.
-3. Apunta a una palabra en cualquier aplicación y pulsa `Alt+Shift+D`.
+3. Completa la guía de primer arranque en tres pasos, o reábrela después desde Acerca de.
+4. Apunta a una palabra en cualquier aplicación y pulsa `Alt+Shift+D`.
 
 Esta versión es para **Windows 10 y Windows 11 de 64 bits**, con el runtime WebView2 (incluido en ambos por defecto).
 
@@ -169,7 +171,7 @@ Puedes verificar el archivo por tu cuenta: compara su SHA-256 con el de la versi
 
 ## 🧭 Cómo usar la app
 
-CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar.
+CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar. Al hacer clic en el icono de la bandeja se abre el menú dentro del panel, con búsqueda, historial, ajustes, control de fijado y aviso de actualización.
 
 1. Apunta a una palabra en la app que estás leyendo y pulsa `Alt+Shift+D` para abrir el panel junto al puntero.
 2. Escribe una palabra en el campo de búsqueda del panel cuando la captura no esté disponible, y elige allí el idioma de destino.

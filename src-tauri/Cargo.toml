@@ -1,6 +1,6 @@
 [package]
 name = "CyberWords"
-version = "0.1.0"
+version = "0.2.0"
 default-run = "CyberWords"
 description = "Instant dictionary and translator for the word under your cursor"
 authors = ["CyberGems"]

@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-Adds instant lookup of the word under the cursor in any Windows application, with a dictionary card, translations, synonyms, definitions, examples and pronunciation, plus local history, a 30-day cache, three themes and a six-language interface.
+Adds six interface languages, a first-run guide, a localized tray menu with working search and update notices, seven accent tints, larger type, suite shortcut defaults and refreshed branding.
 <!-- changelog-summary:end -->
 
 > **New to CyberWords?** A lightweight Windows dictionary and translator that reads the word under your pointer and answers in a panel next to it.
@@ -18,23 +18,23 @@ Adds instant lookup of the word under the cursor in any Windows application, wit
 
 ### ✨ Key Features & Highlights
 
-- **Look up any word in place**: Point at a word in any application and press the shortcut; the panel opens next to the cursor without stealing focus.
-- **Three capture routes**: Read text through UI Automation, classic Win32 edit controls and MSAA, so browsers, Office, Electron apps and older dialogs all work.
-- **A complete dictionary card**: See the part of speech, candidate translations, reverse translations, definitions and examples in one place.
-- **Several sources in one answer**: Combine Datamuse synonyms and antonyms, Free Dictionary and Wiktionary definitions, and Google Translate with MyMemory as fallback.
-- **Pronunciation**: Listen to the selected word without leaving the panel.
-- **History and saved words**: Search everything you looked up before and keep the words you want to revisit.
-- **A 30-day local cache**: Repeat lookups answer instantly and stay readable when a free provider is down.
-- **Three themes plus System**: Pick the CyberWords, Gray or Light theme, in English, Spanish, German, French, Italian or Brazilian Portuguese.
-- **Per-source control**: Enable or disable each provider in Settings, with the unofficial Google endpoint labelled as such.
-- **Portable build**: Run the app from a folder with its data beside the executable, no installation required.
+- **A guided first run**: Choose the interface language, theme, accent tint, source and target languages, shortcuts and click capture in three steps. Reopen the guide from About.
+- **Six languages everywhere**: The interface, tray menu and installer selector speak English, Spanish, German, French, Italian and Brazilian Portuguese, with system language detection.
+- **Tray menu rebuilt**: Open search, history and settings, pin the panel, see a real update notice and reach the Windows 10 tray icon list.
+- **Accent tints**: Seven tints paint the CyberWords and Light faces. Gray stays silver and System follows Windows.
+- **Pinning that sticks**: Animated first-run pin help, a tighter pin popup and a state that is remembered between restarts.
+- **Keyboard-first controls**: Every titlebar button has a shortcut, and lookup and search use the suite defaults.
+- **Pronunciation follows your sources**: Turning Google Translate off switches audio to installed Windows voices without a network request.
+- **Clearer interface**: Larger type, stronger secondary-text contrast on dark and light faces, and cleaner hover and spacing states.
+- **Refreshed identity**: The full-resolution CyberGems mark appears in the UI, with only the icon sets this app actually builds.
+- **Donate your way**: PayPal plus cryptocurrency addresses and QR codes, including Dogecoin.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
 
 ### 🚀 Novedades de esta versión
 
-Añade búsqueda instantánea de la palabra bajo el cursor en cualquier aplicación de Windows, con ficha de diccionario, traducciones, sinónimos, definiciones, ejemplos y pronunciación, además de historial local, caché de 30 días, tres temas y una interfaz en seis idiomas.
+Añade seis idiomas de interfaz, guía de primer arranque, menú de bandeja localizado con búsqueda y avisos de actualización, siete tintes de acento, tipografía más grande, atajos del conjunto y marca renovada.
 
 > **¿Nuevo en CyberWords?** Un diccionario y traductor ligero para Windows que lee la palabra bajo el puntero y responde en un panel junto a ella.
 
@@ -42,16 +42,16 @@ Añade búsqueda instantánea de la palabra bajo el cursor en cualquier aplicaci
 
 ### ✨ Novedades destacadas
 
-- **Consulta cualquier palabra sin salir de la app**: Apunta a una palabra en cualquier aplicación y pulsa el atajo; el panel se abre junto al cursor sin robar el foco.
-- **Tres rutas de captura**: Lee el texto mediante UI Automation, controles edit clásicos de Win32 y MSAA, así que funcionan navegadores, Office, apps Electron y diálogos antiguos.
-- **Ficha de diccionario completa**: Consulta la categoría gramatical, traducciones candidatas, traducciones inversas, definiciones y ejemplos en un mismo sitio.
-- **Varias fuentes en una respuesta**: Combina sinónimos y antónimos de Datamuse, definiciones de Free Dictionary y Wiktionary, y traducción de Google con MyMemory como respaldo.
-- **Pronunciación**: Escucha la palabra seleccionada sin salir del panel.
-- **Historial y palabras guardadas**: Busca todo lo que consultaste antes y conserva las palabras que quieras repasar.
-- **Caché local de 30 días**: Las consultas repetidas responden al instante y siguen legibles cuando un proveedor gratuito falla.
-- **Tres temas más Sistema**: Elige el tema CyberWords, Gris o Claro, en inglés, español, alemán, francés, italiano o portugués de Brasil.
-- **Control por fuente**: Activa o desactiva cada proveedor en Ajustes, con el endpoint no oficial de Google etiquetado como tal.
-- **Versión portable**: Ejecuta la app desde una carpeta con sus datos junto al ejecutable, sin instalación.
+- **Guía de primer arranque**: Elige idioma de interfaz, tema, tinte de acento, idiomas de origen y destino, atajos y captura con clic en tres pasos. Puedes volver a abrirla desde Acerca de.
+- **Seis idiomas en todas partes**: La interfaz, el menú de bandeja y el selector del instalador hablan inglés, español, alemán, francés, italiano y portugués de Brasil, con detección del idioma del sistema.
+- **Menú de bandeja rehecho**: Abre búsqueda, historial y ajustes, fija el panel, consulta un aviso real de actualización y accede a la lista de iconos de bandeja de Windows 10.
+- **Tintes de acento**: Siete tintes colorean las caras CyberWords y Claro. Gris sigue plateado y Sistema sigue a Windows.
+- **Fijado que se recuerda**: Ayuda animada la primera vez, desplegable de fijado más ajustado y estado guardado entre reinicios.
+- **Controles por teclado**: Cada botón de la barra de título tiene atajo, y búsqueda y captura usan los valores del conjunto.
+- **Pronunciación según tus fuentes**: Al desactivar Google Translate el audio usa voces instaladas de Windows sin petición de red.
+- **Interfaz más clara**: Tipografía más grande, mejor contraste del texto secundario en caras oscuras y claras, y estados de hover y espaciado más limpios.
+- **Identidad renovada**: La marca CyberGems a resolución completa aparece en la interfaz, con solo los iconos que esta app compila.
+- **Donaciones a tu manera**: PayPal y direcciones y códigos QR de criptomonedas, incluido Dogecoin.
 
 ### ℹ️ Antes de instalar
 
