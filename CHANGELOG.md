@@ -2,7 +2,7 @@
 
 All notable changes to CyberWords. English and Spanish entries cover the same changes.
 
-## [0.2.0] - 2026-12-09
+## [0.2.1] - 2026-12-09
 
 ### 🇺🇸 English
 
