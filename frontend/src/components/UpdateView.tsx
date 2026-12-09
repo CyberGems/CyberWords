@@ -28,16 +28,17 @@ interface UpdateViewProps {
 }
 
 /**
- * Pulls the first few user-facing bullets out of the release body. The body is
- * the whole release page, so it is cut before the Spanish mirror and stripped
- * of the markdown that a panel this small cannot render.
+ * Pulls every user-facing bullet out of the release body. The body is the whole
+ * release page, so it is cut before the Spanish mirror and before the
+ * install/downloads sections, which are page chrome rather than changelog text.
  */
-function highlights(body: string | undefined, limit = 5): string[] {
+function highlights(body: string | undefined): string[] {
   if (!body) return [];
   const english = body
     .split('<details>')[0]
     .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<[^>]+>/g, '');
+    .replace(/<[^>]+>/g, '')
+    .split(/^#{2,6}[^\S\r\n]+[^\r\n]*(?:before you install|antes de instalar|downloads|descargas|virustotal|checksums|sumas de verificaci)/im)[0];
   const out: string[] = [];
   for (const raw of english.split(/\r?\n/)) {
     const line = raw.trim();
@@ -48,9 +49,8 @@ function highlights(body: string | undefined, limit = 5): string[] {
       .replace(/`([^`]+)`/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .trim();
-    if (!text || text.length > 200) continue;
+    if (!text) continue;
     out.push(text);
-    if (out.length === limit) break;
   }
   return out;
 }
