@@ -111,7 +111,7 @@ pub struct TrayStrings {
 }
 
 impl TrayStrings {
-    /// Label for a pending update, e.g. "Update to v0.2.0".
+    /// Label for a pending update, e.g. "Update to vX.Y.Z".
     pub fn update_label(&self, version: &str) -> String {
         self.update_to_version.replace("{{version}}", version)
     }
