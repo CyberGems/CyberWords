@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import { listen } from '@tauri-apps/api/event';
 import {
+  ArrowDown,
   ChevronRight,
   Download,
   History,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 
 import type { TrayMenuState } from '../types';
+import { Tooltip } from './Tooltip';
 
 interface TrayMenuViewProps {
   /** Leaves the menu and shows where the action sent the user. */
@@ -146,10 +148,23 @@ export function TrayMenuView({
         </span>
         <span className="text-[12px] text-muted-foreground">v{state?.version ?? '…'}</span>
         {state?.update_version && (
-          <span
-            className="ml-auto h-1.5 w-1.5 rounded-full bg-primary"
-            aria-label={t('trayMenu.updateAvailable', { version: state.update_version })}
-          />
+          // The suite notice control, not a dot: the same arrow as the titlebars,
+          // one action, and the version in the tooltip and the accessible name.
+          <Tooltip label={t('trayMenu.updateAvailable', { version: state.update_version })}>
+            <button
+              type="button"
+              onClick={run(() => onNavigate('update'))}
+              aria-label={t('trayMenu.updateAvailable', { version: state.update_version })}
+              className="group ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            >
+              <ArrowDown
+                size={14}
+                strokeWidth={2.4}
+                aria-hidden="true"
+                className="transition-transform duration-200 motion-safe:group-hover:scale-110 motion-safe:group-focus-visible:scale-110"
+              />
+            </button>
+          </Tooltip>
         )}
       </div>
 
