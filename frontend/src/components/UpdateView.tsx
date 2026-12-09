@@ -38,7 +38,9 @@ function highlights(body: string | undefined): string[] {
     .split('<details>')[0]
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<[^>]+>/g, '')
-    .split(/^#{2,6}[^\S\r\n]+[^\r\n]*(?:before you install|antes de instalar|downloads|descargas|virustotal|checksums|sumas de verificaci)/im)[0];
+    .split(
+      /^#{2,6}[^\S\r\n]+[^\r\n]*(?:before you install|antes de instalar|downloads|descargas|virustotal|checksums|sumas de verificaci)/im
+    )[0];
   const out: string[] = [];
   for (const raw of english.split(/\r?\n/)) {
     const line = raw.trim();
