@@ -16,7 +16,8 @@
     "i18n:sync": "node scripts/sync-languages.mjs",
     "inspect": "node scripts/inspect.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "lint:hooks": "eslint frontend/src --max-warnings 0"
+    "lint:hooks": "eslint frontend/src --max-warnings 0",
+    "lint:compiler": "node scripts/lint-compiler.mjs frontend/src"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4",
