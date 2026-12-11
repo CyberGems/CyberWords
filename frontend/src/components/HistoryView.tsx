@@ -48,7 +48,22 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
   };
 
   useEffect(() => {
-    void load('');
+    // The initial spinner is already on, and the state updates land in the
+    // promise callbacks instead of synchronously inside the effect.
+    let cancelled = false;
+    invoke<HistoryRow[]>('get_history', { query: '', limit: 300 })
+      .then((result) => {
+        if (!cancelled) setRows(result);
+      })
+      .catch(() => {
+        if (!cancelled) setRows([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

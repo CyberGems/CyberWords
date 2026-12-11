@@ -97,9 +97,21 @@ export function Tooltip({
     [disabled, label, delay, clearTimer, id]
   );
 
+  // A disabled tooltip is not rendered: reset its state during render (the
+  // documented alternative to an effect) and only clear the pending timer in
+  // an effect, where touching a ref is allowed.
+  const [wasDisabled, setWasDisabled] = useState(disabled);
+  if (wasDisabled !== disabled) {
+    setWasDisabled(disabled);
+    if (disabled) {
+      setVisible(false);
+      setPos(null);
+    }
+  }
+
   useEffect(() => {
-    if (disabled) hide();
-  }, [disabled, hide]);
+    if (disabled) clearTimer();
+  }, [disabled, clearTimer]);
 
   useEffect(() => {
     const onActive = (event: Event) => {

@@ -182,37 +182,42 @@ export default function App() {
   // A hotkey can fire before this webview attaches its listeners. The backend
   // holds the capture for exactly that case, so ask once on mount and whenever
   // the panel is reopened in lookup mode.
-  const drainPendingCapture = useCallback(async () => {
-    try {
-      const pending = await invoke<Capture | null>('take_pending_capture');
-      if (pending && pending.word) acceptCapture(pending);
-    } catch {
-      /* no pending capture, or the command is unavailable */
-    }
+  // The state updates land in the promise callbacks, not synchronously in
+  // the effect that drains these queues.
+  const drainPendingCapture = useCallback(() => {
+    invoke<Capture | null>('take_pending_capture')
+      .then((pending) => {
+        if (pending && pending.word) acceptCapture(pending);
+      })
+      .catch(() => {
+        /* no pending capture, or the command is unavailable */
+      });
   }, [acceptCapture]);
 
-  const drainPendingTrayPin = useCallback(async () => {
-    try {
-      const pending = await invoke<boolean | null>('take_pending_tray_pin');
-      if (typeof pending === 'boolean') {
-        setTrayPinAutomatic(pending);
-        setView('tray-pin');
-      }
-    } catch {
-      /* no pending tray pin prompt, or command unavailable */
-    }
+  const drainPendingTrayPin = useCallback(() => {
+    invoke<boolean | null>('take_pending_tray_pin')
+      .then((pending) => {
+        if (typeof pending === 'boolean') {
+          setTrayPinAutomatic(pending);
+          setView('tray-pin');
+        }
+      })
+      .catch(() => {
+        /* no pending tray pin prompt, or command unavailable */
+      });
   }, []);
 
-  const drainPendingOnboarding = useCallback(async () => {
-    try {
-      const pending = await invoke<boolean>('take_pending_onboarding');
-      if (pending) {
-        setOnboardingReplay(false);
-        setView('onboarding');
-      }
-    } catch {
-      /* no pending onboarding */
-    }
+  const drainPendingOnboarding = useCallback(() => {
+    invoke<boolean>('take_pending_onboarding')
+      .then((pending) => {
+        if (pending) {
+          setOnboardingReplay(false);
+          setView('onboarding');
+        }
+      })
+      .catch(() => {
+        /* no pending onboarding */
+      });
   }, []);
 
   useEffect(() => {

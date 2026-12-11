@@ -24,17 +24,20 @@ interface ContextMenuProps {
  */
 export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [adjusted, setAdjusted] = useState<{ x: number; y: number } | null>(null);
+  // Tagged with the position it was measured for: a stale measure never shows
+  // on the next open, so the effect does not have to reset it.
+  const [adjusted, setAdjusted] = useState<{
+    x: number;
+    y: number;
+    for: ContextMenuProps['position'];
+  } | null>(null);
 
   // Flip the menu when it would overflow the panel, which is small.
   useEffect(() => {
-    if (!position) {
-      setAdjusted(null);
-      return;
-    }
+    if (!position) return;
     const node = menuRef.current;
     if (!node) {
-      setAdjusted(position);
+      setAdjusted({ ...position, for: position });
       return;
     }
     const rect = node.getBoundingClientRect();
@@ -43,6 +46,7 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
     setAdjusted({
       x: Math.max(6, Math.min(position.x, maxX)),
       y: Math.max(6, Math.min(position.y, maxY)),
+      for: position,
     });
   }, [position, options.length]);
 
@@ -66,13 +70,14 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
     };
   }, [position, onClose]);
 
-  if (!position || !adjusted) return null;
+  const visible = position && adjusted?.for === position ? adjusted : null;
+  if (!position || !visible) return null;
 
   return (
     <div
       ref={menuRef}
       className="context-menu"
-      style={{ left: adjusted.x, top: adjusted.y }}
+      style={{ left: visible.x, top: visible.y }}
       role="menu"
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -103,6 +108,10 @@ interface SelectionSnapshot {
   end: number;
   selected: string;
   current: string;
+  // Captured when the menu opens: the menu closes after every action, so the
+  // render never has to read the history ref.
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 interface HistoryState {
@@ -210,7 +219,15 @@ export function useTextFieldContextMenu(
       const current = element?.value ?? value;
       const start = element?.selectionStart ?? 0;
       const end = element?.selectionEnd ?? 0;
-      setSnapshot({ start, end, selected: current.slice(start, end), current });
+      const history = historyRef.current;
+      setSnapshot({
+        start,
+        end,
+        selected: current.slice(start, end),
+        current,
+        canUndo: history.index > 0,
+        canRedo: history.index < history.stack.length - 1,
+      });
       clipboardTextRef.current = null;
       setClipboardAvailable(false);
       setMenuPos({ x: event.clientX, y: event.clientY });
@@ -236,11 +253,8 @@ export function useTextFieldContextMenu(
 
   const options: ContextMenuOption[] = (() => {
     if (!snapshot) return [];
-    const { start, end, selected, current } = snapshot;
+    const { start, end, selected, current, canUndo, canRedo } = snapshot;
     const hasSelection = end > start;
-    const history = historyRef.current;
-    const canUndo = history.index > 0;
-    const canRedo = history.index < history.stack.length - 1;
 
     return [
       {
@@ -250,6 +264,7 @@ export function useTextFieldContextMenu(
         disabled: !canUndo,
         onClick: () => {
           if (!canUndo) return;
+          const history = historyRef.current;
           history.index -= 1;
           const previous = history.stack[history.index];
           commit(previous, false);
@@ -263,6 +278,7 @@ export function useTextFieldContextMenu(
         disabled: !canRedo,
         onClick: () => {
           if (!canRedo) return;
+          const history = historyRef.current;
           history.index += 1;
           const next = history.stack[history.index];
           commit(next, false);
