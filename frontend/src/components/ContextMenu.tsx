@@ -26,7 +26,11 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   // Tagged with the position it was measured for: a stale measure never shows
   // on the next open, so the effect does not have to reset it.
-  const [adjusted, setAdjusted] = useState<{ x: number; y: number; for: ContextMenuProps['position'] } | null>(null);
+  const [adjusted, setAdjusted] = useState<{
+    x: number;
+    y: number;
+    for: ContextMenuProps['position'];
+  } | null>(null);
 
   // Flip the menu when it would overflow the panel, which is small.
   useEffect(() => {
