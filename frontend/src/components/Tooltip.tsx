@@ -176,6 +176,10 @@ export function Tooltip({
   if (disabled) return children;
 
   const child = children as ReactElement<Record<string, unknown>>;
+  // The compiler's refs rule flags cloneElement and child.props (React 19
+  // treats refs as props), so this file keeps one finding under
+  // `npm run lint:compiler`. The clone is deliberate: the child keeps its own
+  // element so flex layouts are preserved.
   const anchor = cloneElement(child, {
     ref: (node: HTMLElement | null) => {
       anchorRef.current = node;
