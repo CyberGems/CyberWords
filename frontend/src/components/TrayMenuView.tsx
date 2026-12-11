@@ -56,29 +56,29 @@ export function TrayMenuView({
   const contentRef = useRef<HTMLDivElement>(null);
   const lastHeightRef = useRef(0);
 
-  const loadState = useCallback(async () => {
-    try {
-      setState(await invoke<TrayMenuState>('tray_menu_state'));
-    } catch {
-      // The command is unavailable (a stale binary); the version row then
-      // simply shows the app version the frontend can read on its own.
-      try {
-        const version = await getVersion();
-        setState({
-          version,
-          update_version: null,
-          pinned,
-          hide_on_blur: true,
-          language: '',
-        });
-      } catch {
-        setState(null);
-      }
-    }
+  const loadState = useCallback(() => {
+    invoke<TrayMenuState>('tray_menu_state')
+      .then(setState)
+      .catch(async () => {
+        // The command is unavailable (a stale binary); the version row then
+        // simply shows the app version the frontend can read on its own.
+        try {
+          const version = await getVersion();
+          setState({
+            version,
+            update_version: null,
+            pinned,
+            hide_on_blur: true,
+            language: '',
+          });
+        } catch {
+          setState(null);
+        }
+      });
   }, [pinned]);
 
   useEffect(() => {
-    void loadState();
+    loadState();
   }, [loadState]);
 
   // A language change or a finished update check reaches this view while it is

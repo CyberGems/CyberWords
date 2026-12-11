@@ -19,10 +19,13 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
   const contentRef = useRef<HTMLDivElement>(null);
   const lastHeightRef = useRef<number>(0);
 
-  useEffect(() => {
+  // The checkbox follows the prop until the user changes it: adjusting the
+  // state during render is the documented alternative to a syncing effect.
+  const [syncedAutomatic, setSyncedAutomatic] = useState(automatic);
+  if (syncedAutomatic !== automatic) {
+    setSyncedAutomatic(automatic);
     setDontShow(automatic);
-    trayPinDontShow.current = automatic;
-  }, [automatic]);
+  }
 
   useEffect(() => {
     trayPinDontShow.current = dontShow;
