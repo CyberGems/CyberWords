@@ -44,5 +44,8 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Check React hook rules
+        run: npm run lint:hooks
+
       - name: Run smoke checks
         run: node scripts/smoke.mjs
