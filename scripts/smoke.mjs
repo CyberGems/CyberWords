@@ -892,6 +892,19 @@ check('the tray menu is the panel view, not a native menu', () => {
     app.includes("view === 'tray-menu' && (\n        <TrayMenuView"),
     'the panel does not render the tray menu view',
   );
+
+  // The menu is HTML, so its labels must come from the catalog. The generated
+  // Rust artifact carries only language codes; a tray string reappearing there
+  // would mean a second, untranslated copy of the menu is back.
+  const generated = fs.readFileSync(path.join(root, 'src-tauri/src/languages.rs'), 'utf8');
+  assert(
+    !/TrayStrings|pub fn tray\(|update_label/.test(generated),
+    'the generated artifact carries tray labels again, which the HTML menu never reads',
+  );
+  assert(
+    /pub const LANGUAGES: &\[&str\]/.test(generated),
+    'the generated artifact no longer exports the shipped language codes',
+  );
 });
 
 check('the inspect script targets the same port the app opens', () => {

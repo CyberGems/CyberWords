@@ -246,6 +246,44 @@ impl Database {
             );
             "#,
         )?;
+
+        // One row per word and language pair, so a repeated lookup moves the
+        // existing row back to the top instead of appending a duplicate. This
+        // is what keeps `looked_up_at` meaningful: a cached answer used to skip
+        // the history write entirely, freezing the order at the first query.
+        //
+        // The index is the version marker. A profile that predates it can hold
+        // duplicates, which would make its creation fail, so they are collapsed
+        // once and only once: the survivor is the saved row when there is one
+        // (saving a word is a deliberate act) and otherwise the most recent.
+        let has_unique: bool = connection
+            .query_row(
+                "SELECT 1 FROM sqlite_master
+                 WHERE type = 'index' AND name = 'idx_history_unique'",
+                [],
+                |_| Ok(true),
+            )
+            .optional()?
+            .unwrap_or(false);
+
+        if !has_unique {
+            connection.execute(
+                "DELETE FROM history WHERE id IN (
+                    SELECT id FROM (
+                        SELECT id, ROW_NUMBER() OVER (
+                            PARTITION BY word, source_lang, target_lang
+                            ORDER BY saved DESC, looked_up_at DESC, id DESC
+                        ) AS position
+                        FROM history
+                    ) WHERE position > 1
+                )",
+                [],
+            )?;
+            connection.execute_batch(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_history_unique
+                     ON history (word, source_lang, target_lang);",
+            )?;
+        }
         Ok(())
     }
 
@@ -350,9 +388,16 @@ impl Database {
         } else {
             entry.translation.clone()
         };
+        // Upsert on the natural key: a word looked up twice moves back to the
+        // top instead of appending a second row. `saved` is preserved so a
+        // bookmark survives a repeat lookup, and the translation is refreshed
+        // because a provider may have answered better this time.
         connection.execute(
             "INSERT INTO history (word, source_lang, target_lang, translation, looked_up_at, saved)
-             VALUES (?1, ?2, ?3, ?4, ?5, 0)",
+             VALUES (?1, ?2, ?3, ?4, ?5, 0)
+             ON CONFLICT(word, source_lang, target_lang) DO UPDATE SET
+                translation = excluded.translation,
+                looked_up_at = excluded.looked_up_at",
             params![
                 entry.query,
                 entry.source_lang,
@@ -611,6 +656,139 @@ mod tests {
         let left = db.history(10, "").unwrap();
         assert_eq!(left.len(), 1);
         assert_eq!(left[0].word, "kept");
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A repeated lookup is one row that moves back to the top, not a second
+    /// row. This is what makes `looked_up_at` mean "when the user last asked",
+    /// which the history list sorts by.
+    #[test]
+    fn a_repeated_lookup_moves_its_row_to_the_top() {
+        let (db, dir) = temp_db();
+        let lookup = |word: &str, translation: &str| WordEntry {
+            query: word.into(),
+            source_lang: "en".into(),
+            target_lang: "es".into(),
+            translation: translation.into(),
+            ..Default::default()
+        };
+
+        db.record_lookup(&lookup("brief", "breve"), 500).unwrap();
+        db.record_lookup(&lookup("serendipity", "casualidad"), 500)
+            .unwrap();
+        db.record_lookup(&lookup("brief", "breve"), 500).unwrap();
+
+        let rows = db.history(10, "").unwrap();
+        assert_eq!(rows.len(), 2, "the repeat appended a duplicate row");
+        assert_eq!(rows[0].word, "brief", "the repeat did not move to the top");
+        assert_eq!(rows[1].word, "serendipity");
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Saving a word is deliberate, so a later lookup of that word must not
+    /// clear the bookmark while it refreshes the row.
+    #[test]
+    fn a_repeat_lookup_keeps_the_saved_flag() {
+        let (db, dir) = temp_db();
+        let entry = WordEntry {
+            query: "brief".into(),
+            translation: "breve".into(),
+            ..Default::default()
+        };
+        db.record_lookup(&entry, 500).unwrap();
+        let id = db.history(10, "").unwrap()[0].id;
+        db.set_saved(id, true).unwrap();
+
+        db.record_lookup(&entry, 500).unwrap();
+
+        let rows = db.history(10, "").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].saved, "the repeat lookup dropped the bookmark");
+        assert_eq!(rows[0].id, id, "the row was replaced instead of updated");
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The refresh must pick up a better answer from a provider, otherwise the
+    /// history would keep the first translation of a word forever.
+    #[test]
+    fn a_repeat_lookup_refreshes_the_translation() {
+        let (db, dir) = temp_db();
+        let entry = |translation: &str| WordEntry {
+            query: "brief".into(),
+            source_lang: "en".into(),
+            target_lang: "es".into(),
+            translation: translation.into(),
+            ..Default::default()
+        };
+        db.record_lookup(&entry("breve"), 500).unwrap();
+        db.record_lookup(&entry("corto"), 500).unwrap();
+
+        let rows = db.history(10, "").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].translation, "corto");
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The same spelling in two language pairs is two different lookups, so the
+    /// unique index must not collapse them.
+    #[test]
+    fn the_same_word_in_two_pairs_is_two_rows() {
+        let (db, dir) = temp_db();
+        for (source, target) in [("en", "es"), ("en", "de")] {
+            let entry = WordEntry {
+                query: "brief".into(),
+                source_lang: source.into(),
+                target_lang: target.into(),
+                translation: "…".into(),
+                ..Default::default()
+            };
+            db.record_lookup(&entry, 500).unwrap();
+        }
+        assert_eq!(db.history(10, "").unwrap().len(), 2);
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A profile written before the unique index can hold duplicates; opening
+    /// it must collapse them instead of failing to build the index, and the
+    /// saved row has to be the one that survives.
+    #[test]
+    fn a_legacy_profile_collapses_duplicates_keeping_the_saved_row() {
+        let dir = std::env::temp_dir().join(format!("cyberwords-legacy-{}", uuid_like()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("legacy.db");
+
+        // Build the pre-index shape by hand.
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        word TEXT NOT NULL,
+                        source_lang TEXT NOT NULL,
+                        target_lang TEXT NOT NULL,
+                        translation TEXT NOT NULL,
+                        looked_up_at INTEGER NOT NULL,
+                        saved INTEGER NOT NULL DEFAULT 0
+                     );
+                     INSERT INTO history (word, source_lang, target_lang, translation, looked_up_at, saved)
+                     VALUES ('brief','en','es','old',100,0),
+                            ('brief','en','es','newer',200,0),
+                            ('brief','en','es','bookmarked',50,1);",
+                )
+                .unwrap();
+        }
+
+        let db = Database::open(&path).unwrap();
+        let rows = db.history(10, "").unwrap();
+        assert_eq!(rows.len(), 1, "the duplicates were not collapsed");
+        assert!(rows[0].saved, "the saved row was the one dropped");
+        assert_eq!(rows[0].translation, "bookmarked");
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
     }
