@@ -1081,28 +1081,13 @@ pub fn run_app() {
 mod tests {
     use super::languages;
 
-    /// The tray menu is built from the generated artifact, so a language that
-    /// reached the picker but not the artifact would ship an empty menu item.
+    /// A language that reached the picker but not the generated list would
+    /// never be selected for its own system locale.
     #[test]
-    fn every_shipped_language_has_tray_labels() {
-        for entry in languages::LANGUAGES {
-            let labels = languages::tray(entry.code);
-            for (name, label) in [
-                ("lookup", labels.lookup),
-                ("search", labels.search),
-                ("settings", labels.settings),
-                ("keep_visible", labels.keep_visible),
-                ("update_to_version", labels.update_to_version),
-                ("check_updates", labels.check_updates),
-                ("quit", labels.quit),
-            ] {
-                assert!(!label.trim().is_empty(), "{} has no {name} label", entry.code);
-            }
-            assert!(
-                labels.update_label("9.9.9").contains("9.9.9"),
-                "{} drops the version from the update label",
-                entry.code
-            );
+    fn every_shipped_language_resolves_to_itself() {
+        for code in languages::LANGUAGES {
+            assert_eq!(languages::resolve_locale(code), *code);
+            assert!(!code.trim().is_empty(), "a shipped language has an empty code");
         }
     }
 
@@ -1118,11 +1103,13 @@ mod tests {
         assert_eq!(languages::resolve_locale(""), languages::DEFAULT_LANGUAGE);
     }
 
-    /// The fallback path must never return an empty label either.
+    /// The default language must be one of the shipped codes, or the fallback
+    /// above would return something the UI cannot render.
     #[test]
-    fn an_unknown_language_falls_back_to_the_default_labels() {
-        let fallback = languages::tray("xx");
-        let expected = languages::tray(languages::DEFAULT_LANGUAGE);
-        assert_eq!(fallback.quit, expected.quit);
+    fn the_default_language_is_shipped() {
+        assert!(
+            languages::LANGUAGES.contains(&languages::DEFAULT_LANGUAGE),
+            "the default language is missing from the generated list"
+        );
     }
 }
