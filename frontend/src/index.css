@@ -205,6 +205,30 @@
     opacity: 0.9;
   }
 
+  /* A destructive primary: a confirmation dialog uses it for the action that
+     discards something, so it reads as a warning in every theme. */
+  .update-primary.is-danger {
+    background-color: hsl(var(--destructive));
+    color: hsl(var(--destructive-foreground));
+  }
+
+  /* Confirmation dialog ------------------------------------------------- */
+  /* Drawn inside the panel so it inherits the theme tokens; `window.confirm`
+     renders the WebView's native dialog, which does not. */
+  .confirm-backdrop {
+    @apply absolute inset-0 z-[150] flex items-center justify-center p-4;
+    background-color: hsl(var(--background) / 0.72);
+    backdrop-filter: blur(2px);
+  }
+
+  .confirm-card {
+    @apply w-full max-w-[320px] rounded-xl border p-3;
+    border-color: hsl(var(--border));
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+    box-shadow: var(--surface-shadow);
+  }
+
   .update-secondary {
     @apply rounded-lg border px-2 py-1 text-[12.5px] transition-colors;
     border-color: hsl(var(--border));

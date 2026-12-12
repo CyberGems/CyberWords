@@ -267,6 +267,41 @@ function readJsxTag(source, start) {
   return source.slice(start);
 }
 
+check('confirmations use the panel dialog, not the WebView one', () => {
+  const tsxFiles = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.tsx')) tsxFiles.push(full);
+    }
+  };
+  walk(path.join(root, 'frontend/src'));
+
+  const offenders = [];
+  for (const file of tsxFiles) {
+    const source = fs.readFileSync(file, 'utf8');
+    if (/window\.(confirm|alert|prompt)\s*\(/.test(source)) {
+      offenders.push(path.relative(root, file).split(path.sep).join('/'));
+    }
+  }
+  assert(
+    offenders.length === 0,
+    `native dialogs in ${offenders.join(', ')}; use ConfirmDialog instead`,
+  );
+
+  // The replacement has to stay wired where a confirmation is needed.
+  const history = fs.readFileSync(
+    path.join(root, 'frontend/src/components/HistoryView.tsx'),
+    'utf8',
+  );
+  assert(history.includes('ConfirmDialog'), 'clearing history no longer confirms');
+  assert(
+    history.includes("t('history.clearConfirmAction')") && history.includes("t('common.cancel')"),
+    'the confirmation dialog does not take its labels from the catalog',
+  );
+});
+
 check('text fields route through the shared context menu', () => {
   const shared = fs.readFileSync(path.join(root, 'frontend/src/components/ContextMenu.tsx'), 'utf8');
   for (const label of ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'delete']) {

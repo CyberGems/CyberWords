@@ -5,7 +5,8 @@
     "loading": "Wird gesucht…",
     "retry": "Erneut versuchen",
     "back": "Zurück",
-    "clear": "Leeren"
+    "clear": "Leeren",
+    "cancel": "Abbrechen"
   },
   "contextMenu": {
     "undo": "Rückgängig",
@@ -46,7 +47,8 @@
     "unsaveWord": "Aus Gespeichertem entfernen",
     "clearAll": "Verlauf löschen",
     "clearConfirm": "Alle Suchanfragen außer den gespeicherten löschen?",
-    "deleteRow": "Eintrag löschen"
+    "deleteRow": "Eintrag löschen",
+    "clearConfirmAction": "Verlauf löschen"
   },
   "settings": {
     "title": "Einstellungen",

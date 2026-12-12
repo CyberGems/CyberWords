@@ -5,7 +5,8 @@
     "loading": "Recherche…",
     "retry": "Réessayer",
     "back": "Retour",
-    "clear": "Effacer"
+    "clear": "Effacer",
+    "cancel": "Annuler"
   },
   "contextMenu": {
     "undo": "Annuler",
@@ -46,7 +47,8 @@
     "unsaveWord": "Retirer des enregistrements",
     "clearAll": "Effacer l'historique",
     "clearConfirm": "Effacer toutes les recherches sauf celles que vous avez enregistrées ?",
-    "deleteRow": "Supprimer l'entrée"
+    "deleteRow": "Supprimer l'entrée",
+    "clearConfirmAction": "Effacer l'historique"
   },
   "settings": {
     "title": "Paramètres",
