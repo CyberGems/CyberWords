@@ -342,6 +342,34 @@ check('every settings field resolves to a catalog key', () => {
   }
 });
 
+// -- concurrent lookups -------------------------------------------------
+// The helper's own cases live in tests/lookup-tickets.checks.mjs. What this
+// checks is the wiring: a guard that exists but is never consulted in App.tsx
+// would look identical from the outside.
+check('a stale lookup cannot publish over a newer one', () => {
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  assert(
+    app.includes('createLookupTickets'),
+    'App.tsx does not create a lookup ticket sequence'
+  );
+  const runLookup = app.match(/const runLookup = useCallback\(([\s\S]*?)\n  \);/)?.[1] ?? '';
+  assert(
+    runLookup.includes('.take()'),
+    'runLookup never takes a ticket, so two requests can race'
+  );
+  // The reset calls at the top are unconditional on purpose; what must be
+  // guarded is publishing a result or an error for this ticket.
+  for (const guarded of ['setEntry(result)', 'setError(String(failure))', 'setLoading(false)']) {
+    const index = runLookup.indexOf(guarded);
+    assert(index !== -1, `runLookup does not call ${guarded}`);
+    const before = runLookup.slice(Math.max(0, index - 120), index);
+    assert(
+      before.includes('isCurrent()'),
+      `${guarded} publishes without checking the ticket, so a stale answer wins`
+    );
+  }
+});
+
 // -- onboarding & tray pin gating --------------------------------------
 check('first-run onboarding gates the tray pin tip until completed', () => {
   const libRs = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');

@@ -3,7 +3,7 @@
  * i18n guard: fails when a translation key referenced by the frontend is
  * missing from any shipped locale, when a catalog drifts from the reference,
  * when a counted string has no plural family, when a key is dead weight, or
- * when the generated Rust artifact no longer matches the catalogs.
+ * when the generated Rust artifact no longer matches the registry.
  *
  * The shipped codes come from `frontend/src/i18n/languages.json`, so this
  * guard and the runtime cannot disagree about which languages exist.
@@ -12,9 +12,9 @@
  *  - Every static `t('key')` call in frontend/src.
  *  - Keys built from a dynamic prefix (`settings.themes.${theme}`), listed in
  *    DYNAMIC_PREFIXES.
- *  - The tray menu labels, which Rust reads through the generated
- *    `src-tauri/src/languages.rs`; those live under `tray.` and are listed in
- *    CONSUMED_PREFIXES.
+ *
+ * Interface text never crosses into Rust: the tray menu is an HTML view, so
+ * the generated `src-tauri/src/languages.rs` carries only the shipped codes.
  *
  * Every check is conservative: a key counts as referenced when its name
  * appears as a whole word anywhere in the sources, not only inside `t()`, so a
@@ -40,9 +40,6 @@ const STATIC_KEY_RE = /\bt\(\s*['"]([a-zA-Z][a-zA-Z0-9_.-]*)['"]\s*[,)]/g;
 
 /** Keys the source builds at runtime, e.g. `settings.themes.${theme}`. */
 const DYNAMIC_PREFIXES = ['settings.themes.', 'settings.tints.', 'onboarding.themeDesc.'];
-
-/** Keys read outside `t()`, by Rust, through the generated artifact. */
-const CONSUMED_PREFIXES = ['tray.'];
 
 /**
  * Typographic defects the automatic translation passes left behind. They pass
@@ -550,7 +547,6 @@ function checkInlineLanguageMaps() {
 function checkUnusedKeys(reference, corpus) {
   const unused = [...reference.keys()]
     .filter((key) => !DYNAMIC_PREFIXES.some((prefix) => key.startsWith(prefix)))
-    .filter((key) => !CONSUMED_PREFIXES.some((prefix) => key.startsWith(prefix)))
     .filter((key) => !isReferenced(key, corpus))
     .filter((key) => {
       const base = pluralBase(key);
@@ -672,10 +668,10 @@ function checkInstallerStrings() {
 }
 
 /**
- * Rust reads the tray labels and the language codes from a generated artifact,
- * because it cannot import a frontend JSON at build time. A stale artifact
- * would ship a tray menu in the previous language, so the generator itself
- * decides whether it is current.
+ * Rust reads the shipped language codes from a generated artifact, because it
+ * cannot import a frontend JSON at build time. A stale artifact would resolve
+ * a system locale to a language the app no longer ships, so the generator
+ * itself decides whether it is current.
  */
 function checkGeneratedArtifact() {
   try {

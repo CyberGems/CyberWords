@@ -41,6 +41,11 @@ jobs:
       - name: Check i18n guard rules
         run: node --test tests/check-i18n.checks.mjs
 
+      # The lookup ordering guard decides which answer may reach the panel, and
+      # the race it prevents is invisible in a manual test.
+      - name: Check lookup ordering rules
+        run: node --test tests/lookup-tickets.checks.mjs
+
       - name: Check formatting
         run: npm run format:check
 
