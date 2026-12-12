@@ -160,20 +160,26 @@ export function SettingsView({
   const update = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
 
   /**
-   * Commit the history limit when the field is left, not on every keystroke.
+   * Track the history limit as the user types.
    *
-   * Committing mid-typing was the old bug: the field snapped back to a
-   * fallback as soon as it was emptied, so a value could not be replaced. The
-   * draft is free-form while the user types, and the committed number is
-   * clamped once editing ends.
+   * A committed value must not snap back mid-keystroke: the old handler wrote
+   * `Number(value) || 500`, so emptying the field to type a new number jumped
+   * to 500 and the caret lost its place. The draft stays free-form, and a
+   * parseable value in range is saved immediately, which needs no Enter
+   * handler (the suite keeps one chord per handler, and Enter belongs to the
+   * search field).
    */
-  const commitHistoryLimit = () => {
-    const parsed = Number(historyLimitDraft);
-    const next =
-      historyLimitDraft.trim() && Number.isFinite(parsed) ? parsed : settings.history_limit;
-    const clamped = Math.min(5000, Math.max(50, Math.round(next)));
-    setHistoryLimitDraft(String(clamped));
+  const changeHistoryLimit = (raw: string) => {
+    setHistoryLimitDraft(raw);
+    const parsed = Number(raw);
+    if (!raw.trim() || !Number.isFinite(parsed)) return;
+    const clamped = Math.min(5000, Math.max(50, Math.round(parsed)));
     if (clamped !== settings.history_limit) update({ history_limit: clamped });
+  };
+
+  /** Settle the visible text on the value that was actually saved. */
+  const settleHistoryLimit = () => {
+    setHistoryLimitDraft(String(settings.history_limit));
   };
 
   const clearCache = async () => {
@@ -424,11 +430,8 @@ export function SettingsView({
             max={5000}
             step={50}
             value={historyLimitDraft}
-            onChange={setHistoryLimitDraft}
-            onBlur={commitHistoryLimit}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') commitHistoryLimit();
-            }}
+            onChange={changeHistoryLimit}
+            onBlur={settleHistoryLimit}
             ariaLabel={t('settings.historyLimit')}
             className="w-20 rounded-lg border border-border bg-input px-2 py-0.5 text-[13px] outline-none focus:border-primary/60"
           />
