@@ -9,10 +9,16 @@ interface TextFieldProps {
   autoFocus?: boolean;
   onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
   onFocus?: () => void;
+  onBlur?: () => void;
   spellCheck?: boolean;
   ariaLabel?: string;
   /** Increment to move focus into the field from outside. */
   focusSignal?: number;
+  /** Text-like inputs only: a numeric field is still an editable text field. */
+  type?: 'text' | 'number';
+  min?: number;
+  max?: number;
+  step?: number;
 }
 
 /**
@@ -30,9 +36,14 @@ export function TextField({
   autoFocus = false,
   onKeyDown,
   onFocus,
+  onBlur,
   spellCheck = false,
   ariaLabel,
   focusSignal,
+  type = 'text',
+  min,
+  max,
+  step,
 }: TextFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
@@ -54,7 +65,7 @@ export function TextField({
     <>
       <input
         ref={inputRef}
-        type="text"
+        type={type}
         // The joining space matters: without it the caller's last class and
         // the focus state fuse into one invalid token and the field loses its
         // styling entirely.
@@ -66,13 +77,19 @@ export function TextField({
         spellCheck={spellCheck}
         autoComplete="off"
         autoCorrect="off"
+        min={type === 'number' ? min : undefined}
+        max={type === 'number' ? max : undefined}
+        step={type === 'number' ? step : undefined}
         onChange={(event) => handleChange(event as React.ChangeEvent<HTMLInputElement>)}
         onContextMenu={onContextMenu}
         onFocus={() => {
           setFocused(true);
           onFocus?.();
         }}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          setFocused(false);
+          onBlur?.();
+        }}
         onKeyDown={onKeyDown}
       />
       <ContextMenu position={menuPos} options={options} onClose={closeMenu} />

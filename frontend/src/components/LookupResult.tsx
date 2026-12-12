@@ -37,7 +37,7 @@ function SpeakButton({
     <Tooltip label={label}>
       <button
         type="button"
-        className={`inline-flex shrink-0 items-center justify-center rounded-md p-0.5 transition-colors${
+        className={`inline-flex shrink-0 items-center justify-center rounded-md p-0.5 transition-colors ${
           active ? 'bg-primary/15 text-primary' : 'text-primary/70 hover:text-primary'
         }`}
         onClick={(event) => {

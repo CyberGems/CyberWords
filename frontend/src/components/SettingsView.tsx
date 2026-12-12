@@ -136,6 +136,17 @@ export function SettingsView({
   const [cacheCleared, setCacheCleared] = useState(false);
   const [pathCopied, setPathCopied] = useState(false);
   const [appVersion, setAppVersion] = useState('');
+  // The history limit is edited as text so the field can be emptied while the
+  // user types a new value; the number is committed only once it is valid.
+  const [historyLimitDraft, setHistoryLimitDraft] = useState(String(settings.history_limit));
+  // Follow the stored value when it changes from outside (a profile reload, a
+  // reset). Adjusting during render is the documented alternative to an effect
+  // that calls setState, which would trigger a second render pass.
+  const [syncedHistoryLimit, setSyncedHistoryLimit] = useState(settings.history_limit);
+  if (syncedHistoryLimit !== settings.history_limit) {
+    setSyncedHistoryLimit(settings.history_limit);
+    setHistoryLimitDraft(String(settings.history_limit));
+  }
 
   useEffect(() => {
     void invoke<string>('profiles_path')
@@ -147,6 +158,23 @@ export function SettingsView({
   }, []);
 
   const update = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
+
+  /**
+   * Commit the history limit when the field is left, not on every keystroke.
+   *
+   * Committing mid-typing was the old bug: the field snapped back to a
+   * fallback as soon as it was emptied, so a value could not be replaced. The
+   * draft is free-form while the user types, and the committed number is
+   * clamped once editing ends.
+   */
+  const commitHistoryLimit = () => {
+    const parsed = Number(historyLimitDraft);
+    const next =
+      historyLimitDraft.trim() && Number.isFinite(parsed) ? parsed : settings.history_limit;
+    const clamped = Math.min(5000, Math.max(50, Math.round(next)));
+    setHistoryLimitDraft(String(clamped));
+    if (clamped !== settings.history_limit) update({ history_limit: clamped });
+  };
 
   const clearCache = async () => {
     try {
@@ -390,13 +418,18 @@ export function SettingsView({
       <Section title={t('settings.sections.data')}>
         <div className="flex items-center gap-2">
           <span className="text-[13px]">{t('settings.historyLimit')}</span>
-          <input
+          <TextField
             type="number"
             min={50}
             max={5000}
             step={50}
-            value={settings.history_limit}
-            onChange={(event) => update({ history_limit: Number(event.target.value) || 500 })}
+            value={historyLimitDraft}
+            onChange={setHistoryLimitDraft}
+            onBlur={commitHistoryLimit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commitHistoryLimit();
+            }}
+            ariaLabel={t('settings.historyLimit')}
             className="w-20 rounded-lg border border-border bg-input px-2 py-0.5 text-[13px] outline-none focus:border-primary/60"
           />
         </div>

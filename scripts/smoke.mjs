@@ -146,7 +146,127 @@ check('all three themes are defined', () => {
   }
 });
 
+// -- class token joins -------------------------------------------------
+/**
+ * `${'is-active'}` appended straight after a fixed token produces
+ * "icon-buttonis-active", which matches no CSS rule and silently drops the
+ * state. This class of bug shipped four times, so it gets a guard.
+ *
+ * It is worse than a typo: prettier-plugin-tailwindcss rewrites the class list
+ * and strips the leading space again on every format, so a hand-added space
+ * survives until the next `npm run format` and then vanishes. That is why the
+ * call sites use `clsx` (already a dependency, and declared in
+ * `tailwindFunctions`), where the separator cannot be normalised away.
+ *
+ * Only a ternary of whole class names can be checked reliably: a prefix build
+ * such as `tooltip-arrow--${side}` joins on purpose and must pass, so the rule
+ * looks exclusively at `cond ? 'a' : 'b'` expressions and requires each branch
+ * to be empty or start with whitespace whenever the preceding token does not
+ * already end with one.
+ */
+check('state class tokens are separated from the fixed classes', () => {
+  const tsxFiles = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.tsx')) tsxFiles.push(full);
+    }
+  };
+  walk(path.join(root, 'frontend/src'));
+
+  const problems = [];
+  for (const file of tsxFiles) {
+    const source = fs.readFileSync(file, 'utf8');
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    for (const match of source.matchAll(/className=\{`([^`]*)`\}/g)) {
+      const template = match[1];
+      for (const found of template.matchAll(/(.)\$\{\s*([^}]*?)\s*\}/g)) {
+        const [whole, before, expression] = found;
+        const ternary = expression.match(/^[\w.]+\s*\?\s*'([^']*)'\s*:\s*'([^']*)'$/);
+        if (!ternary) continue; // a prefix build, not a state class
+        const [, whenTrue, whenFalse] = ternary;
+        const joined = before && !/\s/.test(before);
+        if (!joined) continue;
+        const separates = (branch) => branch === '' || /^\s/.test(branch);
+        if (!separates(whenTrue) || !separates(whenFalse)) {
+          const line = source.slice(0, match.index).split('\n').length;
+          problems.push(
+            `${relative}:${line} glues a state class onto "${before}", so "${whole}" never matches`
+          );
+        }
+      }
+    }
+  }
+  assert(problems.length === 0, problems.join('; '));
+});
+
 // -- text field context menu -------------------------------------------
+/**
+ * Slice one JSX opening tag starting at `<` and ending at the `>` that closes
+ * it, skipping `>` inside strings, template literals and `{...}` expressions.
+ * A plain regex cannot do this because an inline arrow handler contains `>`.
+ *
+ * The scanner keeps a context stack: a backtick stays in template-literal text
+ * until its closing backtick or a `${`, which switches back to code; braces
+ * track expressions and JSX containers.
+ */
+function readJsxTag(source, start) {
+  const stack = [];
+  let index = start;
+  const inTemplate = () => stack[stack.length - 1] === '`';
+
+  while (index < source.length) {
+    const char = source[index];
+
+    if (inTemplate()) {
+      if (char === '\\') {
+        index += 2;
+        continue;
+      }
+      if (char === '`') {
+        stack.pop();
+        index += 1;
+        continue;
+      }
+      if (char === '$' && source[index + 1] === '{') {
+        stack.push('{');
+        index += 2;
+        continue;
+      }
+      index += 1;
+      continue;
+    }
+
+    if (char === '"' || char === "'") {
+      index += 1;
+      while (index < source.length && source[index] !== char) {
+        index += source[index] === '\\' ? 2 : 1;
+      }
+      index += 1;
+      continue;
+    }
+    if (char === '`') {
+      stack.push('`');
+      index += 1;
+      continue;
+    }
+    if (char === '{') {
+      stack.push('{');
+      index += 1;
+      continue;
+    }
+    if (char === '}') {
+      if (stack[stack.length - 1] === '{') stack.pop();
+      index += 1;
+      continue;
+    }
+    if (char === '>' && stack.length === 0) return source.slice(start, index + 1);
+    index += 1;
+  }
+  return source.slice(start);
+}
+
 check('text fields route through the shared context menu', () => {
   const shared = fs.readFileSync(path.join(root, 'frontend/src/components/ContextMenu.tsx'), 'utf8');
   for (const label of ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'delete']) {
@@ -155,6 +275,55 @@ check('text fields route through the shared context menu', () => {
   const field = fs.readFileSync(path.join(root, 'frontend/src/components/TextField.tsx'), 'utf8');
   assert(field.includes('useTextFieldContextMenu'), 'TextField does not use the shared hook');
   assert(field.includes('onContextMenu'), 'TextField does not wire onContextMenu');
+
+  // Checking the shared components is not enough: a new surface can drop a raw
+  // `<input>` next to them and the rule still breaks. Walk every text-like
+  // input in the tree and require the shared menu on each one. Checkboxes,
+  // radios and ranges are controls, not editable text, so they are skipped.
+  const EDITABLE_TYPES = new Set([
+    'text',
+    'number',
+    'search',
+    'password',
+    'email',
+    'url',
+    'tel',
+    'date',
+    'time',
+    'datetime-local',
+    'month',
+    'week',
+  ]);
+  const tsxFiles = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.tsx')) tsxFiles.push(full);
+    }
+  };
+  walk(path.join(root, 'frontend/src'));
+
+  const problems = [];
+  for (const file of tsxFiles) {
+    const source = fs.readFileSync(file, 'utf8');
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const usesSharedHook = source.includes('useTextFieldContextMenu');
+    for (const found of source.matchAll(/<input\b/g)) {
+      // Read the whole tag, not up to the first `>`: an inline handler such as
+      // `onChange={(event) => ...}` contains one, and a naive regex would stop
+      // there and report a field whose menu is wired further down the tag.
+      const tag = readJsxTag(source, found.index);
+      const written = tag.match(/\btype\s*=\s*(?:"([^"]+)"|'([^']+)')/);
+      const type = (written ? (written[1] ?? written[2]) : 'text').toLowerCase();
+      if (!EDITABLE_TYPES.has(type)) continue;
+      const line = source.slice(0, found.index).split('\n').length;
+      if (!usesSharedHook || !tag.includes('onContextMenu')) {
+        problems.push(`${relative}:${line} is an editable ${type} field with no shared context menu`);
+      }
+    }
+  }
+  assert(problems.length === 0, problems.join('; '));
 });
 
 // -- settings surface --------------------------------------------------
