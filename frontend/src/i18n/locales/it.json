@@ -5,7 +5,8 @@
     "loading": "Ricerca in corso…",
     "retry": "Riprova",
     "back": "Indietro",
-    "clear": "Cancella"
+    "clear": "Cancella",
+    "cancel": "Annulla"
   },
   "contextMenu": {
     "undo": "Annulla",
@@ -46,7 +47,8 @@
     "unsaveWord": "Rimuovi dai salvati",
     "clearAll": "Cancella cronologia",
     "clearConfirm": "Cancellare tutte le ricerche tranne quelle salvate?",
-    "deleteRow": "Elimina voce"
+    "deleteRow": "Elimina voce",
+    "clearConfirmAction": "Cancella cronologia"
   },
   "settings": {
     "title": "Impostazioni",

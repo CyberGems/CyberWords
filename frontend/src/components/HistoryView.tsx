@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { invoke } from '@tauri-apps/api/core';
 import type { HistoryRow } from '../types';
 import { intlLocale } from '../i18n/languages';
+import { ConfirmDialog } from './ConfirmDialog';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
 
@@ -32,6 +33,11 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
   const [filter, setFilter] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Clearing history is destructive, so it asks first. The dialog is the
+  // panel's own: `window.confirm` renders the WebView's native one, which
+  // ignores the theme and uses the browser language instead of the interface
+  // language.
+  const [confirmingClear, setConfirmingClear] = useState(false);
 
   const load = async (query: string) => {
     setLoading(true);
@@ -102,7 +108,6 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
   };
 
   const clearAll = async () => {
-    if (!window.confirm(t('history.clearConfirm'))) return;
     try {
       await invoke('clear_history');
       void load(filter);
@@ -136,7 +141,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
           <button
             type="button"
             className="icon-button"
-            onClick={clearAll}
+            onClick={() => setConfirmingClear(true)}
             aria-label={t('history.clearAll')}
           >
             <Trash2 size={13} />
@@ -201,6 +206,20 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
           </div>
         ))}
       </div>
+
+      {confirmingClear && (
+        <ConfirmDialog
+          message={t('history.clearConfirm')}
+          confirmLabel={t('history.clearConfirmAction')}
+          cancelLabel={t('common.cancel')}
+          danger
+          onCancel={() => setConfirmingClear(false)}
+          onConfirm={() => {
+            setConfirmingClear(false);
+            void clearAll();
+          }}
+        />
+      )}
     </div>
   );
 }

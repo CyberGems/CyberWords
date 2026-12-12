@@ -368,6 +368,12 @@ export default function App() {
         }
       }
       if (event.key === 'Escape') {
+        // A dialog owns Escape while it is open: it closes itself in its own
+        // capture handler. Both listeners sit on `window`, so the one that was
+        // registered first runs first, and the panel was mounted long before
+        // any dialog; without this check the panel closed the whole view and
+        // the dialog never got the key.
+        if (document.querySelector('.confirm-backdrop')) return;
         event.preventDefault();
         if (view === 'onboarding') {
           void finishOnboarding();

@@ -5,7 +5,8 @@
     "loading": "Looking up…",
     "retry": "Try again",
     "back": "Back",
-    "clear": "Clear"
+    "clear": "Clear",
+    "cancel": "Cancel"
   },
   "contextMenu": {
     "undo": "Undo",
@@ -46,7 +47,8 @@
     "unsaveWord": "Remove from saved",
     "clearAll": "Clear history",
     "clearConfirm": "Clear all lookups except the ones you saved?",
-    "deleteRow": "Delete entry"
+    "deleteRow": "Delete entry",
+    "clearConfirmAction": "Clear history"
   },
   "settings": {
     "title": "Settings",

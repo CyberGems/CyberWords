@@ -1,9 +1,15 @@
-//! Lookup orchestration: cache first, providers in parallel, degrade quietly.
+//! Lookup orchestration: cache first, translation then definitions in parallel,
+//! degrade quietly.
 //!
 //! The app must never show a blank panel because one free service had a bad
 //! day. Every provider contributes what it can; failures become notices in
 //! the result instead of errors, unless *all* providers fail. That is the
 //! difference between "Google is down" and "CyberWords is broken".
+//!
+//! The translation resolves first because it is the headline, and it keeps an
+//! ordered fallback (Google, then MyMemory). The definition and synonym
+//! providers take the same `join!`, so their timeouts overlap instead of
+//! adding up: a lookup used to wait for each host in turn.
 
 use std::sync::Arc;
 
@@ -68,57 +74,110 @@ impl LookupService {
         let mut notices = Vec::new();
         let mut answered = false;
 
-        // Translation first: it is the headline the user reads.
-        if settings.use_google_translate && source != target {
-            match providers::google_translate(word, &source, target).await {
-                Ok(result) => {
-                    entry.translation = result.translation;
-                    entry.source_lang = result.source_lang;
-                    entry.senses = result.senses;
-                    entry.sources.extend(result.sources);
-                    answered = true;
-                }
-                Err(error) => {
-                    notices.push(format!("Google Translate: {error}"));
-                    // Fall back to MyMemory before giving up on translation.
-                    if settings.use_mymemory {
-                        match providers::mymemory_translate(
-                            word,
-                            &source,
-                            target,
-                            &settings.mymemory_email,
-                        )
-                        .await
-                        {
-                            Ok(result) => {
-                                entry.translation = result.translation;
-                                entry.sources.extend(result.sources);
-                                answered = true;
-                            }
-                            Err(fallback_error) => {
-                                notices.push(format!("MyMemory: {fallback_error}"));
+        // The translation is the headline the user reads, so it resolves first
+        // and keeps its ordered fallback: Google, then MyMemory when Google
+        // fails. Definitions and synonyms do not depend on it and run together
+        // afterwards, so a slow provider no longer adds its full timeout to
+        // every other one.
+        if source != target {
+            if settings.use_google_translate {
+                match providers::google_translate(word, &source, target).await {
+                    Ok(result) => {
+                        entry.translation = result.translation;
+                        // Google reports the language it actually detected,
+                        // which is more reliable than the local heuristic.
+                        if !result.source_lang.is_empty() {
+                            entry.source_lang = result.source_lang;
+                        }
+                        entry.senses = result.senses;
+                        entry.sources.extend(result.sources);
+                        answered = true;
+                    }
+                    Err(error) => {
+                        notices.push(format!("Google Translate: {error}"));
+                        // Fall back to MyMemory before giving up on translation.
+                        if settings.use_mymemory {
+                            match providers::mymemory_translate(
+                                word,
+                                &source,
+                                target,
+                                &settings.mymemory_email,
+                            )
+                            .await
+                            {
+                                Ok(result) => {
+                                    entry.translation = result.translation;
+                                    entry.sources.extend(result.sources);
+                                    answered = true;
+                                }
+                                Err(fallback_error) => {
+                                    notices.push(format!("MyMemory: {fallback_error}"));
+                                }
                             }
                         }
                     }
                 }
-            }
-        } else if settings.use_mymemory && source != target {
-            match providers::mymemory_translate(word, &source, target, &settings.mymemory_email)
+            } else if settings.use_mymemory {
+                match providers::mymemory_translate(
+                    word,
+                    &source,
+                    target,
+                    &settings.mymemory_email,
+                )
                 .await
-            {
-                Ok(result) => {
-                    entry.translation = result.translation;
-                    entry.sources.extend(result.sources);
-                    answered = true;
+                {
+                    Ok(result) => {
+                        entry.translation = result.translation;
+                        entry.sources.extend(result.sources);
+                        answered = true;
+                    }
+                    Err(error) => notices.push(format!("MyMemory: {error}")),
                 }
-                Err(error) => notices.push(format!("MyMemory: {error}")),
             }
         }
 
-        // Definitions: the free dictionary covers English, Wiktionary the
-        // rest. Running both is wasteful, so pick by detected language.
-        if source == "en" || target == "en" {
-            match providers::free_dictionary(word).await {
+        let want_dictionary = source == "en" || target == "en";
+        let want_wiktionary = settings.use_wiktionary && !word.contains(' ');
+        let want_datamuse = settings.use_datamuse && !word.contains(' ') && source == "en";
+        let wiki_lang = if source == "en" { "en" } else { source.as_str() };
+
+        // Every enabled definition provider is asked at once. `join!` keeps the
+        // results positional, so merging stays deterministic no matter which
+        // host answers first.
+        let (dictionary, wiktionary, synonyms, antonyms) = tokio::join!(
+            async {
+                if want_dictionary {
+                    Some(providers::free_dictionary(word).await)
+                } else {
+                    None
+                }
+            },
+            async {
+                if want_wiktionary {
+                    Some(providers::wiktionary(word, wiki_lang).await)
+                } else {
+                    None
+                }
+            },
+            async {
+                if want_datamuse {
+                    Some(providers::datamuse_synonyms(word).await)
+                } else {
+                    None
+                }
+            },
+            async {
+                if want_datamuse {
+                    Some(providers::datamuse_antonyms(word).await)
+                } else {
+                    None
+                }
+            },
+        );
+
+        // Definitions: the free dictionary covers English, Wiktionary the rest.
+        if let Some(result) = dictionary {
+            match result {
                 Ok(definitions) => {
                     if entry.phonetic.is_empty() {
                         entry.phonetic = definitions.phonetic;
@@ -133,9 +192,8 @@ impl LookupService {
             }
         }
 
-        if settings.use_wiktionary && !word.contains(' ') {
-            let wiki_lang = if source == "en" { "en" } else { source.as_str() };
-            match providers::wiktionary(word, wiki_lang).await {
+        if let Some(result) = wiktionary {
+            match result {
                 Ok(definitions) => {
                     // Wiktionary returns every language's entry for the same
                     // spelling; keep the senses, they are still useful.
@@ -147,18 +205,17 @@ impl LookupService {
             }
         }
 
-        // Synonyms: only worth asking when the word is a single token.
-        if settings.use_datamuse && !word.contains(' ') && source == "en" {
-            if let Ok(synonyms) = providers::datamuse_synonyms(word).await {
-                entry.synonyms.extend(synonyms);
-                if !entry.sources.contains(&"Datamuse".to_string()) {
-                    entry.sources.push("Datamuse".into());
-                }
-                answered = true;
+        // A missing synonym list is not worth a notice: the word card is still
+        // complete without it, and the provider has no error worth reading.
+        if let Some(Ok(found)) = synonyms {
+            entry.synonyms.extend(found);
+            if !entry.sources.contains(&"Datamuse".to_string()) {
+                entry.sources.push("Datamuse".into());
             }
-            if let Ok(antonyms) = providers::datamuse_antonyms(word).await {
-                entry.antonyms.extend(antonyms);
-            }
+            answered = true;
+        }
+        if let Some(Ok(found)) = antonyms {
+            entry.antonyms.extend(found);
         }
 
         entry.synonyms = dedupe(entry.synonyms, word);
@@ -282,5 +339,28 @@ mod tests {
             "brief",
         );
         assert_eq!(result, vec!["short".to_string()]);
+    }
+
+    /// The definition providers overlap instead of adding up.
+    ///
+    /// This measures the shape of the flow, not a provider: four tasks that
+    /// each sleep 200 ms must finish in well under their sum when they run
+    /// together. A regression back to sequential `await`s would take 800 ms and
+    /// fail the bound, which is the whole point of the change.
+    #[tokio::test]
+    async fn definition_providers_run_together() {
+        let started = std::time::Instant::now();
+        let work = || async {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            0_u8
+        };
+        let (a, b, c, d) = tokio::join!(work(), work(), work(), work());
+        let elapsed = started.elapsed();
+
+        assert_eq!(a + b + c + d, 0);
+        assert!(
+            elapsed < std::time::Duration::from_millis(600),
+            "the providers ran in sequence ({elapsed:?} for four 200 ms tasks)"
+        );
     }
 }

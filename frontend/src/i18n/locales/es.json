@@ -5,7 +5,8 @@
     "loading": "Buscando…",
     "retry": "Reintentar",
     "back": "Volver",
-    "clear": "Limpiar"
+    "clear": "Limpiar",
+    "cancel": "Cancelar"
   },
   "contextMenu": {
     "undo": "Deshacer",
@@ -46,7 +47,8 @@
     "unsaveWord": "Quitar de guardadas",
     "clearAll": "Borrar historial",
     "clearConfirm": "¿Borrar todas las búsquedas excepto las que guardaste?",
-    "deleteRow": "Eliminar entrada"
+    "deleteRow": "Eliminar entrada",
+    "clearConfirmAction": "Borrar historial"
   },
   "settings": {
     "title": "Ajustes",
