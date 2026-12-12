@@ -51,6 +51,11 @@ impl LookupService {
         let cache_key = format!("{}:{}:{}", source, target, word.to_lowercase());
 
         if let Some(cached) = self.db.cache_get(&cache_key)? {
+            // A cached answer is still a lookup the user performed. Recording it
+            // is what moves the word back to the top of the history and stamps
+            // it with the time it was actually asked for; skipping this left the
+            // list ordered by whichever lookup happened to hit the network first.
+            let _ = self.db.record_lookup(&cached, settings.history_limit);
             return Ok(cached);
         }
 
