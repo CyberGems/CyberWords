@@ -136,6 +136,17 @@ export function SettingsView({
   const [cacheCleared, setCacheCleared] = useState(false);
   const [pathCopied, setPathCopied] = useState(false);
   const [appVersion, setAppVersion] = useState('');
+  // The history limit is edited as text so the field can be emptied while the
+  // user types a new value; the number is committed only once it is valid.
+  const [historyLimitDraft, setHistoryLimitDraft] = useState(String(settings.history_limit));
+  // Follow the stored value when it changes from outside (a profile reload, a
+  // reset). Adjusting during render is the documented alternative to an effect
+  // that calls setState, which would trigger a second render pass.
+  const [syncedHistoryLimit, setSyncedHistoryLimit] = useState(settings.history_limit);
+  if (syncedHistoryLimit !== settings.history_limit) {
+    setSyncedHistoryLimit(settings.history_limit);
+    setHistoryLimitDraft(String(settings.history_limit));
+  }
 
   useEffect(() => {
     void invoke<string>('profiles_path')
@@ -147,6 +158,29 @@ export function SettingsView({
   }, []);
 
   const update = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
+
+  /**
+   * Track the history limit as the user types.
+   *
+   * A committed value must not snap back mid-keystroke: the old handler wrote
+   * `Number(value) || 500`, so emptying the field to type a new number jumped
+   * to 500 and the caret lost its place. The draft stays free-form, and a
+   * parseable value in range is saved immediately, which needs no Enter
+   * handler (the suite keeps one chord per handler, and Enter belongs to the
+   * search field).
+   */
+  const changeHistoryLimit = (raw: string) => {
+    setHistoryLimitDraft(raw);
+    const parsed = Number(raw);
+    if (!raw.trim() || !Number.isFinite(parsed)) return;
+    const clamped = Math.min(5000, Math.max(50, Math.round(parsed)));
+    if (clamped !== settings.history_limit) update({ history_limit: clamped });
+  };
+
+  /** Settle the visible text on the value that was actually saved. */
+  const settleHistoryLimit = () => {
+    setHistoryLimitDraft(String(settings.history_limit));
+  };
 
   const clearCache = async () => {
     try {
@@ -390,13 +424,15 @@ export function SettingsView({
       <Section title={t('settings.sections.data')}>
         <div className="flex items-center gap-2">
           <span className="text-[13px]">{t('settings.historyLimit')}</span>
-          <input
+          <TextField
             type="number"
             min={50}
             max={5000}
             step={50}
-            value={settings.history_limit}
-            onChange={(event) => update({ history_limit: Number(event.target.value) || 500 })}
+            value={historyLimitDraft}
+            onChange={changeHistoryLimit}
+            onBlur={settleHistoryLimit}
+            ariaLabel={t('settings.historyLimit')}
             className="w-20 rounded-lg border border-border bg-input px-2 py-0.5 text-[13px] outline-none focus:border-primary/60"
           />
         </div>

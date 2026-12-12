@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ClipboardPaste, Copy, Redo2, Scissors, TextSelect, Trash2, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
+import clsx from 'clsx';
 
 export interface ContextMenuOption {
   label: string;
@@ -86,7 +87,7 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
           key={`${option.label}-${index}`}
           type="button"
           role="menuitem"
-          className={`context-menu-item${option.danger ? 'is-danger' : ''}`}
+          className={clsx('context-menu-item', option.danger && 'is-danger')}
           disabled={option.disabled}
           onClick={() => {
             if (option.disabled) return;

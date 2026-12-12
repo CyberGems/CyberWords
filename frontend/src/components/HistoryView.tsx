@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bookmark, BookmarkCheck, Trash2 } from 'lucide-react';
+import clsx from 'clsx';
 import { invoke } from '@tauri-apps/api/core';
 import type { HistoryRow } from '../types';
 import { intlLocale } from '../i18n/languages';
@@ -123,7 +124,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
         <Tooltip label={t('history.savedOnly')}>
           <button
             type="button"
-            className={`icon-button${savedOnly ? 'is-active' : ''}`}
+            className={savedOnly ? 'icon-button is-active' : 'icon-button'}
             onClick={() => setSavedOnly((current) => !current)}
             aria-label={t('history.savedOnly')}
             aria-pressed={savedOnly}
@@ -179,7 +180,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
             <Tooltip label={row.saved ? t('history.unsaveWord') : t('history.saveWord')}>
               <button
                 type="button"
-                className={`icon-button shrink-0${row.saved ? 'is-active' : ''}`}
+                className={clsx('icon-button shrink-0', row.saved && 'is-active')}
                 onClick={() => void toggleSaved(row)}
                 aria-label={row.saved ? t('history.unsaveWord') : t('history.saveWord')}
                 aria-pressed={row.saved}

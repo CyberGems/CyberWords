@@ -648,8 +648,10 @@ mod tests {
     #[test]
     fn explicit_onboarding_false_survives_reload() {
         let (db, dir) = temp_db();
-        let mut settings = Settings::default();
-        settings.onboarding_done = false;
+        let settings = Settings {
+            onboarding_done: false,
+            ..Default::default()
+        };
         db.save_settings(&settings).unwrap();
         let reloaded = db.load_settings().unwrap();
         assert!(!reloaded.onboarding_done);
