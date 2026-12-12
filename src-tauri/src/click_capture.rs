@@ -67,7 +67,10 @@ static PRESS_X: AtomicI32 = AtomicI32::new(0);
 static PRESS_Y: AtomicI32 = AtomicI32::new(0);
 static PRESSED: AtomicBool = AtomicBool::new(false);
 
-static CALLBACK: OnceLock<Mutex<Option<Box<dyn Fn(ClickCapture) + Send + Sync>>>> = OnceLock::new();
+/// Signature of the callback the hook invokes for a completed gesture.
+type CaptureCallback = Box<dyn Fn(ClickCapture) + Send + Sync>;
+
+static CALLBACK: OnceLock<Mutex<Option<CaptureCallback>>> = OnceLock::new();
 
 #[cfg(target_os = "windows")]
 pub fn install<F>(callback: F) -> Result<(), String>

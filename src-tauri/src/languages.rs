@@ -116,7 +116,7 @@ pub const LANGUAGES: &[LanguageEntry] = &[
 /// subtag, so a regional variant still selects its language.
 pub fn resolve_locale(locale: &str) -> &'static str {
     let base = locale
-        .split(|c| c == '-' || c == '_')
+        .split(['-', '_'])
         .next()
         .unwrap_or_default()
         .to_ascii_lowercase();

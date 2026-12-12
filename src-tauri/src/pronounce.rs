@@ -222,11 +222,11 @@ mod tests {
     #[test]
     fn recognises_mpeg_and_id3() {
         let mut mpeg = vec![0xFF, 0xF3, 0x84];
-        mpeg.extend(std::iter::repeat(0).take(600));
+        mpeg.extend(std::iter::repeat_n(0, 600));
         assert!(looks_like_audio(&mpeg));
 
         let mut id3 = b"ID3".to_vec();
-        id3.extend(std::iter::repeat(0).take(600));
+        id3.extend(std::iter::repeat_n(0, 600));
         assert!(looks_like_audio(&id3));
     }
 
