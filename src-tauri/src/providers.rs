@@ -10,6 +10,7 @@
 //! and the Settings page explains what leaves the machine.
 
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use crate::error::AppError;
@@ -20,12 +21,32 @@ const USER_AGENT: &str = concat!(
     " (https://github.com/CyberGems/CyberWords)"
 );
 
+/// One client for the whole process.
+///
+/// Building a `reqwest::Client` per request throws away its connection pool, so
+/// every provider paid a fresh TCP and TLS handshake and a lookup that reached
+/// four providers opened four independent connections to two hosts. The client
+/// is immutable once built, which is why sharing it is safe.
+///
+/// The build can fail (a broken TLS backend), and that error has to reach the
+/// caller instead of being frozen, so the failure is stored and returned again
+/// rather than only the `Ok` case.
+static CLIENT: OnceLock<std::result::Result<reqwest::Client, String>> = OnceLock::new();
+
 fn client() -> Result<reqwest::Client, AppError> {
-    reqwest::Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(Duration::from_secs(12))
-        .build()
-        .map_err(|e| AppError::Network(e.to_string()))
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .user_agent(USER_AGENT)
+                .timeout(Duration::from_secs(12))
+                // A lookup asks a handful of hosts; keeping a few idle
+                // connections per host removes the handshake from the next one.
+                .pool_idle_timeout(Duration::from_secs(90))
+                .build()
+                .map_err(|error| error.to_string())
+        })
+        .clone()
+        .map_err(AppError::Network)
 }
 
 /// One sense of a word under a part of speech.
