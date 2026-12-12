@@ -17,6 +17,7 @@ import {
 
 import { useTheme } from './hooks/useTheme';
 import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
+import { createLookupTickets } from './lib/lookupTickets';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { TextField } from './components/TextField';
 import { Tooltip } from './components/Tooltip';
@@ -122,10 +123,18 @@ export default function App() {
   }, []);
 
   // -- lookup ------------------------------------------------------------
+  // Every lookup takes a ticket. Only the newest ticket may publish its result,
+  // so a slow answer cannot overwrite the word the user asked for after it.
+  // Pressing Enter twice, or clicking a term while the first request is still
+  // in flight, used to let the older response land last.
+  const lookupTickets = useRef(createLookupTickets());
+
   const runLookup = useCallback(
     async (word: string) => {
       const clean = word.trim();
       if (!clean) return;
+      const ticket = lookupTickets.current.take();
+      const isCurrent = () => lookupTickets.current.isCurrent(ticket);
       setQuery(clean);
       setLoading(true);
       setError(null);
@@ -137,11 +146,12 @@ export default function App() {
           source: settings.source_language,
           target: settings.target_language,
         });
-        setEntry(result);
+        if (isCurrent()) setEntry(result);
       } catch (failure) {
-        setError(String(failure));
+        if (isCurrent()) setError(String(failure));
       } finally {
-        setLoading(false);
+        // A stale request must not clear the spinner of the one still running.
+        if (isCurrent()) setLoading(false);
       }
     },
     [settings.target_language, settings.source_language]
