@@ -107,6 +107,7 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 
 - Ficha de diccionario con categoría gramatical, traducciones candidatas, traducciones inversas, definiciones y ejemplos.
 - Sinónimos y antónimos como chips clicables; un clic copia el término.
+- Fichas honestas: si falta la traducción lo dice y nombra los servicios que respondieron, y los problemas de un proveedor se agrupan en una línea por servicio.
 - Transcripción fonética y pronunciación, primero con Google Translate TTS y con las voces del sistema de Windows como respaldo sin conexión.
 - Campo de búsqueda para las palabras que no se pueden capturar de la app de origen.
 - Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con 3 temas (CyberWords, Gris y Claro) más Sistema.
@@ -255,6 +256,8 @@ La interfaz React se comunica con el núcleo Rust mediante comandos Tauri. Los a
 ### 🌍 Ayuda a traducir
 
 ¿Encontraste una redacción mejor o un error en una traducción? Abre un pull request contra el catálogo de un idioma en este repositorio. Cambia solo el valor traducido, usa un pull request por idioma y ejecuta la verificación de localización antes de enviarlo. Consulta la [guía de traducciones](https://cybergems.org/es/translations/) o la [ruta del catálogo y el comando](https://github.com/CyberGems/CyberWords/wiki/Languages-and-Localization-es).
+
+El inglés y el español los mantiene el autor. El alemán, el francés, el italiano y el portugués de Brasil aún no tienen un revisor nativo registrado, así que considera su redacción sin verificar hasta que un hablante la revise.
 
 ---
 
