@@ -463,6 +463,38 @@ check('the missing-translation notice is a flag, not an English sentence', () =>
   );
 });
 
+// -- provider notices are grouped --------------------------------------
+// The grouping lives in lib/notices.ts and has its own node --test cases. What
+// this checks is the wiring: the card must render the grouped list, not the raw
+// entry.notices. A flat map would look identical in a diff and would put one
+// bullet back per problem the same service reported.
+check('the card renders grouped provider notices', () => {
+  const card = fs.readFileSync(path.join(root, 'frontend/src/components/LookupResult.tsx'), 'utf8');
+  const notices = fs.readFileSync(path.join(root, 'frontend/src/lib/notices.ts'), 'utf8');
+
+  assert(
+    /export function groupNotices\(/.test(notices),
+    'lib/notices.ts no longer exports groupNotices',
+  );
+  assert(
+    card.includes("from '../lib/notices'"),
+    'the card does not import the shared grouping helper',
+  );
+  assert(
+    /const groupedNotices = useMemo\(\(\) => groupNotices\(entry\?\.notices/.test(card),
+    'the card stopped grouping the notices before rendering them',
+  );
+  assert(
+    /groupedNotices\.map\(/.test(card),
+    'the notice list does not render the grouped result',
+  );
+  // The count in the summary is the number of groups, not of raw notices.
+  assert(
+    !/\{t\('panel\.providerNotices'\)\}\s*\(\{entry\.notices\.length\}\)/.test(card),
+    'the summary counts raw notices again, so one service can inflate the number',
+  );
+});
+
 // -- concurrent lookups -------------------------------------------------
 // The helper's own cases live in tests/lookup-tickets.checks.mjs. What this
 // checks is the wiring: a guard that exists but is never consulted in App.tsx
