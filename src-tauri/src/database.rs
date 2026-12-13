@@ -31,19 +31,47 @@ const CACHE_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 ///
 /// Without this, a fixed bug kept showing its old result: after lookups started
 /// letting the provider detect the language, a word cached under the previous
-/// build was still answered from the stale row.
-pub const CACHE_SCHEMA_VERSION: i64 = 2;
+/// build was still answered from the stale row. Version 3 added the provider
+/// mask and replaced the English notice stored in an entry with a flag.
+pub const CACHE_SCHEMA_VERSION: i64 = 3;
 
-/// Cache key for one lookup. The version prefix keeps entries written by an
-/// older build from being confused with the current shape.
-pub fn cache_key(source: &str, target: &str, word: &str) -> String {
+/// Cache key for one lookup.
+///
+/// The version prefix keeps entries written by an older build from being
+/// confused with the current shape. `providers` is a short mask of the sources
+/// that were enabled for this lookup: a cached card carries the attribution of
+/// the providers that answered, so turning one off must not keep serving its
+/// data and its name from the cache.
+pub fn cache_key(source: &str, target: &str, word: &str, providers: u8) -> String {
     format!(
-        "v{}:{}:{}:{}",
+        "v{}:{}:{}:{}:{}",
         CACHE_SCHEMA_VERSION,
+        providers,
         source,
         target,
         word.to_lowercase()
     )
+}
+
+/// Bit mask of the providers a lookup may ask, in a stable order.
+///
+/// The bits are part of the cache key, so the order must not change between
+/// builds: a reshuffle would silently answer from the wrong entry.
+pub fn provider_mask(settings: &Settings) -> u8 {
+    let mut mask = 0_u8;
+    if settings.use_google_translate {
+        mask |= 1;
+    }
+    if settings.use_mymemory {
+        mask |= 2;
+    }
+    if settings.use_datamuse {
+        mask |= 4;
+    }
+    if settings.use_wiktionary {
+        mask |= 8;
+    }
+    mask
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -452,11 +480,14 @@ impl Database {
 
     pub fn history(&self, limit: i64, query: &str) -> Result<Vec<HistoryRow>> {
         let connection = self.connection.lock();
-        let pattern = format!("%{}%", query.trim().to_lowercase());
+        // The user types a substring, not a pattern. Without escaping, `%` and
+        // `_` act as wildcards, so filtering for "50%" matched the whole list
+        // and a bare "_" matched every word with at least one character.
+        let pattern = format!("%{}%", escape_like(&query.trim().to_lowercase()));
         let mut statement = connection.prepare(
             "SELECT id, word, source_lang, target_lang, translation, looked_up_at, saved
              FROM history
-             WHERE ?1 = '' OR lower(word) LIKE ?2
+             WHERE ?1 = '' OR lower(word) LIKE ?2 ESCAPE '\\'
              ORDER BY saved DESC, looked_up_at DESC
              LIMIT ?3",
         )?;
@@ -500,6 +531,22 @@ impl Database {
 
 fn now_seconds() -> i64 {
     chrono::Utc::now().timestamp()
+}
+
+/// Make a user's text mean itself inside a `LIKE` pattern.
+///
+/// SQLite treats `%` and `_` as wildcards and takes the backslash as the escape
+/// character here, so all three have to be doubled for the query to match the
+/// literal text the user typed.
+fn escape_like(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        if matches!(ch, '\\' | '%' | '_') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 /// Resolve the profile directory, honouring the portable feature.
@@ -599,7 +646,7 @@ mod tests {
             translation: "breve".into(),
             ..Default::default()
         };
-        let key = cache_key("en", "es", "brief");
+        let key = cache_key("en", "es", "brief", 15);
         db.cache_put(&key, &entry).unwrap();
         let cached = db.cache_get(&key).unwrap().unwrap();
         assert_eq!(cached.translation, "breve");
@@ -620,7 +667,7 @@ mod tests {
             translation: "breve".into(),
             ..Default::default()
         };
-        let current = cache_key("en", "es", "brief");
+        let current = cache_key("en", "es", "brief", 15);
         assert!(current.starts_with(&format!("v{CACHE_SCHEMA_VERSION}:")));
 
         // The shape an older build wrote, with no version prefix.
@@ -641,7 +688,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("versioned.db");
 
-        let current = cache_key("en", "es", "kept");
+        let current = cache_key("en", "es", "kept", 15);
         {
             // Write both shapes into a profile, then close it.
             let connection = rusqlite::Connection::open(&path).unwrap();
@@ -702,6 +749,40 @@ mod tests {
 
         let missing = db.history(10, "zzz").unwrap();
         assert!(missing.is_empty());
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A wildcard typed into the filter is a character, not a pattern.
+    #[test]
+    fn the_history_filter_treats_wildcards_as_text() {
+        let (db, dir) = temp_db();
+        for word in ["50%", "50plus", "a_b", "axb"] {
+            db.record_lookup(
+                &WordEntry {
+                    query: word.into(),
+                    source_lang: "en".into(),
+                    target_lang: "es".into(),
+                    translation: word.into(),
+                    ..Default::default()
+                },
+                500,
+            )
+            .unwrap();
+        }
+
+        // "%" used to match every row; now it only matches the literal.
+        let percent = db.history(10, "%").unwrap();
+        assert_eq!(percent.len(), 1, "a percent sign still behaves as a wildcard");
+        assert_eq!(percent[0].word, "50%");
+
+        // "_" used to match any single character.
+        let underscore = db.history(10, "a_b").unwrap();
+        assert_eq!(underscore.len(), 1, "an underscore still behaves as a wildcard");
+        assert_eq!(underscore[0].word, "a_b");
+
+        // A plain substring still works, which is the normal case.
+        assert_eq!(db.history(10, "50p").unwrap().len(), 1);
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -897,6 +978,32 @@ mod tests {
         assert_eq!(rows[0].translation, "bookmarked");
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Turning a provider off must not keep serving its cached card: the mask
+    /// is part of the key, so the same word asks again with the new set.
+    #[test]
+    fn the_provider_mask_separates_cache_entries() {
+        let mut settings = Settings::default();
+        let all = provider_mask(&settings);
+        assert_eq!(all, 15, "the default profile does not enable every provider");
+
+        settings.use_wiktionary = false;
+        let without_wiki = provider_mask(&settings);
+        assert_ne!(all, without_wiki, "disabling a provider kept the same mask");
+        assert_ne!(
+            cache_key("en", "es", "brief", all),
+            cache_key("en", "es", "brief", without_wiki),
+            "the two provider sets share a cache entry"
+        );
+
+        // Every combination must be a distinct key, or one setting would
+        // answer with another setting's card.
+        let mut seen = std::collections::HashSet::new();
+        for mask in 0..=15_u8 {
+            assert!(seen.insert(cache_key("en", "es", "brief", mask)));
+        }
+        assert_eq!(seen.len(), 16);
     }
 
     #[test]

@@ -99,7 +99,12 @@ impl LookupService {
         } else {
             source.trim().to_lowercase()
         };
-        let cache_key = crate::database::cache_key(&guessed, target, word);
+        let cache_key = crate::database::cache_key(
+            &guessed,
+            target,
+            word,
+            crate::database::provider_mask(settings),
+        );
 
         if let Some(cached) = self.db.cache_get(&cache_key)? {
             // A cached answer is still a lookup the user performed. Recording it
@@ -118,6 +123,9 @@ impl LookupService {
         };
         let mut notices = Vec::new();
         let mut answered = false;
+        // True when a translation was actually requested, so a card without one
+        // can say so. A same-language lookup never asks and must not warn.
+        let source_requested = auto || guessed != target;
 
         // The translation is the headline the user reads, so it resolves first
         // and keeps its ordered fallback: Google, then MyMemory when Google
@@ -263,12 +271,29 @@ impl LookupService {
         entry.synonyms = dedupe(entry.synonyms, word);
         entry.antonyms = dedupe(entry.antonyms, word);
         entry.sources = dedupe(entry.sources, "");
+
+        // Say why the headline is missing instead of leaving a card that starts
+        // with definitions. That reads as an incomplete result; it is really
+        // "the translation could not be fetched, everything else worked". The
+        // flag carries the fact and the card carries the words, so the sentence
+        // exists once per interface language instead of once in Rust.
+        entry.translation_missing =
+            source_requested && entry.translation.trim().is_empty();
         entry.notices = notices;
 
         if !answered {
-            return Err(AppError::Provider(
-                "every provider failed; check your connection".into(),
-            ));
+            // Nothing answered. The cause is already in the notices, so the
+            // error must not claim a connection problem: no provider is asked
+            // when every source is disabled or the pair needs no translation,
+            // and that is a configuration state, not a network failure.
+            let reason = entry
+                .notices
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "no source could answer this word".to_string());
+            return Err(AppError::Provider(format!(
+                "nothing answered: {reason}"
+            )));
         }
 
         // Cache only successful, complete lookups so a provider blip does not

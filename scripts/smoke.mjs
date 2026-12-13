@@ -417,10 +417,17 @@ check('an automatic lookup asks the provider to detect the language', () => {
   );
   // The cache key still needs a stable language before the request, otherwise a
   // cold cache would need the network just to name an entry. It is built by a
-  // helper so the schema version cannot be forgotten at the call site.
+  // helper so the schema version cannot be forgotten at the call site, and it
+  // receives the provider mask so turning a source off cannot serve its card.
   assert(
-    /let cache_key = crate::database::cache_key\(&guessed,/.test(lookup),
+    /let cache_key = crate::database::cache_key\([\s\S]{0,200}?&guessed,/.test(lookup),
     'the cache key no longer uses the pre-request guess',
+  );
+  assert(
+    /let cache_key = crate::database::cache_key\([\s\S]{0,200}?provider_mask\(settings\)/.test(
+      lookup,
+    ),
+    'the cache key dropped the provider mask, so disabling a provider keeps its card',
   );
   const database = fs.readFileSync(path.join(root, 'src-tauri/src/database.rs'), 'utf8');
   assert(
@@ -430,6 +437,29 @@ check('an automatic lookup asks the provider to detect the language', () => {
   assert(
     providers.includes('sl=auto') || providers.includes('sl={}'),
     'the gtx URL stopped taking the source from the caller',
+  );
+});
+
+// -- interface text stays out of Rust -----------------------------------
+// A card that explains a missing translation is interface text: it has to be
+// translated. The backend carries the fact (a flag), never the sentence, so
+// the words exist once per language in the catalogs.
+check('the missing-translation notice is a flag, not an English sentence', () => {
+  const lookup = fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8');
+  const providers = fs.readFileSync(path.join(root, 'src-tauri/src/providers.rs'), 'utf8');
+  const card = fs.readFileSync(path.join(root, 'frontend/src/components/LookupResult.tsx'), 'utf8');
+
+  assert(
+    providers.includes('translation_missing'),
+    'WordEntry no longer carries the missing-translation flag',
+  );
+  assert(
+    !/No translation:|the translator did not answer/i.test(lookup),
+    'the missing-translation sentence is back in Rust; it must live in the catalogs',
+  );
+  assert(
+    card.includes('panel.translationMissing'),
+    'the card does not read the missing-translation string from the catalog',
   );
 });
 

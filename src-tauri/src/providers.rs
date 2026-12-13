@@ -94,6 +94,12 @@ pub struct WordEntry {
     /// Non-fatal problems worth surfacing (a provider down, rate limited).
     #[serde(default)]
     pub notices: Vec<String>,
+    /// The translation was asked for and is missing.
+    ///
+    /// A flag, not a sentence: the card explains it in the interface language.
+    /// A same-language lookup never asks, so this stays false there.
+    #[serde(default)]
+    pub translation_missing: bool,
 }
 
 // ---------------------------------------------------------------------------
