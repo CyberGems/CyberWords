@@ -97,16 +97,18 @@ jobs:
       - name: Typecheck and build the frontend
         run: npm run build
 
-      - name: Check the native crate compiles
-        run: cargo check --manifest-path src-tauri/Cargo.toml --all-targets
+      # `clippy` compiles the crate before it lints, so running
+      # `cargo check --all-targets` first only duplicated that work: the step
+      # after it rebuilt the same targets. Clippy with `-D warnings` is the
+      # compile gate and the lint gate in one pass.
+      - name: Lint and compile the native crate
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
       # The locked set is what a release builds; a lock drift here means the
-      # dependency a user gets differs from the one reviewed.
-      - name: Check the crate builds with locked dependencies
+      # dependency a user gets differs from the one reviewed. It is also the
+      # only step that exercises the portable feature.
+      - name: Check the portable build with locked dependencies
         run: cargo check --manifest-path src-tauri/Cargo.toml --locked --features portable
-
-      - name: Lint the native crate
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
       - name: Run native tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
