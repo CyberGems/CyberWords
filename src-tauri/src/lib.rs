@@ -77,8 +77,6 @@ pub struct TrayMenuState {
     /// Version waiting to be installed, if any; the row only shows when set.
     pub update_version: Option<String>,
     pub pinned: bool,
-    pub hide_on_blur: bool,
-    pub language: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -361,13 +359,10 @@ async fn tray_menu_state(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<TrayMenuState> {
-    let settings = state.settings_snapshot();
     Ok(TrayMenuState {
         version: app.package_info().version.to_string(),
         update_version: updater::tray_update_version(&app),
         pinned: *state.pinned.lock(),
-        hide_on_blur: settings.hide_on_blur,
-        language: settings.ui_language,
     })
 }
 
@@ -1056,7 +1051,6 @@ pub fn run_app() {
             updater::download_update,
             updater::cancel_update_download,
             updater::install_update,
-            updater::dismiss_update_notice,
             updater::skip_update,
             updater::open_update_notice,
             updater::open_release_page,

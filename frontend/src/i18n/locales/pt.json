@@ -36,7 +36,9 @@
     "pronounce": "Pronunciar",
     "sourceLanguage": "Idioma da palavra buscada",
     "targetLanguage": "Idioma para traduzir",
-    "autoDetect": "Automático"
+    "autoDetect": "Automático",
+    "noticeRepeat": "{{label}} ({{total}} problemas)",
+    "translationMissing": "Sem tradução: o tradutor não respondeu. As definições abaixo vêm de outros serviços."
   },
   "history": {
     "title": "Histórico",
@@ -49,7 +51,8 @@
     "clearConfirm": "Limpar todas as buscas, exceto as que você salvou?",
     "deleteRow": "Excluir entrada",
     "clearConfirmAction": "Limpar histórico",
-    "deleteConfirm": "Excluir \"{{word}}\" do histórico? Não é possível desfazer."
+    "deleteConfirm": "Excluir \"{{word}}\" do histórico? Não é possível desfazer.",
+    "loading": "Carregando histórico…"
   },
   "settings": {
     "title": "Configurações",
@@ -169,7 +172,7 @@
     "step2Shortcuts": "Atalhos padrão",
     "step2LookupLabel": "Palavra sob o cursor",
     "step2SearchLabel": "Abrir a busca rápida",
-    "step2ClickCapture": "Buscar com modificador + clique (Alt + clique)",
+    "step2ClickCapture": "Buscar com modificador + clique ({{modifier}} + clique)",
     "step2ClickCaptureHint": "Opcional. Segura esse clique modificado para você buscar palavras direto com o mouse.",
     "step3Title": "Tudo pronto para buscar palavras",
     "step3Sub": "O CyberWords fica leve na área de notificação do Windows até você chamá-lo.",

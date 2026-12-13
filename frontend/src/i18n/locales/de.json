@@ -36,7 +36,9 @@
     "pronounce": "Aussprechen",
     "sourceLanguage": "Sprache des gesuchten Wortes",
     "targetLanguage": "Sprache, in die übersetzt wird",
-    "autoDetect": "Automatisch"
+    "autoDetect": "Automatisch",
+    "noticeRepeat": "{{label}} ({{total}} Probleme)",
+    "translationMissing": "Keine Übersetzung: Der Übersetzer hat nicht geantwortet. Die Definitionen unten stammen von anderen Diensten."
   },
   "history": {
     "title": "Verlauf",
@@ -49,7 +51,8 @@
     "clearConfirm": "Alle Suchanfragen außer den gespeicherten löschen?",
     "deleteRow": "Eintrag löschen",
     "clearConfirmAction": "Verlauf löschen",
-    "deleteConfirm": "\"{{word}}\" aus dem Verlauf löschen? Das lässt sich nicht rückgängig machen."
+    "deleteConfirm": "\"{{word}}\" aus dem Verlauf löschen? Das lässt sich nicht rückgängig machen.",
+    "loading": "Verlauf wird geladen…"
   },
   "settings": {
     "title": "Einstellungen",
@@ -169,7 +172,7 @@
     "step2Shortcuts": "Standard-Tastenkürzel",
     "step2LookupLabel": "Wort unter dem Cursor",
     "step2SearchLabel": "Schnellsuche öffnen",
-    "step2ClickCapture": "Mit Zusatztaste + Klick nachschlagen (Alt + Klick)",
+    "step2ClickCapture": "Nachschlagen mit Modifikator + Klick ({{modifier}} + Klick)",
     "step2ClickCaptureHint": "Optional. Hält den Klick mit Zusatztaste fest, damit du Wörter direkt mit der Maus nachschlagen kannst.",
     "step3Title": "Du kannst jetzt Wörter nachschlagen",
     "step3Sub": "CyberWords bleibt leicht im Windows-Infobereich, bis du es aufrufst.",

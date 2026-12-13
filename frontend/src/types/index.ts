@@ -30,6 +30,8 @@ export interface WordEntry {
   antonyms: string[];
   sources: string[];
   notices: string[];
+  /** The translation was requested and no translator answered. */
+  translation_missing?: boolean;
 }
 
 export interface HistoryRow {
@@ -85,8 +87,6 @@ export interface TrayMenuState {
   version: string;
   update_version: string | null;
   pinned: boolean;
-  hide_on_blur: boolean;
-  language: string;
 }
 
 export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';

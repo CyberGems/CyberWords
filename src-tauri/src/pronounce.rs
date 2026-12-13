@@ -110,10 +110,20 @@ fn looks_like_audio(bytes: &[u8]) -> bool {
 /// Play an MP3 to the default output device and return once it finishes.
 ///
 /// Playback runs on its own thread so the command does not block the async
-/// runtime, and a second request stops the first instead of overlapping.
+/// runtime. A newer request supersedes a clip already playing: pressing the
+/// speaker twice used to start a second clip over the first, because each call
+/// opened its own output device and never touched the previous one.
 #[cfg(target_os = "windows")]
 pub fn play_mp3(bytes: Vec<u8>) -> Result<()> {
     use rodio::stream::DeviceSinkBuilder;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    // The newest request owns the output. A clip that started earlier checks
+    // this token and stops as soon as it sees a newer one, so the two never
+    // overlap. A counter rather than a bool because it also orders them.
+    static PLAYBACK: AtomicU64 = AtomicU64::new(0);
+    let token = PLAYBACK.fetch_add(1, Ordering::SeqCst) + 1;
+    let is_current = || PLAYBACK.load(Ordering::SeqCst) == token;
 
     // Keep the sink alive for the whole playback: dropping it closes the
     // output device and cuts the sound mid-word.
@@ -121,7 +131,16 @@ pub fn play_mp3(bytes: Vec<u8>) -> Result<()> {
         .map_err(|e| AppError::Storage(format!("audio device: {e}")))?;
     let player = rodio::play(sink.mixer(), Cursor::new(bytes))
         .map_err(|e| AppError::Storage(format!("mp3 playback: {e}")))?;
-    player.sleep_until_end();
+
+    // Poll instead of sleeping the whole clip, so a newer request is noticed
+    // quickly and the superseded one does not speak over it.
+    while !player.empty() {
+        if !is_current() {
+            player.stop();
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(60));
+    }
     drop(sink);
     Ok(())
 }

@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-Adds six interface languages, a first-run guide, a localized tray menu with working search and update notices, seven accent tints, larger type, suite shortcut defaults and refreshed branding.
+Explains a missing translation, groups provider problems per service, fixes the history filter and the field undo stack, and stops overlapping pronunciation. Translation, definitions and synonyms now run together.
 <!-- changelog-summary:end -->
 
 > **New to CyberWords?** A lightweight Windows dictionary and translator that reads the word under your pointer and answers in a panel next to it.
@@ -18,23 +18,21 @@ Adds six interface languages, a first-run guide, a localized tray menu with work
 
 ### ✨ Key Features & Highlights
 
-- **A guided first run**: Choose the interface language, theme, accent tint, source and target languages, shortcuts and click capture in three steps. Reopen the guide from About.
-- **Six languages everywhere**: The interface, tray menu and installer selector speak English, Spanish, German, French, Italian and Brazilian Portuguese, with system language detection.
-- **Tray menu rebuilt**: Open search, history and settings, pin the panel, see a real update notice and reach the Windows 10 tray icon list.
-- **Accent tints**: Seven tints paint the CyberWords and Light faces. Gray stays silver and System follows Windows.
-- **Pinning that sticks**: Animated first-run pin help, a tighter pin popup and a state that is remembered between restarts.
-- **Keyboard-first controls**: Every titlebar button has a shortcut, and lookup and search use the suite defaults.
-- **Pronunciation follows your sources**: Turning Google Translate off switches audio to installed Windows voices without a network request.
-- **Clearer interface**: Larger type, stronger secondary-text contrast on dark and light faces, and cleaner hover and spacing states.
-- **Refreshed identity**: The full-resolution CyberGems mark appears in the UI, with only the icon sets this app actually builds.
-- **Donate your way**: PayPal plus cryptocurrency addresses and QR codes, including Dogecoin.
+- **Honest result cards**: A card without a translation now says so and points at the services that did answer, instead of looking like a broken result. Provider problems collapse into one line per service.
+- **Faster answers**: Translation, definitions and synonyms are requested together, so a slow dictionary no longer adds its wait to the others. Each definition provider has its own shorter limit.
+- **Correct language detection**: An automatic lookup lets Google report the language it detected, so a word in the wrong language is no longer labelled or routed from a wrong guess.
+- **Search that means what you type**: `%` and `_` in the history filter are treated as text, and repeating a lookup highlights it as the current one instead of appending a duplicate.
+- **Undo that keeps working**: Typing in a focused field keeps its undo history, so the context menu's Undo is no longer disabled after the first keystroke.
+- **One voice at a time**: Pressing the speaker again stops the clip in progress instead of playing a second one over it.
+- **Fresh cache**: Turning a source off no longer serves the card it contributed to from the cache, and entries written by an older build are dropped at startup.
+- **Clearer prompts**: The onboarding step names the modifier you actually configured, and a lookup that got no answer reports the real cause.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
 
 ### 🚀 Novedades de esta versión
 
-Añade seis idiomas de interfaz, guía de primer arranque, menú de bandeja localizado con búsqueda y avisos de actualización, siete tintes de acento, tipografía más grande, atajos del conjunto y marca renovada.
+Añade un aviso claro cuando falta la traducción, agrupa los problemas por servicio, corrige el filtro del historial y la pila de deshacer, y evita que dos audios se solapen. La traducción, las definiciones y los sinónimos se piden a la vez.
 
 > **¿Nuevo en CyberWords?** Un diccionario y traductor ligero para Windows que lee la palabra bajo el puntero y responde en un panel junto a ella.
 
@@ -42,16 +40,14 @@ Añade seis idiomas de interfaz, guía de primer arranque, menú de bandeja loca
 
 ### ✨ Novedades destacadas
 
-- **Guía de primer arranque**: Elige idioma de interfaz, tema, tinte de acento, idiomas de origen y destino, atajos y captura con clic en tres pasos. Puedes volver a abrirla desde Acerca de.
-- **Seis idiomas en todas partes**: La interfaz, el menú de bandeja y el selector del instalador hablan inglés, español, alemán, francés, italiano y portugués de Brasil, con detección del idioma del sistema.
-- **Menú de bandeja rehecho**: Abre búsqueda, historial y ajustes, fija el panel, consulta un aviso real de actualización y accede a la lista de iconos de bandeja de Windows 10.
-- **Tintes de acento**: Siete tintes colorean las caras CyberWords y Claro. Gris sigue plateado y Sistema sigue a Windows.
-- **Fijado que se recuerda**: Ayuda animada la primera vez, desplegable de fijado más ajustado y estado guardado entre reinicios.
-- **Controles por teclado**: Cada botón de la barra de título tiene atajo, y búsqueda y captura usan los valores del conjunto.
-- **Pronunciación según tus fuentes**: Al desactivar Google Translate el audio usa voces instaladas de Windows sin petición de red.
-- **Interfaz más clara**: Tipografía más grande, mejor contraste del texto secundario en caras oscuras y claras, y estados de hover y espaciado más limpios.
-- **Identidad renovada**: La marca CyberGems a resolución completa aparece en la interfaz, con solo los iconos que esta app compila.
-- **Donaciones a tu manera**: PayPal y direcciones y códigos QR de criptomonedas, incluido Dogecoin.
+- **Fichas honestas**: Una ficha sin traducción lo dice y señala los servicios que sí respondieron, en lugar de parecer un resultado roto. Los problemas de proveedores se resumen en una línea por servicio.
+- **Respuestas más rápidas**: La traducción, las definiciones y los sinónimos se piden a la vez, así que un diccionario lento ya no suma su espera a los demás. Cada proveedor de definiciones tiene su propio límite más corto.
+- **Detección de idioma correcta**: Una búsqueda automática deja que Google informe del idioma detectado, así que una palabra en otro idioma ya no se etiqueta ni se enruta desde una estimación equivocada.
+- **Búsqueda que respeta lo escrito**: `%` y `_` en el filtro del historial se tratan como texto, y repetir una búsqueda la marca como la actual en lugar de duplicar la fila.
+- **Deshacer que sigue funcionando**: Escribir en un campo con el foco conserva su historial, así que Deshacer del menú contextual no queda deshabilitado tras la primera pulsación.
+- **Una sola voz**: Pulsar el altavoz de nuevo detiene el audio en curso en lugar de reproducir otro encima.
+- **Caché al día**: Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y las entradas de una versión anterior se descartan al arrancar.
+- **Avisos más claros**: El paso de la guía nombra el modificador que configuraste, y una búsqueda sin respuesta informa de la causa real.
 
 ### ℹ️ Antes de instalar
 

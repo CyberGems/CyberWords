@@ -18,8 +18,9 @@
  *
  * The values are not free: each one was picked by moving lightness until it
  * cleared 4.5:1 both as text on every surface of its face and as a fill behind
- * that face's `--primary-foreground`. `scripts/check-accent.mjs` measures all of
- * them, so a tint can be added or nudged only if it spends that budget.
+ * that face's `--primary-foreground`. `scripts/smoke.mjs` measures all of them
+ * (the accent checks), so a tint can be added or nudged only if it spends that
+ * budget.
  */
 
 export const TINT_IDS = ['cyan', 'teal', 'blue', 'violet', 'green', 'amber', 'rose'] as const;

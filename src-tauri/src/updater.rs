@@ -108,18 +108,6 @@ pub fn get_update_status(app: AppHandle) -> Option<UpdateStatusPayload> {
     pending.as_ref().map(|p| p.status.clone())
 }
 
-#[tauri::command]
-pub fn dismiss_update_notice(app: AppHandle, version: String, phase: Phase) {
-    let state = app.state::<UpdaterState>();
-    let mut pending = lock_or_recover(&state.pending);
-    if let Some(pending) = pending.as_mut().filter(|p| {
-        p.status.version == version && p.status.state == phase && phase != Phase::Installing
-    }) {
-        pending.status.dismissed = true;
-        emit_status(&app, Some(&pending.status));
-    }
-}
-
 /// The version worth advertising in the tray menu, if any.
 ///
 /// A version the user asked to skip is deliberately absent: the tray is the
@@ -137,7 +125,8 @@ pub fn tray_update_version(app: &AppHandle) -> Option<String> {
 }
 
 /// Open the notice in the panel, marking the check as user-driven so a version
-/// on the skip list is shown anyway when the user asks for it.
+/// on the skip list is shown anyway when the user asks for it. The tray menu
+/// uses it when its update row is clicked.
 #[tauri::command]
 pub fn open_update_notice(app: AppHandle) -> Result<(), String> {
     {
@@ -150,26 +139,6 @@ pub fn open_update_notice(app: AppHandle) -> Result<(), String> {
     }
     crate::show_panel(&app, "update");
     Ok(())
-}
-
-/// The tray entry: open the notice when a version is known, otherwise check
-/// first and show whatever the check found.
-pub fn handle_tray_update(app: &AppHandle) {
-    if tray_update_version(app).is_some() {
-        if let Err(message) = open_update_notice(app.clone()) {
-            error!("Updater: could not open the notice: {message}");
-        }
-        return;
-    }
-
-    let handle = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Err(message) = run_check(&handle, false).await {
-            error!("Updater: manual check failed: {message}");
-        }
-        crate::notify_tray_menu(&handle);
-        crate::show_panel(&handle, "update");
-    });
 }
 
 #[tauri::command]

@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, BookOpen, Languages, Tag, Volume2 } from 'lucide-react';
 import type { WordEntry } from '../types';
+import { groupNotices } from '../lib/notices';
 import { Tooltip } from './Tooltip';
 
 interface LookupResultProps {
@@ -76,6 +78,11 @@ export function LookupResult({
 }: LookupResultProps) {
   const { t } = useTranslation();
 
+  // One line per provider. A provider can report several problems (a timeout
+  // and a fallback failure, for example); listing them all as separate bullets
+  // buries the useful ones.
+  const groupedNotices = useMemo(() => groupNotices(entry?.notices ?? []), [entry?.notices]);
+
   if (loading) {
     return (
       <div className="scroll-area flex items-center justify-center">
@@ -146,6 +153,14 @@ export function LookupResult({
             </div>
           )}
         </section>
+      )}
+
+      {/* The card has content but no headline: say why. */}
+      {entry.translation_missing && !entry.translation && (
+        <p className="flex items-start gap-1.5 rounded-lg border border-destructive/25 bg-destructive/10 px-2 py-1.5 text-[12.5px] leading-snug text-muted-foreground">
+          <AlertCircle size={13} className="mt-0.5 shrink-0 text-destructive" />
+          {t('panel.translationMissing')}
+        </p>
       )}
 
       {/* Dictionary card, grouped by part of speech --------------------- */}
@@ -261,12 +276,21 @@ export function LookupResult({
       {entry.notices.length > 0 && (
         <details className="text-[12px] text-muted-foreground">
           <summary className="cursor-pointer select-none">
-            {t('panel.providerNotices')} ({entry.notices.length})
+            {t('panel.providerNotices')} ({groupedNotices.length})
           </summary>
           <ul className="mt-1 space-y-0.5 pl-3">
-            {entry.notices.map((notice, index) => (
-              <li key={index} className="list-disc">
-                {notice}
+            {groupedNotices.map((notice) => (
+              <li
+                key={notice.label}
+                className="list-disc"
+                // The provider may have reported more than one problem; the
+                // first line is enough to read, and the full text stays a hover
+                // away instead of turning the list into a wall of errors.
+                title={notice.all.length > 1 ? notice.all.join('\n') : undefined}
+              >
+                {notice.all.length > 1
+                  ? t('panel.noticeRepeat', { label: notice.label, total: notice.all.length })
+                  : notice.all[0]}
               </li>
             ))}
           </ul>
