@@ -48,7 +48,8 @@
     "clearAll": "Clear history",
     "clearConfirm": "Clear all lookups except the ones you saved?",
     "deleteRow": "Delete entry",
-    "clearConfirmAction": "Clear history"
+    "clearConfirmAction": "Clear history",
+    "deleteConfirm": "Delete \"{{word}}\" from your history? This cannot be undone."
   },
   "settings": {
     "title": "Settings",
