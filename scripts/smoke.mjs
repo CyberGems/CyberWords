@@ -402,10 +402,16 @@ check('an automatic lookup asks the provider to detect the language', () => {
     'the explicit source path lost the detection fallback',
   );
   // The cache key still needs a stable language before the request, otherwise a
-  // cold cache would need the network just to name an entry.
+  // cold cache would need the network just to name an entry. It is built by a
+  // helper so the schema version cannot be forgotten at the call site.
   assert(
-    /let cache_key = format!\(.*guessed/.test(lookup),
+    /let cache_key = crate::database::cache_key\(&guessed,/.test(lookup),
     'the cache key no longer uses the pre-request guess',
+  );
+  const database = fs.readFileSync(path.join(root, 'src-tauri/src/database.rs'), 'utf8');
+  assert(
+    /CACHE_SCHEMA_VERSION: i64 = \d+/.test(database) && /"v\{\}:/.test(database),
+    'the cache key lost its schema version, so a fixed bug keeps serving its stale result',
   );
   assert(
     providers.includes('sl=auto') || providers.includes('sl={}'),
