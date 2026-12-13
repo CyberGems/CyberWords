@@ -107,6 +107,7 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 
 - Dictionary card with part of speech, candidate translations, reverse translations, definitions and examples.
 - Synonyms and antonyms as clickable chips; a term is copied with one click.
+- Honest cards: a missing translation says so and names the services that answered, and a provider's problems are grouped into one line per service.
 - Phonetic transcription and pronunciation, with Google Translate TTS first and Windows system voices as the offline fallback.
 - Search field for words that cannot be captured from the source app.
 - Interface in six languages (English, Spanish, German, French, Italian and Brazilian Portuguese), with 3 themes (CyberWords, Gray and Light) plus System.
@@ -255,6 +256,8 @@ The React renderer talks to the Rust core through Tauri commands. Updater artifa
 ### 🌍 Help translate
 
 Found a wording issue or a better translation? Open a pull request against one language catalog in this repository. Change only the translated value, keep one language per pull request, and run the localization check before submitting. See the [translation guide](https://cybergems.org/translations/) or the [catalog path and check command](https://github.com/CyberGems/CyberWords/wiki/Languages-and-Localization).
+
+English and Spanish are maintained by the author. German, French, Italian and Brazilian Portuguese have no native reviewer on record yet, so treat their wording as unverified until a speaker revises it.
 
 ---
 
