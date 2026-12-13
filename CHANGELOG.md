@@ -2,6 +2,40 @@
 
 All notable changes to CyberWords. English and Spanish entries cover the same changes.
 
+## [0.2.3] - 2026-12-13
+
+### 🇺🇸 English
+
+- The result card now explains a missing translation instead of leaving a card that starts with definitions, and says the definitions came from other services. A same-language lookup never shows the notice.
+- Provider problems are grouped by service: one line per provider with the full text on hover, instead of a wall of repeated bullets.
+- The history filter treats `%` and `_` as text. Typing either used to match every row or any single character.
+- A lookup that nothing answered now reports what went wrong, not a guessed connection problem.
+- Turning a source off no longer serves the card it contributed to from the cache, and the cache is versioned again so older entries are dropped at startup.
+- Asking for a word that is already in the history highlights it as the current lookup, and the history shows its own loading line.
+- The context menu can undo again after typing: the undo stack used to reset on every keystroke in a field that already had focus, leaving Undo disabled.
+- Pressing the speaker a second time stops the clip that is playing instead of starting a second one over it.
+- The onboarding step names the real modifier configured for click capture.
+- Clearing or deleting history asks with the panel's own dialog, and deleting one row names the word it will remove.
+- Translation, definitions and synonyms now run together, so a slow dictionary no longer adds its timeout to the others. Each definition provider also has its own shorter limit.
+- Lookups let Google detect the language instead of trusting the local guess, so a word in the wrong language is no longer labelled or routed from the wrong one.
+- Removed dead commands and settings the app no longer read: the reverse-translation command, the tray-update handler, the unused tray state fields and an unused dependency.
+
+### 🇪🇸 Español
+
+- La ficha explica ahora una traducción ausente en lugar de empezar directamente por las definiciones, e indica que estas vienen de otros servicios. Una búsqueda al mismo idioma nunca muestra el aviso.
+- Los problemas de los proveedores se agrupan por servicio: una línea por proveedor con el texto completo al pasar el ratón, en lugar de una lista de viñetas repetidas.
+- El filtro del historial trata `%` y `_` como texto. Escribir cualquiera de los dos coincidía con todas las filas o con cualquier carácter.
+- Una búsqueda que no obtuvo respuesta informa de qué falló, no de un problema de conexión supuesto.
+- Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y la caché vuelve a estar versionada para descartar las entradas antiguas al arrancar.
+- Buscar una palabra que ya está en el historial la marca como la búsqueda actual, y el historial muestra su propia línea de carga.
+- El menú contextual vuelve a poder deshacer tras escribir: la pila de deshacer se reiniciaba en cada pulsación en un campo que ya tenía el foco, y Deshacer quedaba deshabilitado.
+- Pulsar el altavoz una segunda vez detiene el audio en curso en lugar de superponer otro encima.
+- El paso de la guía nombra el modificador real configurado para la captura con clic.
+- Vaciar o borrar el historial pregunta con el diálogo del propio panel, y borrar una fila nombra la palabra que se va a eliminar.
+- La traducción, las definiciones y los sinónimos se resuelven a la vez, así que un diccionario lento ya no suma su tiempo de espera a los demás. Cada proveedor de definiciones tiene además su propio límite más corto.
+- Las búsquedas dejan que Google detecte el idioma en lugar de confiar en la estimación local, así que una palabra en otro idioma ya no se etiqueta ni se enruta desde el equivocado.
+- Eliminamos comandos y ajustes que la app ya no leía: el de traducción inversa, el de actualización desde la bandeja, campos de estado de bandeja sin uso y una dependencia sin uso.
+
 ## [0.2.2] - 2026-12-09
 
 ### 🇺🇸 English
