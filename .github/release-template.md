@@ -26,6 +26,9 @@ Explains a missing translation, groups provider problems per service, fixes the 
 - **One voice at a time**: Pressing the speaker again stops the clip in progress instead of playing a second one over it.
 - **Fresh cache**: Turning a source off no longer serves the card it contributed to from the cache, and entries written by an older build are dropped at startup.
 - **Clearer prompts**: The onboarding step names the modifier you actually configured, and a lookup that got no answer reports the real cause.
+- **Every state visible again**: The saved-only filter, the bookmark on a saved row, the danger tone of Delete and the active speaker button had been losing their styling and are back.
+- **One answer wins**: A slow request can no longer replace the result of a newer lookup, so the card always belongs to the word in the search field.
+- **Smaller fixes**: The history limit is a normal text field with the app's context menu, clearing or deleting history asks with the panel's own dialog, and the About screen names the licence as GPL-3.0-only.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
@@ -48,6 +51,9 @@ Añade un aviso claro cuando falta la traducción, agrupa los problemas por serv
 - **Una sola voz**: Pulsar el altavoz de nuevo detiene el audio en curso en lugar de reproducir otro encima.
 - **Caché al día**: Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y las entradas de una versión anterior se descartan al arrancar.
 - **Avisos más claros**: El paso de la guía nombra el modificador que configuraste, y una búsqueda sin respuesta informa de la causa real.
+- **Todos los estados visibles**: El filtro de guardados, el marcador de una fila guardada, el tono de peligro de Eliminar y el botón de altavoz activo habían perdido su estilo y vuelven a verse.
+- **Gana una sola respuesta**: Una petición lenta ya no puede sustituir el resultado de una búsqueda más reciente, así que la ficha siempre corresponde a la palabra del campo.
+- **Arreglos menores**: El límite del historial es un campo de texto normal con el menú contextual de la app, vaciar o borrar el historial pregunta con el diálogo del panel, y Acerca de nombra la licencia como GPL-3.0-only.
 
 ### ℹ️ Antes de instalar
 

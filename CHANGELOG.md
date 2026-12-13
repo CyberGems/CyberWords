@@ -9,6 +9,10 @@ All notable changes to CyberWords. English and Spanish entries cover the same ch
 - The result card now explains a missing translation instead of leaving a card that starts with definitions, and says the definitions came from other services. A same-language lookup never shows the notice.
 - Provider problems are grouped by service: one line per provider with the full text on hover, instead of a wall of repeated bullets.
 - The history filter treats `%` and `_` as text. Typing either used to match every row or any single character.
+- Restored four states that were being written as invalid class names, so the saved-only filter, the bookmark on a saved row, the danger tone of Delete and the active speaker button are visible again.
+- The history limit is a normal text field with the app's context menu instead of a raw number box that opened the WebView's own.
+- A slow answer can no longer land on top of a newer lookup: only the most recent request may publish its result.
+- The About screen names the licence as GPL-3.0-only, which says whether later versions apply.
 - A lookup that nothing answered now reports what went wrong, not a guessed connection problem.
 - Turning a source off no longer serves the card it contributed to from the cache, and the cache is versioned again so older entries are dropped at startup.
 - Looking up a word again moves it to the top of the history instead of adding a duplicate row, and the history shows its own loading line.
@@ -25,6 +29,10 @@ All notable changes to CyberWords. English and Spanish entries cover the same ch
 - La ficha explica ahora una traducción ausente en lugar de empezar directamente por las definiciones, e indica que estas vienen de otros servicios. Una búsqueda al mismo idioma nunca muestra el aviso.
 - Los problemas de los proveedores se agrupan por servicio: una línea por proveedor con el texto completo al pasar el ratón, en lugar de una lista de viñetas repetidas.
 - El filtro del historial trata `%` y `_` como texto. Escribir cualquiera de los dos coincidía con todas las filas o con cualquier carácter.
+- Restauramos cuatro estados que se escribían con nombres de clase inválidos, así que el filtro de guardados, el marcador de una fila guardada, el tono de peligro de Eliminar y el botón de altavoz activo vuelven a verse.
+- El límite del historial es un campo de texto normal con el menú contextual de la app, en lugar de un cuadro numérico que abría el del WebView.
+- Una respuesta lenta ya no puede imponerse a una búsqueda más reciente: solo la petición más nueva publica su resultado.
+- La pantalla Acerca de nombra la licencia como GPL-3.0-only, que indica si se aplican versiones posteriores.
 - Una búsqueda que no obtuvo respuesta informa de qué falló, no de un problema de conexión supuesto.
 - Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y la caché vuelve a estar versionada para descartar las entradas antiguas al arrancar.
 - Volver a buscar una palabra la mueve al principio del historial en lugar de añadir una fila duplicada, y el historial muestra su propia línea de carga.
