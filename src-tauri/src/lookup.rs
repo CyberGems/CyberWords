@@ -61,7 +61,7 @@ impl LookupService {
         } else {
             source.trim().to_lowercase()
         };
-        let cache_key = format!("{}:{}:{}", guessed, target, word.to_lowercase());
+        let cache_key = crate::database::cache_key(&guessed, target, word);
 
         if let Some(cached) = self.db.cache_get(&cache_key)? {
             // A cached answer is still a lookup the user performed. Recording it

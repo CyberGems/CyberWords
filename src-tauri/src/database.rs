@@ -21,6 +21,31 @@ use crate::providers::WordEntry;
 /// typo upstream can stay visible.
 const CACHE_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 
+/// Version of the meaning of a cached entry.
+///
+/// Bump this whenever the code that fills the cache changes what a stored
+/// entry means: a provider is asked differently, a field is derived instead of
+/// copied, the detection moves. The version is part of the cache key, so a
+/// bump makes every older entry unreachable and it is dropped at startup
+/// instead of being served for the rest of its 30-day TTL.
+///
+/// Without this, a fixed bug kept showing its old result: after lookups started
+/// letting the provider detect the language, a word cached under the previous
+/// build was still answered from the stale row.
+pub const CACHE_SCHEMA_VERSION: i64 = 2;
+
+/// Cache key for one lookup. The version prefix keeps entries written by an
+/// older build from being confused with the current shape.
+pub fn cache_key(source: &str, target: &str, word: &str) -> String {
+    format!(
+        "v{}:{}:{}:{}",
+        CACHE_SCHEMA_VERSION,
+        source,
+        target,
+        word.to_lowercase()
+    )
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     /// Language the user reads.
@@ -284,6 +309,15 @@ impl Database {
                      ON history (word, source_lang, target_lang);",
             )?;
         }
+
+        // Entries written under an older cache schema can never be read again,
+        // because the key now carries the version. Dropping them here keeps the
+        // profile from holding dead rows for a month, and it is cheap: the
+        // prefix match walks the primary key.
+        connection.execute(
+            "DELETE FROM cache WHERE cache_key NOT LIKE ?1",
+            params![format!("v{CACHE_SCHEMA_VERSION}:%")],
+        )?;
         Ok(())
     }
 
@@ -565,12 +599,84 @@ mod tests {
             translation: "breve".into(),
             ..Default::default()
         };
-        db.cache_put("en:es:brief", &entry).unwrap();
-        let cached = db.cache_get("en:es:brief").unwrap().unwrap();
+        let key = cache_key("en", "es", "brief");
+        db.cache_put(&key, &entry).unwrap();
+        let cached = db.cache_get(&key).unwrap().unwrap();
         assert_eq!(cached.translation, "breve");
 
         db.cache_clear().unwrap();
-        assert!(db.cache_get("en:es:brief").unwrap().is_none());
+        assert!(db.cache_get(&key).unwrap().is_none());
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A key written by an older build must never be served: the version is
+    /// what keeps a fixed bug from answering with its stale result.
+    #[test]
+    fn a_key_from_an_older_schema_is_not_read() {
+        let (db, dir) = temp_db();
+        let entry = WordEntry {
+            query: "brief".into(),
+            translation: "breve".into(),
+            ..Default::default()
+        };
+        let current = cache_key("en", "es", "brief");
+        assert!(current.starts_with(&format!("v{CACHE_SCHEMA_VERSION}:")));
+
+        // The shape an older build wrote, with no version prefix.
+        db.cache_put("en:es:brief", &entry).unwrap();
+        assert!(
+            db.cache_get(&current).unwrap().is_none(),
+            "an unversioned entry was read through the current key"
+        );
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Opening a profile drops entries it can no longer read, so they do not
+    /// sit in the file for the rest of their TTL.
+    #[test]
+    fn opening_a_profile_drops_entries_from_an_older_schema() {
+        let dir = std::env::temp_dir().join(format!("cyberwords-cachever-{}", uuid_like()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("versioned.db");
+
+        let current = cache_key("en", "es", "kept");
+        {
+            // Write both shapes into a profile, then close it.
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE cache (
+                        cache_key TEXT PRIMARY KEY,
+                        payload TEXT NOT NULL,
+                        created_at INTEGER NOT NULL
+                     );",
+                )
+                .unwrap();
+            let entry = serde_json::to_string(&WordEntry::default()).unwrap();
+            for key in ["en:es:brief", current.as_str()] {
+                connection
+                    .execute(
+                        "INSERT INTO cache (cache_key, payload, created_at) VALUES (?1, ?2, ?3)",
+                        params![key, entry, now_seconds()],
+                    )
+                    .unwrap();
+            }
+        }
+
+        // Opening runs the migration, which removes the unreadable shape.
+        let db = Database::open(&path).unwrap();
+        let connection = db.connection.lock();
+        let keys: Vec<String> = connection
+            .prepare("SELECT cache_key FROM cache")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        assert_eq!(keys, vec![current], "the older entry survived the cleanup");
+        drop(connection);
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
     }
