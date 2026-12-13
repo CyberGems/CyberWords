@@ -377,6 +377,42 @@ check('every settings field resolves to a catalog key', () => {
   }
 });
 
+// -- language detection ------------------------------------------------
+// The local guesser is only a heuristic; the real detection is Google's. If the
+// "auto" request stopped forwarding `sl=auto`, the endpoint would translate
+// from a guessed language and never correct a wrong one, which is exactly the
+// bug the request was changed to fix.
+check('an automatic lookup asks the provider to detect the language', () => {
+  const lookup = fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8');
+  const providers = fs.readFileSync(path.join(root, 'src-tauri/src/providers.rs'), 'utf8');
+
+  assert(
+    /if auto \{\s*"auto"\s*\}/.test(lookup),
+    'the lookup no longer forwards "auto" to the provider, so a wrong guess is never corrected',
+  );
+  // The gate must not skip the request when the guess equals the target: the
+  // guess is a routing hint, not a language. "bonjour" guesses as English and
+  // translating it into English returned nothing before this was fixed.
+  assert(
+    /if auto \|\| guessed != target/.test(lookup),
+    'an automatic lookup skips the translation when the guess matches the target',
+  );
+  assert(
+    lookup.includes('detect_language(word)'),
+    'the explicit source path lost the detection fallback',
+  );
+  // The cache key still needs a stable language before the request, otherwise a
+  // cold cache would need the network just to name an entry.
+  assert(
+    /let cache_key = format!\(.*guessed/.test(lookup),
+    'the cache key no longer uses the pre-request guess',
+  );
+  assert(
+    providers.includes('sl=auto') || providers.includes('sl={}'),
+    'the gtx URL stopped taking the source from the caller',
+  );
+});
+
 // -- concurrent lookups -------------------------------------------------
 // The helper's own cases live in tests/lookup-tickets.checks.mjs. What this
 // checks is the wiring: a guard that exists but is never consulted in App.tsx

@@ -132,21 +132,31 @@ struct GtxEntry {
     reverse_translation: Vec<String>,
 }
 
+/// Build the gtx URL, kept separate from the request so the query it produces
+/// can be asserted without a network call.
+fn google_url(text: &str, source: &str, target: &str) -> String {
+    format!(
+        "https://translate.googleapis.com/translate_a/single?client=gtx&sl={}&tl={}&dt=t&dt=bd&dj=1&q={}",
+        urlencoding(source),
+        urlencoding(target),
+        urlencoding(text)
+    )
+}
+
 /// `client=gtx` is the endpoint Google's own web client uses. It is not a
 /// documented public API, so it is labelled as unofficial in Settings and can
 /// be disabled. `dt=bd` asks for the dictionary block, which is what makes a
 /// single word return parts of speech instead of one flat string.
+///
+/// `source` accepts `auto`: the endpoint then detects the language itself and
+/// reports it in `src`, which is what the caller should trust over a local
+/// guess.
 pub async fn google_translate(
     text: &str,
     source: &str,
     target: &str,
 ) -> Result<WordEntry, AppError> {
-    let url = format!(
-        "https://translate.googleapis.com/translate_a/single?client=gtx&sl={}&tl={}&dt=t&dt=bd&dj=1&q={}",
-        urlencoding(source),
-        urlencoding(target),
-        urlencoding(text)
-    );
+    let url = google_url(text, source, target);
     let response = client()?
         .get(&url)
         .send()
@@ -610,5 +620,30 @@ mod tests {
     fn dedupe_is_case_insensitive_and_drops_blanks() {
         let result = dedupe(vec!["Happy".into(), "happy".into(), "".into(), "sad".into()]);
         assert_eq!(result, vec!["Happy".to_string(), "sad".to_string()]);
+    }
+
+    /// `sl=auto` is the whole point of letting Google detect: without it the
+    /// endpoint is told a language and never corrects a wrong guess.
+    #[test]
+    fn the_gtranslate_url_forwards_auto_detection() {
+        let url = google_url("café", "auto", "es");
+        assert!(url.contains("sl=auto&"), "auto detection is not forwarded: {url}");
+        assert!(url.contains("tl=es&"), "the target language is missing: {url}");
+        assert!(url.contains("q=caf%C3%A9"), "the query is not encoded: {url}");
+    }
+
+    /// An explicit source still wins; the user may know better than the
+    /// detector, which is why the setting exists.
+    #[test]
+    fn the_gtranslate_url_keeps_an_explicit_source() {
+        let url = google_url("brief", "en", "es");
+        assert!(url.contains("sl=en&"), "an explicit source was replaced: {url}");
+    }
+
+    #[test]
+    fn a_working_client_is_reusable() {
+        // Two calls must return a usable client, not a poisoned shared slot.
+        assert!(client().is_ok());
+        assert!(client().is_ok());
     }
 }
