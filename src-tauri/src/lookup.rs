@@ -49,12 +49,19 @@ impl LookupService {
             return Err(AppError::Invalid("query too long".into()));
         }
 
-        let source = if source.trim().is_empty() || source.eq_ignore_ascii_case("auto") {
+        // The requested source and the one used for routing are different
+        // things. "auto" asks Google to detect the language itself, which is
+        // far more reliable than the local heuristic for short words ("café",
+        // "über" and every single-token lookup). The guess is still needed
+        // before the request, because the cache key has to be stable without a
+        // network call, so it keys the entry and Google corrects it afterwards.
+        let auto = source.trim().is_empty() || source.eq_ignore_ascii_case("auto");
+        let guessed = if auto {
             detect_language(word)
         } else {
             source.trim().to_lowercase()
         };
-        let cache_key = format!("{}:{}:{}", source, target, word.to_lowercase());
+        let cache_key = format!("{}:{}:{}", guessed, target, word.to_lowercase());
 
         if let Some(cached) = self.db.cache_get(&cache_key)? {
             // A cached answer is still a lookup the user performed. Recording it
@@ -67,7 +74,7 @@ impl LookupService {
 
         let mut entry = WordEntry {
             query: word.to_string(),
-            source_lang: source.clone(),
+            source_lang: guessed.clone(),
             target_lang: target.to_string(),
             ..Default::default()
         };
@@ -79,9 +86,15 @@ impl LookupService {
         // fails. Definitions and synonyms do not depend on it and run together
         // afterwards, so a slow provider no longer adds its full timeout to
         // every other one.
-        if source != target {
+        //
+        // An automatic lookup always asks, even when the guess matches the
+        // target: the guess is only a routing hint, and skipping the request on
+        // it would drop the translation for a word whose real language differs
+        // ("bonjour" guessed as English while translating into English).
+        if auto || guessed != target {
             if settings.use_google_translate {
-                match providers::google_translate(word, &source, target).await {
+                let requested = if auto { "auto" } else { guessed.as_str() };
+                match providers::google_translate(word, requested, target).await {
                     Ok(result) => {
                         entry.translation = result.translation;
                         // Google reports the language it actually detected,
@@ -99,7 +112,7 @@ impl LookupService {
                         if settings.use_mymemory {
                             match providers::mymemory_translate(
                                 word,
-                                &source,
+                                &guessed,
                                 target,
                                 &settings.mymemory_email,
                             )
@@ -120,7 +133,7 @@ impl LookupService {
             } else if settings.use_mymemory {
                 match providers::mymemory_translate(
                     word,
-                    &source,
+                    &guessed,
                     target,
                     &settings.mymemory_email,
                 )
@@ -136,10 +149,10 @@ impl LookupService {
             }
         }
 
-        let want_dictionary = source == "en" || target == "en";
+        let want_dictionary = guessed == "en" || target == "en";
         let want_wiktionary = settings.use_wiktionary && !word.contains(' ');
-        let want_datamuse = settings.use_datamuse && !word.contains(' ') && source == "en";
-        let wiki_lang = if source == "en" { "en" } else { source.as_str() };
+        let want_datamuse = settings.use_datamuse && !word.contains(' ') && guessed == "en";
+        let wiki_lang = if guessed == "en" { "en" } else { guessed.as_str() };
 
         // Every enabled definition provider is asked at once. `join!` keeps the
         // results positional, so merging stays deterministic no matter which
@@ -234,27 +247,6 @@ impl LookupService {
         let _ = self.db.cache_put(&cache_key, &entry);
         let _ = self.db.record_lookup(&entry, settings.history_limit);
         Ok(entry)
-    }
-
-    /// Reverse translation for a specific term the user clicked.
-    pub async fn translate_term(
-        &self,
-        term: &str,
-        from: &str,
-        to: &str,
-        settings: &Settings,
-    ) -> Result<String> {
-        let key = format!("term:{}:{}:{}", from, to, term.to_lowercase());
-        if let Some(cached) = self.db.cache_get(&key)? {
-            return Ok(cached.translation);
-        }
-        let entry = if settings.use_google_translate {
-            providers::google_translate(term, from, to).await?
-        } else {
-            providers::mymemory_translate(term, from, to, &settings.mymemory_email).await?
-        };
-        let _ = self.db.cache_put(&key, &entry);
-        Ok(entry.translation)
     }
 }
 

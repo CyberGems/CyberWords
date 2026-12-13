@@ -171,17 +171,6 @@ async fn lookup_word(
 }
 
 #[tauri::command]
-async fn translate_term(
-    state: tauri::State<'_, AppState>,
-    term: String,
-    from: String,
-    to: String,
-) -> Result<String> {
-    let settings = state.settings_snapshot();
-    state.lookup.translate_term(&term, &from, &to, &settings).await
-}
-
-#[tauri::command]
 async fn get_history(
     state: tauri::State<'_, AppState>,
     query: Option<String>,
@@ -1039,7 +1028,6 @@ pub fn run_app() {
             get_settings,
             save_settings,
             lookup_word,
-            translate_term,
             get_history,
             set_history_saved,
             delete_history_row,
