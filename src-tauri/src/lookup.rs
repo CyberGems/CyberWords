@@ -236,26 +236,6 @@ impl LookupService {
         Ok(entry)
     }
 
-    /// Reverse translation for a specific term the user clicked.
-    pub async fn translate_term(
-        &self,
-        term: &str,
-        from: &str,
-        to: &str,
-        settings: &Settings,
-    ) -> Result<String> {
-        let key = format!("term:{}:{}:{}", from, to, term.to_lowercase());
-        if let Some(cached) = self.db.cache_get(&key)? {
-            return Ok(cached.translation);
-        }
-        let entry = if settings.use_google_translate {
-            providers::google_translate(term, from, to).await?
-        } else {
-            providers::mymemory_translate(term, from, to, &settings.mymemory_email).await?
-        };
-        let _ = self.db.cache_put(&key, &entry);
-        Ok(entry.translation)
-    }
 }
 
 /// Very small language guesser: enough to pick a provider and a language
