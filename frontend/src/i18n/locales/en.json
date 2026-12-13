@@ -96,7 +96,7 @@
     "autoUpdate": "Check for updates automatically",
     "autoUpdateHint": "Looks for a new version a few seconds after startup and shows it in the tray menu. Nothing is downloaded until you ask.",
     "checkNow": "Check for updates",
-    "license": "Licensed under GPLv3",
+    "license": "Licensed under GPL-3.0-only",
     "madeBy": "Part of the CyberGems suite",
     "showOnboarding": "Show welcome guide",
     "shiftClickUnavailable": "This gesture works on Windows only.",
