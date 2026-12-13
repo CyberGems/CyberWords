@@ -97,7 +97,7 @@
     "autoUpdate": "Buscar actualizaciones automáticamente",
     "autoUpdateHint": "Busca una versión nueva unos segundos después de arrancar y la muestra en el menú de la bandeja. No descarga nada hasta que se lo pidas.",
     "checkNow": "Buscar actualizaciones",
-    "license": "Bajo licencia GPLv3",
+    "license": "Bajo licencia GPL-3.0-only",
     "madeBy": "Parte del suite CyberGems",
     "showOnboarding": "Mostrar guía de bienvenida",
     "shiftClickUnavailable": "Este gesto solo funciona en Windows.",
