@@ -155,7 +155,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
       <div className="scroll-area space-y-0.5">
         {loading && (
           <p className="py-6 text-center text-[12.5px] text-muted-foreground">
-            {t('common.loading')}
+            {t('history.loading')}
           </p>
         )}
         {!loading && visible.length === 0 && (

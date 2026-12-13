@@ -36,7 +36,9 @@
     "pronounce": "Pronounce",
     "sourceLanguage": "Language of the word you look up",
     "targetLanguage": "Language to translate into",
-    "autoDetect": "Auto"
+    "autoDetect": "Auto",
+    "noticeRepeat": "{{label}} ({{total}} problems)",
+    "translationMissing": "No translation: the translator did not answer. The definitions below came from other services."
   },
   "history": {
     "title": "History",
@@ -49,7 +51,8 @@
     "clearConfirm": "Clear all lookups except the ones you saved?",
     "deleteRow": "Delete entry",
     "clearConfirmAction": "Clear history",
-    "deleteConfirm": "Delete \"{{word}}\" from your history? This cannot be undone."
+    "deleteConfirm": "Delete \"{{word}}\" from your history? This cannot be undone.",
+    "loading": "Loading history…"
   },
   "settings": {
     "title": "Settings",
@@ -169,7 +172,7 @@
     "step2Shortcuts": "Default shortcuts",
     "step2LookupLabel": "Word under cursor",
     "step2SearchLabel": "Open quick search",
-    "step2ClickCapture": "Look up on modifier + click (Alt + Click)",
+    "step2ClickCapture": "Look up on modifier + click ({{modifier}} + Click)",
     "step2ClickCaptureHint": "Optional. Holds the modified click so you can look up words directly with your mouse.",
     "step3Title": "You're ready to look up words",
     "step3Sub": "CyberWords stays light in your Windows system tray until you call it.",
