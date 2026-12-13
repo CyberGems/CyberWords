@@ -4,12 +4,11 @@ version = 4
 
 [[package]]
 name = "CyberWords"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "chrono",
  "dirs 5.0.1",
  "log",
- "once_cell",
  "parking_lot",
  "reqwest",
  "rodio",

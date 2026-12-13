@@ -239,10 +239,6 @@ pub fn set_enabled(enabled: bool, modifier: ClickModifier, button: ClickButton) 
     );
 }
 
-pub fn is_enabled() -> bool {
-    ENABLED.load(Ordering::Relaxed)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

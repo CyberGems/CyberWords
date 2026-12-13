@@ -68,8 +68,6 @@ export function TrayMenuView({
             version,
             update_version: null,
             pinned,
-            hide_on_blur: true,
-            language: '',
           });
         } catch {
           setState(null);
