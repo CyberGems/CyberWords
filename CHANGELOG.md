@@ -11,7 +11,7 @@ All notable changes to CyberWords. English and Spanish entries cover the same ch
 - The history filter treats `%` and `_` as text. Typing either used to match every row or any single character.
 - A lookup that nothing answered now reports what went wrong, not a guessed connection problem.
 - Turning a source off no longer serves the card it contributed to from the cache, and the cache is versioned again so older entries are dropped at startup.
-- Asking for a word that is already in the history highlights it as the current lookup, and the history shows its own loading line.
+- Looking up a word again moves it to the top of the history instead of adding a duplicate row, and the history shows its own loading line.
 - The context menu can undo again after typing: the undo stack used to reset on every keystroke in a field that already had focus, leaving Undo disabled.
 - Pressing the speaker a second time stops the clip that is playing instead of starting a second one over it.
 - The onboarding step names the real modifier configured for click capture.
@@ -27,7 +27,7 @@ All notable changes to CyberWords. English and Spanish entries cover the same ch
 - El filtro del historial trata `%` y `_` como texto. Escribir cualquiera de los dos coincidía con todas las filas o con cualquier carácter.
 - Una búsqueda que no obtuvo respuesta informa de qué falló, no de un problema de conexión supuesto.
 - Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y la caché vuelve a estar versionada para descartar las entradas antiguas al arrancar.
-- Buscar una palabra que ya está en el historial la marca como la búsqueda actual, y el historial muestra su propia línea de carga.
+- Volver a buscar una palabra la mueve al principio del historial en lugar de añadir una fila duplicada, y el historial muestra su propia línea de carga.
 - El menú contextual vuelve a poder deshacer tras escribir: la pila de deshacer se reiniciaba en cada pulsación en un campo que ya tenía el foco, y Deshacer quedaba deshabilitado.
 - Pulsar el altavoz una segunda vez detiene el audio en curso en lugar de superponer otro encima.
 - El paso de la guía nombra el modificador real configurado para la captura con clic.

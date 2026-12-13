@@ -21,7 +21,7 @@ Explains a missing translation, groups provider problems per service, fixes the 
 - **Honest result cards**: A card without a translation now says so and points at the services that did answer, instead of looking like a broken result. Provider problems collapse into one line per service.
 - **Faster answers**: Translation, definitions and synonyms are requested together, so a slow dictionary no longer adds its wait to the others. Each definition provider has its own shorter limit.
 - **Correct language detection**: An automatic lookup lets Google report the language it detected, so a word in the wrong language is no longer labelled or routed from a wrong guess.
-- **Search that means what you type**: `%` and `_` in the history filter are treated as text, and repeating a lookup highlights it as the current one instead of appending a duplicate.
+- **Search that means what you type**: `%` and `_` in the history filter are treated as text, and looking the same word up again moves it to the top of the history instead of adding a duplicate row.
 - **Undo that keeps working**: Typing in a focused field keeps its undo history, so the context menu's Undo is no longer disabled after the first keystroke.
 - **One voice at a time**: Pressing the speaker again stops the clip in progress instead of playing a second one over it.
 - **Fresh cache**: Turning a source off no longer serves the card it contributed to from the cache, and entries written by an older build are dropped at startup.
@@ -43,7 +43,7 @@ Añade un aviso claro cuando falta la traducción, agrupa los problemas por serv
 - **Fichas honestas**: Una ficha sin traducción lo dice y señala los servicios que sí respondieron, en lugar de parecer un resultado roto. Los problemas de proveedores se resumen en una línea por servicio.
 - **Respuestas más rápidas**: La traducción, las definiciones y los sinónimos se piden a la vez, así que un diccionario lento ya no suma su espera a los demás. Cada proveedor de definiciones tiene su propio límite más corto.
 - **Detección de idioma correcta**: Una búsqueda automática deja que Google informe del idioma detectado, así que una palabra en otro idioma ya no se etiqueta ni se enruta desde una estimación equivocada.
-- **Búsqueda que respeta lo escrito**: `%` y `_` en el filtro del historial se tratan como texto, y repetir una búsqueda la marca como la actual en lugar de duplicar la fila.
+- **Búsqueda que respeta lo escrito**: `%` y `_` en el filtro del historial se tratan como texto, y volver a buscar la misma palabra la mueve al principio del historial en lugar de duplicar la fila.
 - **Deshacer que sigue funcionando**: Escribir en un campo con el foco conserva su historial, así que Deshacer del menú contextual no queda deshabilitado tras la primera pulsación.
 - **Una sola voz**: Pulsar el altavoz de nuevo detiene el audio en curso en lugar de reproducir otro encima.
 - **Caché al día**: Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y las entradas de una versión anterior se descartan al arrancar.
