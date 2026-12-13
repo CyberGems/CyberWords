@@ -300,6 +300,20 @@ check('confirmations use the panel dialog, not the WebView one', () => {
     history.includes("t('history.clearConfirmAction')") && history.includes("t('common.cancel')"),
     'the confirmation dialog does not take its labels from the catalog',
   );
+  // Deleting one entry has no undo either, and the delete button must not call
+  // the command directly: it opens the dialog first.
+  assert(
+    history.includes('setConfirmingDelete(row)'),
+    'deleting an entry no longer confirms before it removes the row',
+  );
+  assert(
+    !/onClick=\{\(\) => void deleteRow\(/.test(history),
+    'the delete button calls the command directly, skipping the confirmation',
+  );
+  assert(
+    history.includes("t('history.deleteConfirm'"),
+    'the delete confirmation does not take its message from the catalog',
+  );
 });
 
 check('text fields route through the shared context menu', () => {

@@ -10,8 +10,13 @@
 //! ordered fallback (Google, then MyMemory). The definition and synonym
 //! providers take the same `join!`, so their timeouts overlap instead of
 //! adding up: a lookup used to wait for each host in turn.
+//!
+//! Definitions also run on a shorter budget than the translation. A dictionary
+//! that stalls must not hold a card Google already answered, so each of those
+//! requests is cut off at `DEFINITION_BUDGET` and reported as a notice.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::database::{Database, Settings};
 use crate::error::{AppError, Result};
@@ -19,6 +24,39 @@ use crate::providers::{self, WordEntry};
 
 pub struct LookupService {
     db: Arc<Database>,
+}
+
+/// How long a definition or synonym provider may take before it is dropped.
+///
+/// These endpoints answer in well under two seconds when they are healthy
+/// (measured: 0.5 s to 1.2 s), while the translator can need several. The
+/// client's own 12 s applies to the whole request; this budget is what keeps a
+/// single slow dictionary from holding the whole card.
+const DEFINITION_BUDGET: Duration = Duration::from_secs(6);
+
+/// Run one provider under the definition budget, or skip it when disabled.
+///
+/// The result is the provider's own `Result`, so the caller keeps the notices
+/// it already formats: a timeout becomes a plain error message that names the
+/// budget, which is the same shape a provider failure has.
+async fn budgeted<T, F>(
+    enabled: bool,
+    label: &'static str,
+    request: F,
+) -> Option<std::result::Result<T, AppError>>
+where
+    F: std::future::Future<Output = std::result::Result<T, AppError>>,
+{
+    if !enabled {
+        return None;
+    }
+    match tokio::time::timeout(DEFINITION_BUDGET, request).await {
+        Ok(result) => Some(result),
+        Err(_) => Some(Err(AppError::Provider(format!(
+            "{label} did not answer within {}s",
+            DEFINITION_BUDGET.as_secs()
+        )))),
+    }
 }
 
 impl LookupService {
@@ -156,66 +194,57 @@ impl LookupService {
 
         // Every enabled definition provider is asked at once. `join!` keeps the
         // results positional, so merging stays deterministic no matter which
-        // host answers first.
+        // host answers first. Each one runs on the shorter definition budget,
+        // and a missed budget becomes a notice like any other failure.
         let (dictionary, wiktionary, synonyms, antonyms) = tokio::join!(
-            async {
-                if want_dictionary {
-                    Some(providers::free_dictionary(word).await)
-                } else {
-                    None
-                }
-            },
-            async {
-                if want_wiktionary {
-                    Some(providers::wiktionary(word, wiki_lang).await)
-                } else {
-                    None
-                }
-            },
-            async {
-                if want_datamuse {
-                    Some(providers::datamuse_synonyms(word).await)
-                } else {
-                    None
-                }
-            },
-            async {
-                if want_datamuse {
-                    Some(providers::datamuse_antonyms(word).await)
-                } else {
-                    None
-                }
-            },
+            budgeted(
+                want_dictionary,
+                "Free Dictionary",
+                providers::free_dictionary(word)
+            ),
+            budgeted(
+                want_wiktionary,
+                "Wiktionary",
+                providers::wiktionary(word, wiki_lang)
+            ),
+            budgeted(
+                want_datamuse,
+                "Datamuse synonyms",
+                providers::datamuse_synonyms(word)
+            ),
+            budgeted(
+                want_datamuse,
+                "Datamuse antonyms",
+                providers::datamuse_antonyms(word)
+            ),
         );
 
         // Definitions: the free dictionary covers English, Wiktionary the rest.
-        if let Some(result) = dictionary {
-            match result {
-                Ok(definitions) => {
-                    if entry.phonetic.is_empty() {
-                        entry.phonetic = definitions.phonetic;
-                    }
-                    entry.senses.extend(definitions.senses);
-                    entry.synonyms.extend(definitions.synonyms);
-                    entry.antonyms.extend(definitions.antonyms);
-                    entry.sources.extend(definitions.sources);
-                    answered = true;
+        match dictionary {
+            Some(Ok(definitions)) => {
+                if entry.phonetic.is_empty() {
+                    entry.phonetic = definitions.phonetic;
                 }
-                Err(error) => notices.push(format!("Free Dictionary: {error}")),
+                entry.senses.extend(definitions.senses);
+                entry.synonyms.extend(definitions.synonyms);
+                entry.antonyms.extend(definitions.antonyms);
+                entry.sources.extend(definitions.sources);
+                answered = true;
             }
+            Some(Err(error)) => notices.push(format!("Free Dictionary: {error}")),
+            None => {}
         }
 
-        if let Some(result) = wiktionary {
-            match result {
-                Ok(definitions) => {
-                    // Wiktionary returns every language's entry for the same
-                    // spelling; keep the senses, they are still useful.
-                    entry.senses.extend(definitions.senses);
-                    entry.sources.extend(definitions.sources);
-                    answered = true;
-                }
-                Err(error) => notices.push(format!("Wiktionary: {error}")),
+        match wiktionary {
+            Some(Ok(definitions)) => {
+                // Wiktionary returns every language's entry for the same
+                // spelling; keep the senses, they are still useful.
+                entry.senses.extend(definitions.senses);
+                entry.sources.extend(definitions.sources);
+                answered = true;
             }
+            Some(Err(error)) => notices.push(format!("Wiktionary: {error}")),
+            None => {}
         }
 
         // A missing synonym list is not worth a notice: the word card is still
@@ -354,5 +383,44 @@ mod tests {
             elapsed < std::time::Duration::from_millis(600),
             "the providers ran in sequence ({elapsed:?} for four 200 ms tasks)"
         );
+    }
+
+    /// A definition provider that stalls is cut off instead of holding the card.
+    /// The budget is what keeps a slow dictionary from delaying a card the
+    /// translator already answered.
+    #[tokio::test]
+    async fn a_stalled_definition_provider_hits_the_budget() {
+        let started = std::time::Instant::now();
+        let result: Option<std::result::Result<u8, AppError>> = budgeted(
+            true,
+            "Slow Dictionary",
+            async {
+                tokio::time::sleep(DEFINITION_BUDGET * 4).await;
+                Ok(0_u8)
+            },
+        )
+        .await;
+
+        let error = match result {
+            Some(Err(error)) => error,
+            other => panic!("expected a timeout error, got {other:?}"),
+        };
+        assert!(
+            error.to_string().contains("did not answer"),
+            "a timeout must explain itself: {error}"
+        );
+        assert!(
+            started.elapsed() < DEFINITION_BUDGET * 2,
+            "the budget did not cut the request short ({:?})",
+            started.elapsed()
+        );
+    }
+
+    /// A disabled provider is never asked, so it costs nothing.
+    #[tokio::test]
+    async fn a_disabled_provider_is_skipped() {
+        let result: Option<std::result::Result<u8, AppError>> =
+            budgeted(false, "Unused", async { Ok(1_u8) }).await;
+        assert!(result.is_none());
     }
 }
