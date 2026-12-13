@@ -48,7 +48,8 @@
     "clearAll": "Effacer l'historique",
     "clearConfirm": "Effacer toutes les recherches sauf celles que vous avez enregistrées ?",
     "deleteRow": "Supprimer l'entrée",
-    "clearConfirmAction": "Effacer l'historique"
+    "clearConfirmAction": "Effacer l'historique",
+    "deleteConfirm": "Supprimer « {{word}} » de l'historique ? Cette action est irréversible."
   },
   "settings": {
     "title": "Paramètres",

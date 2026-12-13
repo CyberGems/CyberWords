@@ -48,7 +48,8 @@
     "clearAll": "Borrar historial",
     "clearConfirm": "¿Borrar todas las búsquedas excepto las que guardaste?",
     "deleteRow": "Eliminar entrada",
-    "clearConfirmAction": "Borrar historial"
+    "clearConfirmAction": "Borrar historial",
+    "deleteConfirm": "¿Eliminar \"{{word}}\" del historial? No se puede deshacer."
   },
   "settings": {
     "title": "Ajustes",

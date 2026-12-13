@@ -48,7 +48,8 @@
     "clearAll": "Cancella cronologia",
     "clearConfirm": "Cancellare tutte le ricerche tranne quelle salvate?",
     "deleteRow": "Elimina voce",
-    "clearConfirmAction": "Cancella cronologia"
+    "clearConfirmAction": "Cancella cronologia",
+    "deleteConfirm": "Eliminare \"{{word}}\" dalla cronologia? L'operazione non può essere annullata."
   },
   "settings": {
     "title": "Impostazioni",

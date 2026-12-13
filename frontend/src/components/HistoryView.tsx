@@ -38,6 +38,9 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
   // ignores the theme and uses the browser language instead of the interface
   // language.
   const [confirmingClear, setConfirmingClear] = useState(false);
+  // The row waiting for a delete confirmation. Deleting one entry has no undo,
+  // and a saved word is one click away from being lost for good.
+  const [confirmingDelete, setConfirmingDelete] = useState<HistoryRow | null>(null);
 
   const load = async (query: string) => {
     setLoading(true);
@@ -197,7 +200,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
               <button
                 type="button"
                 className="icon-button shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-                onClick={() => void deleteRow(row)}
+                onClick={() => setConfirmingDelete(row)}
                 aria-label={t('history.deleteRow')}
               >
                 <Trash2 size={12} />
@@ -217,6 +220,21 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
           onConfirm={() => {
             setConfirmingClear(false);
             void clearAll();
+          }}
+        />
+      )}
+
+      {confirmingDelete && (
+        <ConfirmDialog
+          message={t('history.deleteConfirm', { word: confirmingDelete.word })}
+          confirmLabel={t('history.deleteRow')}
+          cancelLabel={t('common.cancel')}
+          danger
+          onCancel={() => setConfirmingDelete(null)}
+          onConfirm={() => {
+            const row = confirmingDelete;
+            setConfirmingDelete(null);
+            void deleteRow(row);
           }}
         />
       )}

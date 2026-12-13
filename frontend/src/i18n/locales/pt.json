@@ -48,7 +48,8 @@
     "clearAll": "Limpar histórico",
     "clearConfirm": "Limpar todas as buscas, exceto as que você salvou?",
     "deleteRow": "Excluir entrada",
-    "clearConfirmAction": "Limpar histórico"
+    "clearConfirmAction": "Limpar histórico",
+    "deleteConfirm": "Excluir \"{{word}}\" do histórico? Não é possível desfazer."
   },
   "settings": {
     "title": "Configurações",
