@@ -223,7 +223,9 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
               </span>
               <span className="min-w-0">
                 <span className="block text-[13px] font-medium text-foreground">
-                  {t('onboarding.step2ClickCapture')}
+                  {t('onboarding.step2ClickCapture', {
+                    modifier: settings.shift_click_modifier,
+                  })}
                 </span>
                 <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">
                   {t('onboarding.step2ClickCaptureHint')}
