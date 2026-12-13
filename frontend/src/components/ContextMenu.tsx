@@ -3,6 +3,7 @@ import { ClipboardPaste, Copy, Redo2, Scissors, TextSelect, Trash2, Undo2 } from
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import clsx from 'clsx';
+import { createHistory, isOutsideValue, recordEdit, type HistoryState } from '../lib/undoHistory';
 
 export interface ContextMenuOption {
   label: string;
@@ -115,11 +116,6 @@ interface SelectionSnapshot {
   canRedo: boolean;
 }
 
-interface HistoryState {
-  stack: string[];
-  index: number;
-}
-
 type TextFieldElement = HTMLInputElement | HTMLTextAreaElement;
 
 async function clipboardWrite(text: string) {
@@ -155,25 +151,24 @@ export function useTextFieldContextMenu(
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [snapshot, setSnapshot] = useState<SelectionSnapshot | null>(null);
   const [clipboardAvailable, setClipboardAvailable] = useState(false);
-  const historyRef = useRef<HistoryState>({ stack: [value], index: 0 });
+  const historyRef = useRef<HistoryState>(createHistory(value));
   const clipboardTextRef = useRef<string | null>(null);
 
-  const resetHistory = useCallback((initial: string) => {
-    historyRef.current = { stack: [initial], index: 0 };
-  }, []);
+  // A value replaced from outside (a different word in the search field, a
+  // settings reload) must start the stack again, or Undo would walk back into
+  // text the user never typed here.
+  const lastValueRef = useRef(value);
+  useEffect(() => {
+    if (lastValueRef.current === value) return;
+    lastValueRef.current = value;
+    if (isOutsideValue(historyRef.current, value)) {
+      historyRef.current = createHistory(value);
+    }
+  }, [value]);
 
   const commit = useCallback(
     (next: string, record: boolean) => {
-      if (record) {
-        const history = historyRef.current;
-        const truncated = history.stack.slice(0, history.index + 1);
-        if (truncated[truncated.length - 1] !== next) {
-          truncated.push(next);
-          if (truncated.length > 120) truncated.shift();
-          history.stack = truncated;
-          history.index = truncated.length - 1;
-        }
-      }
+      if (record) recordEdit(historyRef.current, next);
       setValue(next);
     },
     [setValue]
@@ -352,6 +347,5 @@ export function useTextFieldContextMenu(
     closeMenu,
     onContextMenu,
     handleChange,
-    resetHistory,
   };
 }
