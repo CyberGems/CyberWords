@@ -4,6 +4,7 @@
   "version": "0.2.3",
   "type": "module",
   "description": "Instant dictionary and translator for the word under your cursor",
+  "license": "GPL-3.0-only",
   "scripts": {
     "predev": "node scripts/stop-dev-instance.mjs",
     "dev": "vite --force",
