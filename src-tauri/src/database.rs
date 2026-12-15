@@ -549,8 +549,24 @@ fn escape_like(input: &str) -> String {
     out
 }
 
+/// Profile override for the suite's harnesses, from `CYBERWORDS_USER_DATA_DIR`.
+///
+/// A test run must never read or write the profile of the copy the user has
+/// installed. Debug builds only, and absolute paths only: a relative one would
+/// silently resolve against the process working directory.
+#[cfg(debug_assertions)]
+fn test_data_dir() -> Option<PathBuf> {
+    let raw = std::env::var_os("CYBERWORDS_USER_DATA_DIR")?;
+    let path = PathBuf::from(raw);
+    path.is_absolute().then_some(path)
+}
+
 /// Resolve the profile directory, honouring the portable feature.
 pub fn data_dir() -> Result<PathBuf> {
+    #[cfg(debug_assertions)]
+    if let Some(dir) = test_data_dir() {
+        return Ok(dir);
+    }
     #[cfg(feature = "portable")]
     {
         // Portable builds keep everything beside the executable.
@@ -1048,5 +1064,46 @@ mod tests {
         assert!(!reloaded.onboarding_done);
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn the_test_profile_override_accepts_absolute_paths_only() {
+        struct Guard(Option<std::ffi::OsString>);
+        impl Guard {
+            fn set(value: Option<&str>) -> Self {
+                let previous = std::env::var_os("CYBERWORDS_USER_DATA_DIR");
+                match value {
+                    Some(text) => std::env::set_var("CYBERWORDS_USER_DATA_DIR", text),
+                    None => std::env::remove_var("CYBERWORDS_USER_DATA_DIR"),
+                }
+                Guard(previous)
+            }
+        }
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                match self.0.take() {
+                    Some(value) => std::env::set_var("CYBERWORDS_USER_DATA_DIR", value),
+                    None => std::env::remove_var("CYBERWORDS_USER_DATA_DIR"),
+                }
+            }
+        }
+
+        let _unset = Guard::set(None);
+        assert_eq!(test_data_dir(), None);
+
+        {
+            let _blank = Guard::set(Some("   "));
+            assert_eq!(test_data_dir(), None);
+        }
+
+        let _relative = Guard::set(Some(r"relative\profile"));
+        assert_eq!(test_data_dir(), None);
+
+        let _absolute = Guard::set(Some(r"C:\temp\cyberwords-e2e"));
+        assert_eq!(
+            test_data_dir(),
+            Some(std::path::PathBuf::from(r"C:\temp\cyberwords-e2e"))
+        );
     }
 }

@@ -1,0 +1,428 @@
+// Desktop end-to-end test for CyberWords (Tauri + WebView2).
+//
+// It launches the real built debug app over a throwaway profile, drives the
+// first-run wizard over the WebView2 DevTools protocol with real clicks, and
+// proves the choices reach `cyberwords.db` on disk. Then it restarts the app
+// over the same profile: the onboarding must not return and the chosen theme
+// must still be applied, which can only happen if the settings were read back
+// from the database.
+//
+// Why the database is the assertion: CyberWords keeps settings in
+// `userData/cyberwords.db`, and that row is what the user's preferences
+// actually are. Checking only the DOM would pass even if the write failed.
+//
+// Why the DevTools port is not left to the environment: a hosted GitHub runner
+// starts WebView2 without `--remote-debugging-port` even when
+// `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` reaches the process.
+// `CYBERWORDS_TEST_WEBVIEW2_ARGS` passes the flags through the window config,
+// which the hosted runner does honour. Debug builds only.
+//
+// Usage: node scripts/e2e-desktop.mjs [--keep-profile]
+// Requires a built app: npm run build in the repo root and cargo build in
+// src-tauri (the desktop-e2e CI job does both).
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const exePath = path.join(root, 'src-tauri', 'target', 'debug', 'CyberWords.exe');
+const DB_FILE = 'cyberwords.db';
+const PROFILE_PREFIX = 'cyberwords-desktop-e2e-';
+const keepProfile = process.argv.includes('--keep-profile');
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function waitFor(check, message, timeoutMs = 30000, intervalMs = 250) {
+  const started = Date.now();
+  for (;;) {
+    const value = await Promise.resolve()
+      .then(() => check())
+      .catch(() => null);
+    if (value) return value;
+    if (Date.now() - started > timeoutMs) throw new Error(`Timed out: ${message}`);
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
+/** One CDP session over the page websocket (mirrors CyberClock's E2E). */
+class Session {
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 1;
+    this.pending = new Map();
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(event.data);
+      const pending = this.pending.get(message.id);
+      if (!pending) return;
+      this.pending.delete(message.id);
+      clearTimeout(pending.timer);
+      if (message.error) pending.reject(new Error(message.error.message));
+      else pending.resolve(message.result);
+    });
+    socket.addEventListener('close', () => {
+      for (const pending of this.pending.values()) {
+        clearTimeout(pending.timer);
+        pending.reject(new Error('the DevTools session closed'));
+      }
+      this.pending.clear();
+    });
+  }
+
+  send(method, params = {}, timeoutMs = 15000) {
+    const id = this.nextId++;
+    this.socket.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        reject(new Error(`CDP ${method} timed out`));
+      }, timeoutMs);
+      this.pending.set(id, { resolve, reject, timer });
+    });
+  }
+
+  /** Evaluates an expression in the page and returns its value. */
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (result.exceptionDetails) {
+      throw new Error(result.exceptionDetails.exception?.description ?? 'the page threw');
+    }
+    return result.result?.value;
+  }
+
+  /** Evaluates `expression` until it is truthy, so the page has finished loading. */
+  async waitFor(expression, timeoutMs = 20000) {
+    const started = Date.now();
+    for (;;) {
+      const value = await this.evaluate(expression).catch(() => null);
+      if (value) return value;
+      if (Date.now() - started > timeoutMs) {
+        throw new Error(`Timed out in the page: ${expression}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+
+  close() {
+    try {
+      this.socket.close();
+    } catch {
+      /* already closed */
+    }
+  }
+}
+
+async function endpoint(port, route) {
+  const response = await fetch(`http://127.0.0.1:${port}${route}`);
+  if (!response.ok) throw new Error(`CDP ${route} -> ${response.status}`);
+  return response.json();
+}
+
+/**
+ * Reserves a free TCP port, then releases it for the app to bind.
+ *
+ * A fixed port would collide with a dev session the maintainer already has
+ * open, and the app would then talk to that instance instead of this run's.
+ */
+async function pickFreePort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+function createProfile() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), PROFILE_PREFIX));
+}
+
+/** Reads the settings row straight from the database on disk. */
+function readSettings(profile) {
+  const file = path.join(profile, DB_FILE);
+  if (!fs.existsSync(file)) return null;
+  let db;
+  try {
+    db = new DatabaseSync(file, { readOnly: true });
+    const row = db.prepare("SELECT value FROM settings WHERE key = 'main'").get();
+    return row ? JSON.parse(row.value) : null;
+  } catch {
+    // The file may be mid-write when SQLite is busy; the polling caller retries.
+    return null;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      /* already closed */
+    }
+  }
+}
+
+/** Launches the real app over `profile`, isolated from the user's own copy. */
+function launchApp(profile, port) {
+  const env = { ...process.env };
+  env.CYBERWORDS_USER_DATA_DIR = profile;
+  env.CYBERWORDS_TEST_WEBVIEW2_ARGS = `--remote-debugging-port=${port}`;
+  delete env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS;
+  const child = spawn(exePath, [], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const log = { out: '', err: '' };
+  child.stdout.on('data', (chunk) => {
+    log.out += chunk.toString();
+  });
+  child.stderr.on('data', (chunk) => {
+    log.err += chunk.toString();
+  });
+  child.log = log;
+  child.exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)));
+  return child;
+}
+
+/**
+ * Waits for the app to create its database inside the throwaway profile.
+ *
+ * That file only exists there if the app really opened the overridden profile,
+ * so it doubles as the isolation proof. A child that exits first is reported
+ * immediately with its output, which is what another copy holding the
+ * single-instance lock looks like.
+ */
+async function waitForProfileDatabase(app, profile, timeoutMs = 30000) {
+  const started = Date.now();
+  const file = path.join(profile, DB_FILE);
+  for (;;) {
+    if (fs.existsSync(file)) return;
+    if (app.exitCode !== null) {
+      throw new Error(
+        `the app exited with code ${app.exitCode} before creating its profile database\n--- stdout ---\n${app.log.out}\n--- stderr ---\n${app.log.err}`,
+      );
+    }
+    if (Date.now() - started > timeoutMs) {
+      throw new Error(
+        `Timed out: the app to create ${file}\n--- stdout ---\n${app.log.out}\n--- stderr ---\n${app.log.err}`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+/** Opens a CDP session on the panel and waits for the Tauri bridge. */
+async function openPanel(port) {
+  const target = await waitFor(
+    async () => {
+      const list = await endpoint(port, '/json/list');
+      return (
+        list.find(
+          (item) =>
+            item.type === 'page' && String(item.url).includes('tauri.localhost'),
+        ) ?? null
+      );
+    },
+    'the panel DevTools target',
+    45000,
+    200,
+  );
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true });
+    socket.addEventListener('error', () => reject(new Error(`cannot open ${target.webSocketDebuggerUrl}`)), {
+      once: true,
+    });
+  });
+  const session = new Session(socket);
+  await session.send('Page.enable');
+  await session.send('Runtime.enable');
+  await session.waitFor(
+    "document.readyState === 'complete' && !!window.__TAURI__?.core?.invoke",
+  );
+  return session;
+}
+
+async function waitForExit(child, timeoutMs = 20000) {
+  const code = await Promise.race([
+    child.exited,
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), timeoutMs)),
+  ]);
+  if (code === 'timeout') throw new Error('the app did not exit after the quit command');
+  return code;
+}
+
+/** Quits through the app's own command instead of killing the process. */
+async function quitApp(session, child) {
+  await session.evaluate("window.__TAURI__.core.invoke('quit_app')").catch(() => {
+    // The command exits the process, so the response may never arrive.
+  });
+  await waitForExit(child);
+}
+
+async function removeProfile(profile) {
+  if (keepProfile) {
+    console.log(`Profile kept at ${profile}`);
+    return;
+  }
+  const started = Date.now();
+  for (;;) {
+    try {
+      fs.rmSync(profile, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (Date.now() - started > 15000) {
+        console.warn(`Could not remove the test profile at ${profile}: ${error.message}`);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+}
+
+/** Stops a run that is still alive so it cannot hold the single-instance lock. */
+async function stopIfRunning(child) {
+  if (!child || child.exitCode !== null) return;
+  child.kill();
+  await Promise.race([child.exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
+}
+
+/** Clicks the first button whose trimmed text equals `label`. */
+function clickButton(label) {
+  return `(() => {
+    const button = [...document.querySelectorAll('button')]
+      .find((candidate) => candidate.textContent.trim() === ${JSON.stringify(label)});
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`;
+}
+
+/** Clicks the onboarding theme card whose title span equals `label`. */
+function clickThemeCard(label) {
+  return `(() => {
+    const button = [...document.querySelectorAll('button')]
+      .find((candidate) => candidate.querySelector('span')?.textContent.trim() === ${JSON.stringify(label)});
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`;
+}
+
+async function main() {
+  assert(
+    fs.existsSync(exePath),
+    `CyberWords.exe is missing at ${exePath}. Build first: npm run build and cargo build --manifest-path src-tauri/Cargo.toml`,
+  );
+
+  const port = await pickFreePort();
+  const profile = createProfile();
+  let app = null;
+  let session = null;
+  try {
+    // First launch: the app creates the schema and defaults. Pin the language
+    // and keep the wizard pending so the second launch speaks English and
+    // opens on the onboarding view regardless of the machine's Windows locale.
+    app = launchApp(profile, port);
+    await waitForProfileDatabase(app, profile);
+    session = await openPanel(port);
+    const initial = await session.evaluate("window.__TAURI__.core.invoke('get_settings')");
+    assert(initial && typeof initial === 'object', 'the app did not return its settings');
+    const seeded = {
+      ...initial,
+      ui_language: 'en',
+      onboarding_done: false,
+      has_seen_tray_pin_tip: true,
+      theme: 'cyberwords',
+    };
+    await session.evaluate(
+      `window.__TAURI__.core.invoke('save_settings', { settings: ${JSON.stringify(seeded)} })`,
+    );
+    await waitFor(
+      () => readSettings(profile)?.ui_language === 'en',
+      'the seeded settings to reach cyberwords.db',
+      15000,
+    );
+    await quitApp(session, app);
+    session.close();
+    session = null;
+    app = null;
+
+    // Second launch: the onboarding opens in English. Choose the Light theme
+    // with a real click and finish the wizard.
+    app = launchApp(profile, port);
+    await waitForProfileDatabase(app, profile);
+    session = await openPanel(port);
+    await session.waitFor("document.body.innerText.includes('Welcome to CyberWords')");
+    const clicked = await session.evaluate(clickThemeCard('Light'));
+    assert(clicked, 'the Light theme card was not found in the onboarding');
+
+    // The click must apply the theme in the running UI and persist it.
+    await session.waitFor("document.documentElement.classList.contains('light')");
+    const stored = await waitFor(
+      () => {
+        const settings = readSettings(profile);
+        return settings?.theme === 'light' ? settings : null;
+      },
+      'the Light theme to reach cyberwords.db',
+      15000,
+    );
+    assert(stored.onboarding_done === false, 'onboarding should still be pending before finishing');
+
+    assert(await session.evaluate(clickButton('Next')), 'the Next button was not found');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert(await session.evaluate(clickButton('Next')), 'the second Next button was not found');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert(await session.evaluate(clickButton('Get started')), 'the Get started button was not found');
+    await waitFor(
+      () => readSettings(profile)?.onboarding_done === true,
+      'onboarding_done to reach cyberwords.db',
+      15000,
+    );
+    await quitApp(session, app);
+    session.close();
+    session = null;
+    app = null;
+
+    // Third launch over the same profile: the wizard must not return, and the
+    // Light theme can only still be applied if it was read from the database.
+    app = launchApp(profile, port);
+    await waitForProfileDatabase(app, profile);
+    session = await openPanel(port);
+    await session.waitFor(
+      "document.documentElement.classList.contains('light') && !!document.querySelector('.search-input')",
+    );
+    const stillOnboarding = await session.evaluate(
+      "document.body.innerText.includes('Welcome to CyberWords')",
+    );
+    assert(!stillOnboarding, 'the onboarding returned after it was already completed');
+    const restored = readSettings(profile);
+    assert(
+      restored?.theme === 'light' && restored?.onboarding_done === true,
+      `the stored settings should keep theme=light and onboarding_done=true, got ${JSON.stringify(restored)}`,
+    );
+
+    await quitApp(session, app);
+    session.close();
+    session = null;
+    app = null;
+
+    console.log(
+      'E2E PASS: isolated profile, onboarding walked in the real app, Light theme and onboarding written to cyberwords.db, theme restored after a restart',
+    );
+  } finally {
+    if (session) session.close();
+    await stopIfRunning(app);
+    await removeProfile(profile);
+  }
+}
+
+main().catch((error) => {
+  console.error('E2E FAIL:', error?.stack || error?.message || error);
+  process.exitCode = 1;
+});

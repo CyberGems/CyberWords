@@ -1128,10 +1128,31 @@ check('the debugging port exists in development only', () => {
     lib.includes('fn run_app() {\n    enable_dev_remote_debugging();'),
     'run_app never calls the debugging gate',
   );
-  // The Tauri option would replace wry's default --disable-features list.
+  // The test hook stamps the test arguments into the window config instead of
+  // the environment variable the hosted runner ignores. It must restore wry's
+  // default --disable-features list and stay out of the release build.
+  const production = lib.split('#[cfg(test)]')[0];
   assert(
-    !lib.includes('additional_browser_args('),
-    "the app sets additional_browser_args, dropping wry's default feature list",
+    production.includes('fn test_webview2_args'),
+    'the development gate does not define the test argument hook',
+  );
+  assert(
+    production.includes('CYBERWORDS_TEST_WEBVIEW2_ARGS'),
+    'the test argument hook is not wired to its variable',
+  );
+  assert(
+    production.includes('--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection'),
+    "the test hook drops wry's default feature list",
+  );
+  assert(
+    production.includes('window.additional_browser_args = Some(args.clone())'),
+    'the test arguments are not stamped into the window config',
+  );
+  // A builder-method call would bypass the config stamping and replace the
+  // wry defaults for one window.
+  assert(
+    !production.includes('additional_browser_args('),
+    'the app calls additional_browser_args directly',
   );
 });
 
