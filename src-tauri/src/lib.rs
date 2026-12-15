@@ -776,6 +776,12 @@ fn trigger_capture(app: &AppHandle) {
 /// behaves.
 #[cfg(debug_assertions)]
 fn enable_dev_remote_debugging() {
+    // The test hook passes its own arguments through the window config; an
+    // environment variable pointing at another port would compete with it.
+    if test_webview2_args().is_some() {
+        log::info!("devtools: test arguments supplied through the window config");
+        return;
+    }
     // Loopback only: the browser side binds 127.0.0.1, not 0.0.0.0.
     const DEBUG_ARG: &str = "--remote-debugging-port=9222";
 
@@ -802,8 +808,44 @@ fn enable_dev_remote_debugging() {
 #[cfg(not(debug_assertions))]
 fn enable_dev_remote_debugging() {}
 
+/// wry's own default WebView2 arguments.
+///
+/// `additional_browser_args` replaces them instead of appending, so the test
+/// hook restores them before adding its own flags.
+#[cfg(debug_assertions)]
+const WRY_WEBVIEW2_DEFAULT_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+
+/// Extra WebView2 arguments for a test run, from `CYBERWORDS_TEST_WEBVIEW2_ARGS`.
+///
+/// WebView2 reads `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` on its own, but a
+/// hosted GitHub runner starts the browser without the debugging port even
+/// though the variable reaches this process. Passing the flags through the
+/// window config is the same core API, so the debug build accepts them here as
+/// an explicit opt-in. Release builds ignore the variable entirely.
+#[cfg(debug_assertions)]
+fn test_webview2_args() -> Option<String> {
+    let value = std::env::var_os("CYBERWORDS_TEST_WEBVIEW2_ARGS")?;
+    let text = value.to_string_lossy();
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(format!("{WRY_WEBVIEW2_DEFAULT_ARGS} {trimmed}"))
+}
+
 pub fn run_app() {
     enable_dev_remote_debugging();
+    // Tauri creates the panel declared in tauri.conf.json itself. Stamp the
+    // test arguments into that config so it opens with the hook's browser
+    // arguments; WebView2 refuses a profile whose windows differ.
+    let mut context = tauri::generate_context!();
+    #[cfg(debug_assertions)]
+    if let Some(args) = test_webview2_args() {
+        for window in context.config_mut().app.windows.iter_mut() {
+            window.additional_browser_args = Some(args.clone());
+        }
+    }
     tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::new()
@@ -1055,7 +1097,7 @@ pub fn run_app() {
             updater::open_update_notice,
             updater::open_release_page,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running CyberWords");
 }
 
@@ -1092,6 +1134,155 @@ mod tests {
         assert!(
             languages::LANGUAGES.contains(&languages::DEFAULT_LANGUAGE),
             "the default language is missing from the generated list"
+        );
+    }
+}
+
+#[cfg(test)]
+mod webview2_args_tests {
+    #[cfg(debug_assertions)]
+    use super::{test_webview2_args, WRY_WEBVIEW2_DEFAULT_ARGS};
+
+    /// Sets and restores the test variable so tests never leak into each other.
+    #[cfg(debug_assertions)]
+    struct ArgsGuard {
+        previous: Option<std::ffi::OsString>,
+    }
+
+    #[cfg(debug_assertions)]
+    impl ArgsGuard {
+        fn set(value: Option<&str>) -> Self {
+            let previous = std::env::var_os("CYBERWORDS_TEST_WEBVIEW2_ARGS");
+            match value {
+                Some(text) => std::env::set_var("CYBERWORDS_TEST_WEBVIEW2_ARGS", text),
+                None => std::env::remove_var("CYBERWORDS_TEST_WEBVIEW2_ARGS"),
+            }
+            Self { previous }
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    impl Drop for ArgsGuard {
+        fn drop(&mut self) {
+            match self.previous.take() {
+                Some(value) => std::env::set_var("CYBERWORDS_TEST_WEBVIEW2_ARGS", value),
+                None => std::env::remove_var("CYBERWORDS_TEST_WEBVIEW2_ARGS"),
+            }
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn the_test_arguments_are_inert_until_the_variable_is_set() {
+        let _guard = ArgsGuard::set(None);
+        assert_eq!(test_webview2_args(), None);
+
+        {
+            let _blank = ArgsGuard::set(Some("  \t "));
+            assert_eq!(test_webview2_args(), None);
+        }
+
+        let _args = ArgsGuard::set(Some("--remote-debugging-port=9337"));
+        let value = test_webview2_args().expect("an explicit value is forwarded");
+        // The wry defaults are restored, then the test flag is appended.
+        assert!(value.starts_with(WRY_WEBVIEW2_DEFAULT_ARGS));
+        assert!(value.ends_with("--remote-debugging-port=9337"));
+    }
+
+    /// The constant above must match the wry source that compiled, otherwise the
+    /// desktop E2E would silently disable features the shipped build keeps.
+    ///
+    /// Reading the dependency source is the guard: a wry upgrade that changes
+    /// its default arguments fails here until the constant is updated.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn the_webview2_default_arguments_match_the_wry_source() {
+        /// `name = "wry"` followed by its version in Cargo.lock.
+        fn locked_wry_version(lockfile: &str) -> Option<String> {
+            let mut in_wry = false;
+            for line in lockfile.lines() {
+                let line = line.trim();
+                if line.starts_with("name = ") {
+                    in_wry = line == r#"name = "wry""#;
+                } else if in_wry && line.starts_with("version = ") {
+                    return Some(
+                        line.trim_start_matches("version = ")
+                            .trim_matches('"')
+                            .to_string(),
+                    );
+                }
+            }
+            None
+        }
+
+        let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let lockfile = std::fs::read_to_string(manifest_dir.join("Cargo.lock"))
+            .expect("Cargo.lock sits next to the crate manifest");
+        let version = locked_wry_version(&lockfile).expect("wry is a locked dependency");
+
+        // The registry checkout of exactly that version, wherever CARGO_HOME is.
+        let cargo_home = std::env::var_os("CARGO_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("USERPROFILE")
+                    .or_else(|| std::env::var_os("HOME"))
+                    .map(|home| std::path::PathBuf::from(home).join(".cargo"))
+            })
+            .expect("a cargo home is resolvable");
+        let registry = cargo_home.join("registry").join("src");
+        let mut source = None;
+        for index in std::fs::read_dir(&registry).into_iter().flatten().flatten() {
+            let candidate = index
+                .path()
+                .join(format!("wry-{version}"))
+                .join("src")
+                .join("webview2")
+                .join("mod.rs");
+            if candidate.is_file() {
+                source = Some(candidate);
+                break;
+            }
+        }
+        let Some(source) = source else {
+            // A vendored or offline build has no registry checkout to compare
+            // against; skipping is honest, asserting on a guess is not.
+            eprintln!(
+                "skipping: wry-{version} source not found under {}",
+                registry.display()
+            );
+            return;
+        };
+
+        let text = std::fs::read_to_string(&source).expect("the wry source is readable");
+        let expected = format!("let default_args = \"{WRY_WEBVIEW2_DEFAULT_ARGS}\";");
+        assert!(
+            text.contains(&expected),
+            "wry-{version} no longer uses {WRY_WEBVIEW2_DEFAULT_ARGS} as its default WebView2 arguments; update WRY_WEBVIEW2_DEFAULT_ARGS"
+        );
+    }
+
+    /// The hook must not call `additional_browser_args` on a builder by itself:
+    /// the panel is declared in tauri.conf.json and the arguments are stamped
+    /// into that config, so any other path would open a window without them.
+    #[test]
+    fn the_test_arguments_are_applied_through_the_window_config() {
+        let lib = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src")
+                .join("lib.rs"),
+        )
+        .expect("lib.rs is readable");
+        // This test names the forbidden call itself; scanning its own body
+        // would flag it. Only production code is checked.
+        let production = lib.split("#[cfg(test)]").next().unwrap_or(&lib);
+        assert!(
+            production.contains("window.additional_browser_args = Some(args.clone())"),
+            "the test arguments are no longer stamped into the window config"
+        );
+        let builder_call = concat!(".additional_browser", "_args(");
+        assert!(
+            !production.contains(builder_call),
+            "a builder call would drop wry's default feature list"
         );
     }
 }
