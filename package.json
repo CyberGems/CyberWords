@@ -18,7 +18,8 @@
     "inspect": "node scripts/inspect.mjs",
     "smoke": "node scripts/smoke.mjs",
     "lint:hooks": "eslint frontend/src --max-warnings 0",
-    "lint:compiler": "node scripts/lint-compiler.mjs frontend/src"
+    "lint:compiler": "node scripts/lint-compiler.mjs frontend/src",
+    "test:e2e:desktop": "node scripts/e2e-desktop.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4",
