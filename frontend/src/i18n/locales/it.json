@@ -116,7 +116,8 @@
       "violet": "Viola",
       "green": "Verde",
       "amber": "Ambra",
-      "rose": "Rosa"
+      "rose": "Rosa",
+      "silver": "Argento"
     },
     "systemResolved": "Sistema ({{face}})",
     "hideOnBlur": "Nascondi quando perde il focus",
@@ -161,7 +162,7 @@
     "step1Theme": "Tema",
     "themeDesc": {
       "cyberwords": "Pannello notturno profondo con accenti ciano.",
-      "gray": "Grafite neutro e sobrio, senza tinte.",
+      "gray": "Superficie grafite neutra e sobria.",
       "light": "Superficie chiara e calda dal contrasto netto.",
       "system": "Segue la modalità scura o chiara di Windows."
     },

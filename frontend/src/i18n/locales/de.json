@@ -116,7 +116,8 @@
       "violet": "Violett",
       "green": "Grün",
       "amber": "Bernstein",
-      "rose": "Rosé"
+      "rose": "Rosé",
+      "silver": "Silber"
     },
     "systemResolved": "System ({{face}})",
     "hideOnBlur": "Ausblenden bei Fokusverlust",
@@ -161,7 +162,7 @@
     "step1Theme": "Design",
     "themeDesc": {
       "cyberwords": "Dunkles Mitternachtspanel mit Cyan-Akzenten.",
-      "gray": "Nüchternes neutrales Graphit ohne Farbstich.",
+      "gray": "Nüchterne neutrale Graphitoberfläche.",
       "light": "Warme helle Oberfläche mit klarem Kontrast.",
       "system": "Folgt dem dunklen oder hellen Modus von Windows."
     },

@@ -116,7 +116,8 @@
       "violet": "Violeta",
       "green": "Verde",
       "amber": "Âmbar",
-      "rose": "Rosa"
+      "rose": "Rosa",
+      "silver": "Prata"
     },
     "systemResolved": "Sistema ({{face}})",
     "hideOnBlur": "Ocultar ao perder o foco",
@@ -161,7 +162,7 @@
     "step1Theme": "Tema",
     "themeDesc": {
       "cyberwords": "Painel noturno profundo com detalhes em ciano.",
-      "gray": "Grafite neutro e sóbrio, sem tingimento de cor.",
+      "gray": "Superfície grafite neutra e sóbria.",
       "light": "Superfície clara e quente com bom contraste.",
       "system": "Segue o modo escuro ou claro do Windows."
     },

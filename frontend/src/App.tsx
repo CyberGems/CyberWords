@@ -710,6 +710,7 @@ export default function App() {
       {view === 'onboarding' && (
         <OnboardingView
           settings={settings}
+          effectiveTheme={effectiveTheme}
           onChange={(next) => void persistSettings(next)}
           onFinish={() => void finishOnboarding()}
         />

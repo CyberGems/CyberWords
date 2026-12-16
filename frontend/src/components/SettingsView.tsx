@@ -244,7 +244,7 @@ export function SettingsView({
           </div>
 
           <div className="pt-1">
-            <TintPicker settings={settings} onChange={update} />
+            <TintPicker settings={settings} effectiveTheme={effectiveTheme} onChange={update} />
           </div>
         </div>
 

@@ -9,13 +9,19 @@ import { TintPicker } from './TintPicker';
 
 interface OnboardingViewProps {
   settings: Settings;
+  effectiveTheme: 'cyberwords' | 'gray' | 'light';
   onChange: (next: Settings) => void;
   onFinish: () => void;
 }
 
 const THEME_OPTIONS = ['cyberwords', 'gray', 'light', 'system'] as const;
 
-export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewProps) {
+export function OnboardingView({
+  settings,
+  effectiveTheme,
+  onChange,
+  onFinish,
+}: OnboardingViewProps) {
   const { t } = useTranslation();
   const [step, setStep] = useState<0 | 1 | 2>(0);
 
@@ -129,13 +135,11 @@ export function OnboardingView({ settings, onChange, onFinish }: OnboardingViewP
                 })}
               </div>
 
-              {/* The same accent row Settings draws, so the first-run flow is
-                  not stuck with the default tint. */}
-              {settings.theme !== 'gray' && (
-                <div className="pt-1">
-                  <TintPicker settings={settings} onChange={update} />
-                </div>
-              )}
+              {/* The same accent row Settings draws, active on every theme so
+                  the first-run flow is never stuck with the default tint. */}
+              <div className="pt-1">
+                <TintPicker settings={settings} effectiveTheme={effectiveTheme} onChange={update} />
+              </div>
             </div>
           </>
         )}

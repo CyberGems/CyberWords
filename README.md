@@ -111,7 +111,7 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 - Phonetic transcription and pronunciation, with Google Translate TTS first and Windows system voices as the offline fallback.
 - Search field for words that cannot be captured from the source app.
 - Interface in six languages (English, Spanish, German, French, Italian and Brazilian Portuguese), with 3 themes (CyberWords, Gray and Light) plus System.
-- Seven accent tints (cyan, teal, blue, violet, green, amber and rose) for the CyberWords and Light themes. The Gray theme stays silver by design.
+- Eight accent tints (cyan, teal, blue, violet, green, amber, rose and silver) across all themes, including Gray.
 - A three-step first-run guide for the interface language, theme, tint, languages, shortcuts and click capture, reopenable from About.
 
 ### Sources

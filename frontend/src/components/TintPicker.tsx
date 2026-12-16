@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import type { Settings } from '../types';
-import { TINTS, type TintId } from '../lib/tints';
+import { TINTS, type TintFace, type TintId } from '../lib/tints';
 
 interface TintPickerProps {
   settings: Settings;
+  effectiveTheme?: TintFace;
   onChange: (patch: Partial<Settings>) => void;
 }
 
@@ -13,21 +14,28 @@ function normalizeSelected(value: string): TintId {
   return TINTS.some((tint) => tint.id === value) ? (value as TintId) : 'cyan';
 }
 
+function resolvePickerFace(theme: string, effectiveTheme?: TintFace): TintFace {
+  if (effectiveTheme) return effectiveTheme;
+  if (theme === 'light') return 'light';
+  if (theme === 'gray') return 'gray';
+  return 'cyberwords';
+}
+
 // The swatch shows the colour the selected face would actually paint, so the
-// row never advertises a neon accent while the pale face would darken it.
-function settleSwatch(tint: (typeof TINTS)[number], theme: string): string {
-  return `hsl(${theme === 'light' ? tint.light.hsl : tint.cyberwords.hsl})`;
+// row never advertises a dark-face accent while Gray or Light adjusts it.
+function settleSwatch(tint: (typeof TINTS)[number], face: TintFace): string {
+  return `hsl(${tint[face].hsl})`;
 }
 
 /**
  * The accent swatches, shared by Settings and the first-run walkthrough so the
- * two cannot drift apart. The gray face is monochrome by design, so the row is
- * dimmed there rather than hidden: the palette stays discoverable.
+ * two cannot drift apart. Active across every face (cyberwords, gray, light);
+ * the silver swatch provides pure monochrome Gray when desired.
  */
-export function TintPicker({ settings, onChange }: TintPickerProps) {
+export function TintPicker({ settings, effectiveTheme, onChange }: TintPickerProps) {
   const { t } = useTranslation();
-  const disabled = settings.theme === 'gray';
   const selectedId = normalizeSelected(settings.accent_tint);
+  const face = resolvePickerFace(settings.theme, effectiveTheme);
 
   return (
     <div className="space-y-1">
@@ -36,7 +44,6 @@ export function TintPicker({ settings, onChange }: TintPickerProps) {
         className="flex flex-wrap gap-1.5"
         role="radiogroup"
         aria-label={t('settings.accentTint')}
-        aria-disabled={disabled}
       >
         {TINTS.map((tint) => {
           const selected = selectedId === tint.id;
@@ -48,12 +55,11 @@ export function TintPicker({ settings, onChange }: TintPickerProps) {
               role="radio"
               aria-checked={selected}
               aria-label={label}
-              disabled={disabled}
               onClick={() => onChange({ accent_tint: tint.id as TintId })}
-              className={`h-6 w-6 rounded-full border transition-transform ${
+              className={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${
                 selected ? 'ring-2 ring-foreground/60 ring-offset-1 ring-offset-card' : ''
-              } ${disabled ? 'cursor-not-allowed opacity-40' : 'hover:scale-110'}`}
-              style={{ backgroundColor: settleSwatch(tint, settings.theme) }}
+              }`}
+              style={{ backgroundColor: settleSwatch(tint, face) }}
             />
           );
         })}

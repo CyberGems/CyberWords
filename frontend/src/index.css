@@ -12,6 +12,7 @@
     --popover: 40 21% 97%;
     --popover-foreground: 30 10% 15%;
     /* Cyan, the default tint's pale value; see the note on the dark face. */
+    --brand-accent: 187 95% 26%;
     --primary: 187 95% 26%;
     --primary-foreground: 40 24% 97%;
     --secondary: 38 16% 91%;
@@ -32,7 +33,7 @@
     --surface-shadow: 0 18px 48px -16px rgba(60, 48, 30, 0.28);
   }
 
-  /* ── Gray: sober monochrome, no branding tint ─────────────────────── */
+  /* ── Gray: sober neutral graphite surface ─────────────────────────── */
   .gray {
     --background: 220 6% 18%;
     --foreground: 220 8% 90%;
@@ -40,7 +41,9 @@
     --card-foreground: 220 8% 90%;
     --popover: 220 6% 21%;
     --popover-foreground: 220 8% 90%;
-    --primary: 220 7% 72%;
+    /* Cyan, the default tint on Gray; inline --primary overrides follow the selected tint. */
+    --brand-accent: 187 95% 46%;
+    --primary: 187 95% 46%;
     --primary-foreground: 220 8% 16%;
     --secondary: 220 6% 26%;
     --secondary-foreground: 220 7% 76%;
@@ -54,8 +57,8 @@
     --destructive-foreground: 220 8% 95%;
     --border: 220 6% 31%;
     --input: 220 6% 24%;
-    --ring: 220 7% 72%;
-    --primary-rgb: 176, 182, 190;
+    --ring: 187 95% 46%;
+    --primary-rgb: 6, 203, 229;
     --surface-shadow: 0 20px 48px -18px rgba(0, 0, 0, 0.62);
   }
 
@@ -70,6 +73,7 @@
     /* Cyan, the default tint. Kept equal to `lib/tints.ts`, which is what
        actually paints once the hook applies the tint; a different value here
        would only show for the frame before React first runs. */
+    --brand-accent: 187 95% 37%;
     --primary: 187 95% 37%;
     --primary-foreground: 230 26% 8%;
     --secondary: 230 20% 18%;
@@ -157,6 +161,11 @@
 
   .word-heading {
     @apply truncate text-[15px] font-semibold tracking-tight;
+  }
+
+  /* Brand wordmark half keeps the app's own cyan independent of UI tints. */
+  .brand-accent {
+    color: hsl(var(--brand-accent));
   }
 
   .lang-chip {

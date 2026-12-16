@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ThemeId } from '../types';
-import { tintFaceOf, tintVars } from '../lib/tints';
+import { tintVars } from '../lib/tints';
 
 /**
  * Theme resolution follows the suite convention: a default (own-brand) theme,
@@ -31,16 +31,10 @@ export function applyThemeClass(theme: string, tint?: string): EffectiveTheme {
   root.classList.add(resolved);
 
   // The accent tint is written as inline variables so it wins over the face's
-  // own `--primary`. Clearing them first matters: switching to the gray face
-  // has no tint, and stale inline values would keep painting one.
-  const variables = tintVars(tint, tintFaceOf(theme, resolved === 'cyberwords'));
-  for (const name of ['--primary', '--primary-rgb', '--ring', '--primary-foreground']) {
-    root.style.removeProperty(name);
-  }
-  if (variables) {
-    for (const [name, value] of Object.entries(variables)) {
-      root.style.setProperty(name, value);
-    }
+  // own `--primary` across all three faces (cyberwords, gray, light).
+  const variables = tintVars(tint, resolved);
+  for (const [name, value] of Object.entries(variables)) {
+    root.style.setProperty(name, value);
   }
   return resolved;
 }
