@@ -49,11 +49,22 @@ check('every shipped locale has the same key set as the reference', () => {
       JSON.parse(fs.readFileSync(path.join(root, `frontend/src/i18n/locales/${code}.json`), 'utf8'))
     );
   const reference = new Set(read(registry.defaultLanguage));
+  const pluralBase = (key) => key.replace(/_(zero|one|two|few|many|other)$/, '');
+  const pluralSuffix = /_(zero|one|two|few|many|other)$/;
+  const referencePluralBases = new Set(
+    [...reference].filter((key) => pluralSuffix.test(key)).map(pluralBase)
+  );
   assert(registry.languages.length > 0, 'the language registry ships no languages');
   for (const language of registry.languages) {
     const keys = read(language.code);
     const missing = [...reference].filter((key) => !keys.includes(key));
-    const extra = keys.filter((key) => !reference.has(key));
+    // A target language may require more CLDR plural categories than English
+    // (Spanish, French, Italian and Portuguese select `many` at a million).
+    const extra = keys.filter(
+      (key) =>
+        !reference.has(key) &&
+        !(pluralSuffix.test(key) && referencePluralBases.has(pluralBase(key)))
+    );
     assert(
       missing.length === 0 && extra.length === 0,
       `${language.code}: missing ${JSON.stringify(missing)}, extra ${JSON.stringify(extra)}`
@@ -385,9 +396,23 @@ check('every settings field resolves to a catalog key', () => {
     'utf8'
   );
   const referenced = [...settingsView.matchAll(/t\('(settings\.[a-zA-Z.]+)'/g)].map((m) => m[1]);
+  const flattenKeys = (value, prefix = '', keys = new Set()) => {
+    for (const [key, child] of Object.entries(value)) {
+      if (child && typeof child === 'object') flattenKeys(child, `${prefix}${key}.`, keys);
+      else keys.add(`${prefix}${key}`);
+    }
+    return keys;
+  };
+  const catalogKeys = flattenKeys(en);
   for (const key of referenced) {
     const resolved = key.split('.').reduce((acc, part) => (acc ? acc[part] : undefined), en);
-    assert(resolved !== undefined, `SettingsView references missing key: ${key}`);
+    const pluralFamily = ['zero', 'one', 'two', 'few', 'many', 'other'].some((category) =>
+      catalogKeys.has(`${key}_${category}`)
+    );
+    assert(
+      resolved !== undefined || pluralFamily,
+      `SettingsView references missing key: ${key}`
+    );
   }
 });
 
@@ -1230,7 +1255,22 @@ check('the pin survives a restart without overriding a deliberate unpin', () => 
   );
 });
 
+check('settings search is wired into the settings view', () => {
+  const helper = fs.readFileSync(path.join(root, 'frontend/src/lib/settingsSearch.ts'), 'utf8');
+  const view = fs.readFileSync(path.join(root, 'frontend/src/components/SettingsView.tsx'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  assert(helper.includes('SETTINGS_SEARCH_ENTRIES'), 'settings search registry is missing');
+  assert(helper.includes('matchSettingsSearch'), 'settings search matcher is missing');
+  assert(view.includes("t('settings.searchPlaceholder')"), 'settings search field is missing');
+  assert(view.includes('aria-keyshortcuts="Control+F"'), 'settings search shortcut is not announced');
+  assert(view.includes('data-settings-search-unit'), 'settings search units are not marked');
+  assert(view.includes('data-shortcut-recorder'), 'shortcut recorder is not isolated from search');
+  assert(view.includes("t('settings.searchResults'"), 'settings search result count is missing');
+  assert(app.includes('[data-shortcut-recorder]'), 'App does not yield keys to the shortcut recorder');
+});
+
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });
 
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);

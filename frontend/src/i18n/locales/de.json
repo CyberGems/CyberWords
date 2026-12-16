@@ -56,6 +56,11 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "searchPlaceholder": "Einstellungen durchsuchen…",
+    "clearSearch": "Suche löschen",
+    "searchResults_one": "1 Einstellung gefunden",
+    "searchResults_other": "{{count}} Einstellungen gefunden",
+    "searchEmpty": "Keine Einstellung passt zu deiner Suche.",
     "sections": {
       "general": "Allgemein",
       "shortcuts": "Tastenkürzel",

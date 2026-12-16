@@ -30,6 +30,8 @@ const INVENTORY = [
   { chord: 'Enter', scope: 'search input runs the lookup', source: app, anchors: ["if (event.key === 'Enter') void runLookup(query);"] },
   { chord: 'Escape', scope: 'confirmation dialog cancels in capture phase', source: confirmDialog, anchors: ["window.addEventListener('keydown', onKeyDown, true)", "event.stopPropagation();"] },
   { chord: 'Escape', scope: 'context menu closes in capture phase', source: contextMenu, anchors: ["Capture phase so the panel's own Esc handler does not also fire."] },
+  { chord: 'Ctrl+F (settings search)', scope: 'focus the settings search field', source: settingsView, anchors: ["event.key.toLowerCase() === 'f'", "setSearchFocusSignal((current) => current + 1)"] },
+  { chord: 'Escape (settings search)', scope: 'clear the query before closing settings', source: settingsView, anchors: ["if (searchQuery.trim()) clearSearch();", "else onClose();"] },
   { chord: 'Recorder', scope: 'settings hotkey recorder builds modifier parts', source: settingsView, anchors: ["if (event.ctrlKey) parts.push('Ctrl');", "if (event.altKey) parts.push('Alt');"] },
   { chord: 'Enter/Space', scope: 'onboarding theme cards are buttons (native activation)', source: onboardingView, anchors: ["onClick={() => update({ theme })}"] },
 ];

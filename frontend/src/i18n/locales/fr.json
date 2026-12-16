@@ -56,6 +56,12 @@
   },
   "settings": {
     "title": "Paramètres",
+    "searchPlaceholder": "Rechercher dans les paramètres…",
+    "clearSearch": "Effacer la recherche",
+    "searchResults_one": "1 paramètre trouvé",
+    "searchResults_other": "{{count}} paramètres trouvés",
+    "searchResults_many": "{{count}} paramètres trouvés",
+    "searchEmpty": "Aucun paramètre ne correspond à votre recherche.",
     "sections": {
       "general": "Général",
       "shortcuts": "Raccourcis",
