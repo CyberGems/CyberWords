@@ -1197,6 +1197,8 @@ check('the pin survives a restart without overriding a deliberate unpin', () => 
   );
 });
 
+execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
+
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
   process.exit(1);
