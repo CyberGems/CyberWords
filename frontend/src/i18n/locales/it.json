@@ -56,6 +56,12 @@
   },
   "settings": {
     "title": "Impostazioni",
+    "searchPlaceholder": "Cerca nelle impostazioni…",
+    "clearSearch": "Cancella ricerca",
+    "searchResults_one": "1 impostazione trovata",
+    "searchResults_other": "{{count}} impostazioni trovate",
+    "searchResults_many": "{{count}} impostazioni trovate",
+    "searchEmpty": "Nessuna impostazione corrisponde alla tua ricerca.",
     "sections": {
       "general": "Generale",
       "shortcuts": "Scorciatoie",

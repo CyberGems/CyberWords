@@ -15,10 +15,11 @@ interface TextFieldProps {
   /** Increment to move focus into the field from outside. */
   focusSignal?: number;
   /** Text-like inputs only: a numeric field is still an editable text field. */
-  type?: 'text' | 'number';
+  type?: 'text' | 'search' | 'number';
   min?: number;
   max?: number;
   step?: number;
+  ariaKeyShortcuts?: string;
 }
 
 /**
@@ -44,6 +45,7 @@ export function TextField({
   min,
   max,
   step,
+  ariaKeyShortcuts,
 }: TextFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
@@ -73,6 +75,7 @@ export function TextField({
         value={value}
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
+        aria-keyshortcuts={ariaKeyShortcuts}
         autoFocus={autoFocus}
         spellCheck={spellCheck}
         autoComplete="off"

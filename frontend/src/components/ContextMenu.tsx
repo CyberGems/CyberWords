@@ -59,6 +59,9 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Consume Escape so a type="search" field underneath does not also
+        // run its native clear action while the menu closes.
+        event.preventDefault();
         event.stopPropagation();
         onClose();
       }

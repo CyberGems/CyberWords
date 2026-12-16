@@ -56,6 +56,12 @@
   },
   "settings": {
     "title": "Ajustes",
+    "searchPlaceholder": "Buscar ajustes…",
+    "clearSearch": "Limpiar búsqueda",
+    "searchResults_one": "1 ajuste encontrado",
+    "searchResults_other": "{{count}} ajustes encontrados",
+    "searchResults_many": "{{count}} ajustes encontrados",
+    "searchEmpty": "Ningún ajuste coincide con tu búsqueda.",
     "sections": {
       "general": "General",
       "shortcuts": "Atajos",

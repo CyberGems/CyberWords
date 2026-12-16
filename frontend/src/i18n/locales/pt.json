@@ -56,6 +56,12 @@
   },
   "settings": {
     "title": "Configurações",
+    "searchPlaceholder": "Pesquisar configurações…",
+    "clearSearch": "Limpar busca",
+    "searchResults_one": "1 configuração encontrada",
+    "searchResults_other": "{{count}} configurações encontradas",
+    "searchResults_many": "{{count}} configurações encontradas",
+    "searchEmpty": "Nenhuma configuração corresponde à sua pesquisa.",
     "sections": {
       "general": "Geral",
       "shortcuts": "Atalhos",

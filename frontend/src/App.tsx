@@ -329,6 +329,11 @@ export default function App() {
   // -- keyboard ----------------------------------------------------------
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      // A shortcut recorder owns every key while focused, including Alt
+      // chords and Escape; the settings search field owns typing inside it.
+      if (target?.closest('[data-shortcut-recorder]')) return;
+      const typing = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
       // The titlebar chords. Alt is the modifier so a plain key still opens the
       // search field, and every combination here is one modifier plus a key,
       // which is the suite rule for local shortcuts.
@@ -374,12 +379,15 @@ export default function App() {
         // any dialog; without this check the panel closed the whole view and
         // the dialog never got the key.
         if (document.querySelector('.confirm-backdrop')) return;
+        // SettingsView owns layered Escape for its search field and closes
+        // back to search itself when the query is empty.
+        if (view === 'settings') return;
         event.preventDefault();
         if (view === 'onboarding') {
           void finishOnboarding();
           return;
         }
-        if (view === 'lookup' || view === 'history' || view === 'settings' || view === 'update') {
+        if (view === 'lookup' || view === 'history' || view === 'update') {
           setView('search');
           return;
         }
@@ -405,6 +413,7 @@ export default function App() {
         view !== 'tray-pin' &&
         view !== 'tray-menu' &&
         view !== 'onboarding' &&
+        !typing &&
         !event.ctrlKey &&
         !event.altKey &&
         event.key.length === 1
@@ -726,6 +735,7 @@ export default function App() {
             setOnboardingReplay(true);
             setView('onboarding');
           }}
+          onClose={() => setView('search')}
         />
       )}
     </div>

@@ -309,7 +309,7 @@
   }
 
   .search-input {
-    @apply w-full bg-transparent text-[14px] outline-none;
+    @apply w-full min-w-0 flex-1 bg-transparent text-[14px] outline-none;
     color: hsl(var(--foreground));
   }
 
@@ -318,6 +318,21 @@
   .search-input::placeholder {
     color: hsl(var(--muted-foreground));
     opacity: 1;
+  }
+
+  .search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .search-clear {
+    @apply grid h-5 w-5 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 transition-colors;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .search-clear:hover {
+    background-color: hsl(var(--accent) / 0.6);
+    color: hsl(var(--foreground));
   }
 
   /* Compact language pickers. Native selects are used on purpose: the

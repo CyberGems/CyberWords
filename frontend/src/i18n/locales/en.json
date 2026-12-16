@@ -56,6 +56,11 @@
   },
   "settings": {
     "title": "Settings",
+    "searchPlaceholder": "Search settings…",
+    "clearSearch": "Clear search",
+    "searchResults_one": "1 setting found",
+    "searchResults_other": "{{count}} settings found",
+    "searchEmpty": "No settings match your search.",
     "sections": {
       "general": "General",
       "shortcuts": "Shortcuts",

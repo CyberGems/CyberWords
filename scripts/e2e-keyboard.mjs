@@ -295,6 +295,7 @@ const KEY = {
   AltH: { key: 'h', code: 'KeyH', text: 'h', windowsVirtualKeyCode: 72, nativeVirtualKeyCode: 72, modifiers: 1 },
   AltS: { key: 's', code: 'KeyS', text: 's', windowsVirtualKeyCode: 83, nativeVirtualKeyCode: 83, modifiers: 1 },
   AltB: { key: 'b', code: 'KeyB', text: 'b', windowsVirtualKeyCode: 66, nativeVirtualKeyCode: 66, modifiers: 1 },
+  ControlF: { key: 'f', code: 'KeyF', windowsVirtualKeyCode: 70, nativeVirtualKeyCode: 70, modifiers: 2 },
 };
 
 async function press(session, spec) {
@@ -425,15 +426,107 @@ async function main() {
       await session.waitFor("!!document.querySelector('.search-input')");
       console.log('[keyboard-e2e] Alt+B returned to search');
 
-      // Settings chord, then Escape layers (settings -> search).
+      // Settings chord, search focus, Ctrl+F, cross-section filtering,
+      // layered Escape and clear before closing back to search.
       await press(session, KEY.AltS);
+      const settingsSearch = `input[type="search"][aria-keyshortcuts="Control+F"]`;
       await waitFor(
-        async () => session.evaluate(`document.body.innerText.includes('Settings')`).catch(() => false),
+        async () => session.evaluate(
+          `Boolean(document.querySelector('${settingsSearch}'))`,
+        ).catch(() => false),
         'settings view to open with Alt+S',
       );
+      await waitFor(
+        async () => session.evaluate(
+          `document.activeElement === document.querySelector('${settingsSearch}')`,
+        ).catch(() => false),
+        'the settings search field to take focus on open',
+      );
+      await focusByPredicate(
+        session,
+        `(b) => b.closest('[data-settings-search-unit="general.theme"]') !== null && b.textContent.trim() === 'CyberWords'`,
+        'theme card button',
+      );
+      await press(session, KEY.ControlF);
+      await waitFor(
+        async () => session.evaluate(
+          `document.activeElement === document.querySelector('${settingsSearch}')`,
+        ).catch(() => false),
+        'Ctrl+F to focus the settings search field',
+      );
+      await typeText(session, 'language');
+      await waitFor(
+        async () => session.evaluate(`
+          (() => {
+            const status = document.querySelector('.settings-search-status');
+            const input = document.querySelector('${settingsSearch}');
+            return Boolean(status)
+              && status.textContent.trim() === '3 settings found'
+              && input?.value === 'language'
+              && Boolean(document.querySelector('[data-settings-search-unit="general.language"] select'))
+              && Boolean(document.querySelector('[data-settings-search-unit="providers.wiktionary"]'))
+              && !document.querySelector('[data-settings-search-unit="general.theme"]')
+              && !document.querySelector('[data-settings-search-unit="shortcuts.lookup"]');
+          })()
+        `).catch(() => false),
+        'settings search to filter across General and Sources and keep controls editable',
+      );
+      const headings = await session.evaluate(`
+        [...document.querySelectorAll('.scroll-area h3')].map((heading) => heading.textContent.trim())
+      `);
+      assert(
+        JSON.stringify(headings) === JSON.stringify(['General', 'Sources']),
+        `settings search should show only matching section headings, got ${JSON.stringify(headings)}`,
+      );
       await press(session, KEY.Escape);
-      await session.waitFor("!!document.querySelector('.search-input')");
-      console.log('[keyboard-e2e] Alt+S opened settings and Escape returned to search');
+      await waitFor(
+        async () => session.evaluate(`
+          (() => {
+            const input = document.querySelector('${settingsSearch}');
+            return Boolean(input)
+              && input.value === ''
+              && document.activeElement === input;
+          })()
+        `).catch(() => false),
+        'Escape to clear the settings search query and keep Settings open',
+      );
+
+      await typeText(session, 'zzzz');
+      await waitFor(
+        async () => session.evaluate(`
+          (() => {
+            const status = document.querySelector('.settings-search-status');
+            return Boolean(status)
+              && status.textContent.trim() === 'No settings match your search.'
+              && document.querySelectorAll('[data-settings-search-unit]').length === 0;
+          })()
+        `).catch(() => false),
+        'the settings search no-results state',
+      );
+      await focusByPredicate(
+        session,
+        `(b) => b.getAttribute('aria-label') === 'Clear search'`,
+        'Clear search button',
+      );
+      await press(session, KEY.Enter);
+      await waitFor(
+        async () => session.evaluate(`
+          (() => {
+            const input = document.querySelector('${settingsSearch}');
+            return Boolean(input)
+              && input.value === ''
+              && document.activeElement === input
+              && Boolean(document.querySelector('[data-settings-search-unit="general.language"]'))
+              && Boolean(document.querySelector('[data-settings-search-unit="about.info"]'));
+          })()
+        `).catch(() => false),
+        'the clear button to restore the full settings view',
+      );
+      await press(session, KEY.Escape);
+      await session.waitFor("!!document.querySelector('.search-input') && !document.querySelector('input[type=\"search\"]')");
+      console.log(
+        '[keyboard-e2e] Alt+S opened settings, Ctrl+F focused search, cross-section filter and layered Escape verified',
+      );
 
       // Confirm dialog layering: open History, ask to clear, Escape cancels
       // the dialog only (view stays on history), then confirm for real.
