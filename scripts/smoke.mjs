@@ -573,7 +573,7 @@ check('no ignored file is tracked', () => {
 // Every tint is read twice: as text on the surfaces of its face, and as a fill
 // behind that face's label ink. A tint that ships faint is the failure this
 // catches, and an unknown id must fall back instead of leaving no accent.
-check('every accent tint reads on both of its faces', () => {
+check('every accent tint reads on all three faces', () => {
   const source = fs.readFileSync(path.join(root, 'frontend/src/lib/tints.ts'), 'utf8');
   const start = source.indexOf('export const TINTS');
   const end = source.indexOf('];', start);
@@ -609,19 +609,26 @@ check('every accent tint reads on both of its faces', () => {
       surfaces: [[230, 26, 8], [230, 24, 12], [230, 20, 18], [230, 20, 17], [230, 22, 20], [230, 20, 15]],
       ink: [230, 26, 8],
     },
+    gray: {
+      surfaces: [[220, 6, 18], [220, 6, 22], [220, 6, 21], [220, 6, 26], [220, 6, 29], [220, 6, 24]],
+      ink: [220, 8, 16],
+    },
     light: {
       surfaces: [[40, 24, 96], [40, 20, 98], [40, 21, 97], [38, 16, 91]],
       ink: [40, 24, 97],
     },
   };
 
-  // Each row is: entry('id', ['h s% l%', 'r, g, b'], ['h s% l%', 'r, g, b'])
-  const rowRe = /entry\('(\w+)',\s*\['([^']+)',\s*'[^']*'\],\s*\['([^']+)',/g;
+  // Each row is: entry('id', ['h s% l%', 'r, g, b'], ['h s% l%', 'r, g, b'], ['h s% l%', 'r, g, b'])
+  const rowRe =
+    /entry\(\s*'(\w+)'\s*,\s*\['([^']+)'\s*,\s*'[^']*'\s*\]\s*,\s*\['([^']+)'\s*,\s*'[^']*'\s*\]\s*,\s*\['([^']+)'\s*,\s*'[^']*'\s*,?\s*\]\s*,?\s*\)/g;
   const rows = [...source.slice(start, end).matchAll(rowRe)];
-  assert(rows.length >= 7, `expected at least seven tints, found ${rows.length}`);
+  assert(rows.length >= 8, `expected at least eight tints, found ${rows.length}`);
+  assert(rows[0][1] === 'cyan', `expected cyan first, found ${rows[0][1]}`);
+  assert(rows.some((row) => row[1] === 'silver'), 'silver tint is missing from TINTS');
 
-  for (const [, id, darkHsl, lightHsl] of rows) {
-    for (const [face, hsl] of [['cyberwords', darkHsl], ['light', lightHsl]]) {
+  for (const [, id, darkHsl, grayHsl, lightHsl] of rows) {
+    for (const [face, hsl] of [['cyberwords', darkHsl], ['gray', grayHsl], ['light', lightHsl]]) {
       const spec = faces[face];
       const [h, sat, light] = parseTriplet(hsl);
       const rgb = hslToRgb(h, sat, light);
@@ -653,9 +660,12 @@ check('the stylesheet declares the default tint it actually paints', () => {
   const tints = fs.readFileSync(path.join(root, 'frontend/src/lib/tints.ts'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
 
-  const cyan = /entry\('cyan',\s*\['([^']+)',\s*'([^']+)'\],\s*\['([^']+)',\s*'([^']+)'\]\)/.exec(tints);
+  const cyan =
+    /entry\(\s*'cyan'\s*,\s*\['([^']+)'\s*,\s*'([^']+)'\s*\]\s*,\s*\['([^']+)'\s*,\s*'([^']+)'\s*\]\s*,\s*\['([^']+)'\s*,\s*'([^']+)'\s*,?\s*\]\s*,?\s*\)/.exec(
+      tints
+    );
   assert(cyan, 'lib/tints.ts has no cyan entry to compare against');
-  const [, darkHsl, darkRgb, lightHsl, lightRgb] = cyan;
+  const [, darkHsl, darkRgb, grayHsl, grayRgb, lightHsl, lightRgb] = cyan;
 
   // Read a face block: from its selector to the closing brace.
   const faceBlock = (selector) => {
@@ -664,19 +674,24 @@ check('the stylesheet declares the default tint it actually paints', () => {
     return css.slice(start, css.indexOf('}', start));
   };
   const declared = (block, property) => {
-    const match = new RegExp(`${property}:\s*([^;]+);`).exec(block);
+    const match = new RegExp(`${property}:\\s*([^;]+);`).exec(block);
     assert(match, `a face does not declare ${property}`);
     return match[1].trim();
   };
 
   for (const [selector, hsl, rgb] of [
     ['.cyberwords {', darkHsl, darkRgb],
+    ['.gray {', grayHsl, grayRgb],
     [':root {', lightHsl, lightRgb],
   ]) {
     const block = faceBlock(selector);
     assert(
       declared(block, '--primary') === hsl,
       `${selector} declares --primary: ${declared(block, '--primary')}, but the cyan tint paints ${hsl}`,
+    );
+    assert(
+      declared(block, '--brand-accent') === hsl,
+      `${selector} declares --brand-accent: ${declared(block, '--brand-accent')}, but brand cyan is ${hsl}`,
     );
     assert(
       declared(block, '--ring') === hsl,
@@ -767,9 +782,9 @@ check('user-facing secondary text is not faded below the token', () => {
 });
 
 
-check('settings and the first run draw the same accent row', () => {
+check('settings and the first run draw the same active accent row and lock brand wordmark', () => {
   // One component, so the two surfaces cannot offer different palettes or
-  // different disabled rules.
+  // different disabled rules, and gray keeps tints enabled.
   for (const file of ['SettingsView.tsx', 'OnboardingView.tsx']) {
     const source = fs.readFileSync(path.join(root, 'frontend/src/components', file), 'utf8');
     assert(
@@ -785,6 +800,24 @@ check('settings and the first run draw the same accent row', () => {
       `${file} reimplements the swatch row instead of using TintPicker`,
     );
   }
+  const picker = fs.readFileSync(path.join(root, 'frontend/src/components/TintPicker.tsx'), 'utf8');
+  assert(!picker.includes('disabled'), 'TintPicker still disables swatches on Gray');
+  const onboarding = fs.readFileSync(
+    path.join(root, 'frontend/src/components/OnboardingView.tsx'),
+    'utf8',
+  );
+  assert(
+    !/theme\s*!==\s*'gray'[\s\S]{0,60}<TintPicker/.test(onboarding),
+    'OnboardingView hides TintPicker on Gray',
+  );
+  const trayMenu = fs.readFileSync(
+    path.join(root, 'frontend/src/components/TrayMenuView.tsx'),
+    'utf8',
+  );
+  assert(
+    trayMenu.includes('Cyber<span className="brand-accent">Words</span>'),
+    'TrayMenuView wordmark is not locked to brand-accent',
+  );
 });
 
 

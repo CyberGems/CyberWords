@@ -116,7 +116,8 @@
       "violet": "Violet",
       "green": "Green",
       "amber": "Amber",
-      "rose": "Rose"
+      "rose": "Rose",
+      "silver": "Silver"
     },
     "systemResolved": "System ({{face}})",
     "hideOnBlur": "Hide when it loses focus",
@@ -161,7 +162,7 @@
     "step1Theme": "Theme",
     "themeDesc": {
       "cyberwords": "Deep midnight panel with cyan accents.",
-      "gray": "Sober neutral graphite with no color tint.",
+      "gray": "Sober neutral graphite surface.",
       "light": "Warm off-white surface with clear contrast.",
       "system": "Follows Windows dark or light mode."
     },

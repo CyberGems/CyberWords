@@ -142,7 +142,7 @@ export function TrayMenuView({
             broken image rather than a logo. The header already spells the name,
             so the readable text carries the identity instead. */}
         <span className="text-[13px] font-semibold">
-          Cyber<span className="text-primary">Words</span>
+          Cyber<span className="brand-accent">Words</span>
         </span>
         <span className="text-[12px] text-muted-foreground">v{state?.version ?? '…'}</span>
         {state?.update_version && (
