@@ -1262,7 +1262,7 @@ check('settings search is wired into the settings view', () => {
   assert(helper.includes('SETTINGS_SEARCH_ENTRIES'), 'settings search registry is missing');
   assert(helper.includes('matchSettingsSearch'), 'settings search matcher is missing');
   assert(view.includes("t('settings.searchPlaceholder')"), 'settings search field is missing');
-  assert(view.includes('ariaKeyShortcuts="Control+F"'), 'settings search shortcut is not announced');
+  assert(view.includes('aria-keyshortcuts="Control+F"'), 'settings search shortcut is not announced');
   assert(view.includes('data-settings-search-unit'), 'settings search units are not marked');
   assert(view.includes('data-shortcut-recorder'), 'shortcut recorder is not isolated from search');
   assert(view.includes("t('settings.searchResults'"), 'settings search result count is missing');

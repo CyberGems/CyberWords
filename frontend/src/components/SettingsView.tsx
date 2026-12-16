@@ -265,27 +265,34 @@ export function SettingsView({
   }, [searchQuery]);
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onEscapeKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
       if (document.querySelector('.context-menu, .confirm-backdrop')) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('[data-shortcut-recorder]')) return;
-      const primary = event.ctrlKey || event.metaKey;
-      if (primary && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (searchQuery.trim()) clearSearch();
+      else onClose();
+    };
+    window.addEventListener('keydown', onEscapeKeyDown, true);
+    return () => window.removeEventListener('keydown', onEscapeKeyDown, true);
+  }, [searchQuery, clearSearch, onClose]);
+
+  useEffect(() => {
+    const onSearchKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('.context-menu, .confirm-backdrop')) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('[data-shortcut-recorder]')) return;
+      if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
         event.preventDefault();
         event.stopPropagation();
         setSearchFocusSignal((current) => current + 1);
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (searchQuery.trim()) clearSearch();
-        else onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [searchQuery, clearSearch, onClose]);
+    window.addEventListener('keydown', onSearchKeyDown, true);
+    return () => window.removeEventListener('keydown', onSearchKeyDown, true);
+  }, []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -298,7 +305,7 @@ export function SettingsView({
             onChange={setSearchQuery}
             placeholder={t('settings.searchPlaceholder')}
             ariaLabel={t('settings.searchPlaceholder')}
-            ariaKeyShortcuts="Control+F"
+            aria-keyshortcuts="Control+F"
             className="search-input"
             autoFocus
             focusSignal={searchFocusSignal}

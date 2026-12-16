@@ -19,7 +19,7 @@ interface TextFieldProps {
   min?: number;
   max?: number;
   step?: number;
-  ariaKeyShortcuts?: string;
+  'aria-keyshortcuts'?: string;
 }
 
 /**
@@ -45,7 +45,7 @@ export function TextField({
   min,
   max,
   step,
-  ariaKeyShortcuts,
+  'aria-keyshortcuts': ariaKeyShortcuts,
 }: TextFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
