@@ -70,6 +70,13 @@
       "data": "Datos",
       "about": "Acerca de"
     },
+    "sectionDescriptions": {
+      "general": "Idioma de la interfaz, tema, tinte e idiomas de traducción.",
+      "shortcuts": "Atajos para consultar palabras y abrir la búsqueda.",
+      "capture": "Captura con Mayús+clic, comportamiento del panel y opciones del portapapeles.",
+      "data": "Límite del historial, limpieza de caché y ubicación de tu perfil.",
+      "about": "Versión, comprobación de actualizaciones y guía de bienvenida."
+    },
     "theme": "Tema",
     "themes": {
       "cyberwords": "CyberWords",

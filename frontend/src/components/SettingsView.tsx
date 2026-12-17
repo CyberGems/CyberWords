@@ -35,12 +35,23 @@ const MODIFIERS = ['Ctrl', 'Alt', 'Shift'];
 /** The click hook is Win32-only, so other platforms see why it is inert. */
 const isWindows = navigator.userAgent.includes('Windows');
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="space-y-2">
       <h3 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
         {title}
       </h3>
+      {description && (
+        <p className="px-1 text-[12px] leading-snug text-muted-foreground">{description}</p>
+      )}
       <div className="space-y-2">{children}</div>
     </section>
   );
@@ -339,7 +350,10 @@ export function SettingsView({
         )}
 
         {sectionVisible('general') && (
-          <Section title={t('settings.sections.general')}>
+          <Section
+            title={t('settings.sections.general')}
+            description={searchActive ? undefined : t('settings.sectionDescriptions.general')}
+          >
             {/* The interface language comes first: it is the setting a new user is
                 most likely to reach for, and it changes every other label here. */}
             {visible('general.language') && (
@@ -440,7 +454,10 @@ export function SettingsView({
         {dividerAfter('general') && <div className="divider" />}
 
         {sectionVisible('shortcuts') && (
-          <Section title={t('settings.sections.shortcuts')}>
+          <Section
+            title={t('settings.sections.shortcuts')}
+            description={searchActive ? undefined : t('settings.sectionDescriptions.shortcuts')}
+          >
             {visible('shortcuts.lookup') && (
               <ShortcutField
                 unit="shortcuts.lookup"
@@ -464,7 +481,10 @@ export function SettingsView({
         {dividerAfter('shortcuts') && <div className="divider" />}
 
         {sectionVisible('capture') && (
-          <Section title={t('settings.sections.capture')}>
+          <Section
+            title={t('settings.sections.capture')}
+            description={searchActive ? undefined : t('settings.sectionDescriptions.capture')}
+          >
             {visible('capture.shiftClick') && (
               <div className="space-y-2" data-settings-search-unit="capture.shiftClick">
                 <Toggle
@@ -626,7 +646,10 @@ export function SettingsView({
         {dividerAfter('providers') && <div className="divider" />}
 
         {sectionVisible('data') && (
-          <Section title={t('settings.sections.data')}>
+          <Section
+            title={t('settings.sections.data')}
+            description={searchActive ? undefined : t('settings.sectionDescriptions.data')}
+          >
             {visible('data.historyLimit') && (
               <div
                 className="flex items-center gap-2"
@@ -685,7 +708,10 @@ export function SettingsView({
         {dividerAfter('data') && <div className="divider" />}
 
         {sectionVisible('about') && (
-          <Section title={t('settings.sections.about')}>
+          <Section
+            title={t('settings.sections.about')}
+            description={searchActive ? undefined : t('settings.sectionDescriptions.about')}
+          >
             {visible('about.info') && (
               <div className="space-y-1 px-1" data-settings-search-unit="about.info">
                 <p className="text-[12px] leading-snug text-muted-foreground">
