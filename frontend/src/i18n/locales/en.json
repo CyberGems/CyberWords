@@ -69,6 +69,13 @@
       "data": "Data",
       "about": "About"
     },
+    "sectionDescriptions": {
+      "general": "Interface language, theme, tint, and translation languages.",
+      "shortcuts": "Shortcuts to look up words and open search.",
+      "capture": "Shift-click capture, panel behavior, and clipboard options.",
+      "data": "History limit, cache cleanup, and your profile location.",
+      "about": "Version, update checks, and the welcome guide."
+    },
     "theme": "Theme",
     "themes": {
       "cyberwords": "CyberWords",

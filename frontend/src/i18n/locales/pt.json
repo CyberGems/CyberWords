@@ -70,6 +70,13 @@
       "data": "Dados",
       "about": "Sobre"
     },
+    "sectionDescriptions": {
+      "general": "Idioma da interface, tema, tom e idiomas de tradução.",
+      "shortcuts": "Atalhos para consultar palavras e abrir a pesquisa.",
+      "capture": "Captura com Shift+clique, comportamento do painel e opções da área de transferência.",
+      "data": "Limite do histórico, limpeza de cache e local do seu perfil.",
+      "about": "Versão, verificação de atualizações e guia de boas-vindas."
+    },
     "theme": "Tema",
     "themes": {
       "cyberwords": "CyberWords",

@@ -69,6 +69,13 @@
       "data": "Daten",
       "about": "Über"
     },
+    "sectionDescriptions": {
+      "general": "Sprache der Oberfläche, Design, Farbton und Übersetzungssprachen.",
+      "shortcuts": "Tastenkürzel zum Nachschlagen von Wörtern und Öffnen der Suche.",
+      "capture": "Erfassung per Umschalt+Klick, Panel-Verhalten und Zwischenablageoptionen.",
+      "data": "Verlaufslimit, Cache-Bereinigung und Speicherort deines Profils.",
+      "about": "Version, Update-Prüfung und Willkommensanleitung."
+    },
     "theme": "Design",
     "themes": {
       "cyberwords": "CyberWords",

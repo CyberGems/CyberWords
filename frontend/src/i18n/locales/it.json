@@ -70,6 +70,13 @@
       "data": "Dati",
       "about": "Informazioni"
     },
+    "sectionDescriptions": {
+      "general": "Lingua dell’interfaccia, tema, tinta e lingue di traduzione.",
+      "shortcuts": "Scorciatoie per cercare parole e aprire la ricerca.",
+      "capture": "Acquisizione con Maiusc+clic, comportamento del pannello e opzioni degli appunti.",
+      "data": "Limite della cronologia, pulizia della cache e posizione del profilo.",
+      "about": "Versione, controllo aggiornamenti e guida di benvenuto."
+    },
     "theme": "Tema",
     "themes": {
       "cyberwords": "CyberWords",
