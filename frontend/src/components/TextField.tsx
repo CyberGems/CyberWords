@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { ContextMenu, useTextFieldContextMenu } from './ContextMenu';
 
 interface TextFieldProps {
@@ -19,6 +19,8 @@ interface TextFieldProps {
   min?: number;
   max?: number;
   step?: number;
+  /** Optional external ref for the inner input, used by dialog focus traps. */
+  inputRef?: RefObject<HTMLInputElement>;
   'aria-keyshortcuts'?: string;
 }
 
@@ -45,9 +47,11 @@ export function TextField({
   min,
   max,
   step,
+  inputRef: externalInputRef,
   'aria-keyshortcuts': ariaKeyShortcuts,
 }: TextFieldProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const localInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? localInputRef;
   const [focused, setFocused] = useState(false);
   const { menuPos, options, closeMenu, onContextMenu, handleChange } = useTextFieldContextMenu(
     inputRef,
@@ -61,7 +65,7 @@ export function TextField({
     if (!input) return;
     input.focus();
     input.select();
-  }, [focusSignal]);
+  }, [focusSignal, inputRef]);
 
   return (
     <>

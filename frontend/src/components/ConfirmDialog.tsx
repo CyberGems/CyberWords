@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 
 interface ConfirmDialogProps {
   /** Message to show; the buttons carry their own labels. */
@@ -20,8 +21,8 @@ interface ConfirmDialogProps {
  * small in-panel replacement, so a confirmation looks like the rest of the app
  * in every theme.
  *
- * Escape cancels. The dialog is modal in the sense that it takes focus when it
- * opens; the panel stays a single surface, so there is no focus trap to build.
+ * Escape cancels. Focus starts on the confirm button, Tab and Shift+Tab stay
+ * inside the card, and closing restores focus to the control that opened it.
  */
 export function ConfirmDialog({
   message,
@@ -32,10 +33,8 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    confirmRef.current?.focus();
-  }, []);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(dialogRef, { initialFocus: confirmRef });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -60,7 +59,13 @@ export function ConfirmDialog({
         if (event.target === event.currentTarget) onCancel();
       }}
     >
-      <div className="confirm-card" role="alertdialog" aria-modal="true" aria-label={message}>
+      <div
+        ref={dialogRef}
+        className="confirm-card"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={message}
+      >
         <p className="text-[13px] leading-snug text-foreground">{message}</p>
         <div className="mt-3 flex items-center justify-end gap-2">
           <button type="button" className="update-secondary" onClick={onCancel}>

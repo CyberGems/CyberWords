@@ -8,6 +8,9 @@
     "clear": "Clear",
     "cancel": "Cancel"
   },
+  "help": {
+    "title": "Help"
+  },
   "contextMenu": {
     "undo": "Undo",
     "redo": "Redo",
@@ -211,5 +214,44 @@
     "checkUpdates": "Check for updates…",
     "quit": "Quit CyberWords",
     "close": "Close menu"
+  },
+  "shortcutsSheet": {
+    "title": "Keyboard shortcuts",
+    "subtitle": "Every shortcut in CyberWords, with your current global hotkeys.",
+    "close": "Close",
+    "searchPlaceholder": "Search shortcuts…",
+    "searchLabel": "Search shortcuts",
+    "clearSearch": "Clear search",
+    "noResults": "No shortcuts match your search.",
+    "noShortcut": "Not set",
+    "groups": {
+      "global": "Global shortcuts",
+      "panel": "Panel",
+      "search": "Search and history",
+      "settings": "Settings",
+      "layers": "Dialogs and menus"
+    },
+    "items": {
+      "lookup": "Look up the word under the cursor",
+      "search": "Open search",
+      "openShortcuts": "Open keyboard shortcuts",
+      "pin": "Pin or unpin the panel",
+      "history": "Open history",
+      "settings": "Open settings",
+      "back": "Back to search",
+      "close": "Close the panel",
+      "runLookup": "Run the lookup from the search field",
+      "typeToSearch": "Start typing on another view to return to search",
+      "escapeLookup": "Return to search from a lookup, history or update",
+      "escapeSearch": "Hide the panel from search",
+      "settingsSearch": "Focus the settings search field",
+      "settingsEscape": "Clear the settings search, or return to search",
+      "escapeShortcuts": "Clear this sheet's search, or close it",
+      "escapeDialog": "Cancel a confirmation dialog",
+      "escapeContextMenu": "Close a context menu",
+      "escapeTrayMenu": "Close the tray menu and hide the panel",
+      "escapeTrayPin": "Dismiss the tray icon reminder",
+      "escapeOnboarding": "Close the welcome guide"
+    }
   }
 }

@@ -8,6 +8,9 @@
     "clear": "Limpar",
     "cancel": "Cancelar"
   },
+  "help": {
+    "title": "Ajuda"
+  },
   "contextMenu": {
     "undo": "Desfazer",
     "redo": "Refazer",
@@ -212,5 +215,44 @@
     "checkUpdates": "Verificar atualizações…",
     "quit": "Sair do CyberWords",
     "close": "Fechar o menu"
+  },
+  "shortcutsSheet": {
+    "title": "Atalhos de teclado",
+    "subtitle": "Todos os atalhos do CyberWords, com seus atalhos globais atuais.",
+    "close": "Fechar",
+    "searchPlaceholder": "Pesquisar atalhos…",
+    "searchLabel": "Pesquisar atalhos",
+    "clearSearch": "Limpar busca",
+    "noResults": "Nenhum atalho corresponde à sua pesquisa.",
+    "noShortcut": "Não definido",
+    "groups": {
+      "global": "Atalhos globais",
+      "panel": "Painel",
+      "search": "Busca e histórico",
+      "settings": "Configurações",
+      "layers": "Diálogos e menus"
+    },
+    "items": {
+      "lookup": "Buscar a palavra sob o cursor",
+      "search": "Abrir a busca",
+      "openShortcuts": "Abrir os atalhos de teclado",
+      "pin": "Fixar ou desafixar o painel",
+      "history": "Abrir o histórico",
+      "settings": "Abrir as configurações",
+      "back": "Voltar para a busca",
+      "close": "Fechar o painel",
+      "runLookup": "Executar a busca pelo campo de pesquisa",
+      "typeToSearch": "Comece a digitar em outra visualização para voltar à busca",
+      "escapeLookup": "Voltar à busca a partir de uma consulta, do histórico ou da atualização",
+      "escapeSearch": "Ocultar o painel a partir da busca",
+      "settingsSearch": "Focar o campo de pesquisa das configurações",
+      "settingsEscape": "Limpar a busca das configurações ou voltar à busca",
+      "escapeShortcuts": "Limpar a busca desta janela ou fechá-la",
+      "escapeDialog": "Cancelar um diálogo de confirmação",
+      "escapeContextMenu": "Fechar um menu de contexto",
+      "escapeTrayMenu": "Fechar o menu da área de notificação e ocultar o painel",
+      "escapeTrayPin": "Dispensar o lembrete do ícone da área de notificação",
+      "escapeOnboarding": "Fechar o guia de boas-vindas"
+    }
   }
 }

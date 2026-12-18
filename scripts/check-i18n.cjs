@@ -39,7 +39,13 @@ const DEFAULT_LOCALE = REGISTRY.defaultLanguage;
 const STATIC_KEY_RE = /\bt\(\s*['"]([a-zA-Z][a-zA-Z0-9_.-]*)['"]\s*[,)]/g;
 
 /** Keys the source builds at runtime, e.g. `settings.themes.${theme}`. */
-const DYNAMIC_PREFIXES = ['settings.themes.', 'settings.tints.', 'onboarding.themeDesc.'];
+const DYNAMIC_PREFIXES = [
+  'settings.themes.',
+  'settings.tints.',
+  'onboarding.themeDesc.',
+  'shortcutsSheet.items.',
+  'shortcutsSheet.groups.',
+];
 
 /**
  * Typographic defects the automatic translation passes left behind. They pass
