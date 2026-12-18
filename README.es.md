@@ -184,12 +184,19 @@ La captura depende de que la app de origen exponga texto mediante accesibilidad;
 
 ## 🛠️ Stack tecnológico y arquitectura
 
-### Requisitos
+### Requisitos del sistema
 
-- Windows 10 u 11 de 64 bits
-- [Node.js](https://nodejs.org/) 20 LTS o superior, con npm
-- [Rust](https://www.rust-lang.org/) 1.80 o superior
-- Runtime WebView2 (presente en Windows 10 y 11 por defecto)
+| Requisito | Mínimo |
+|---|---|
+| **Sistema operativo** | Windows 10 u 11 de 64 bits |
+| **Arquitectura** | x64 |
+| **Procesador** | Doble núcleo a 1 GHz o equivalente |
+| **Memoria** | 2 GB |
+| **Espacio en disco** | ~100 MB |
+| **Entorno de ejecución** | WebView2 Evergreen Runtime (incluido por defecto en Windows 10 y 11) |
+| **Privilegios** | Usuario estándar |
+
+Para compilar desde el código: Node.js 20 LTS o posterior con npm, y Rust 1.80 o posterior.
 
 ### Instalar y ejecutar
 
