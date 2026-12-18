@@ -46,9 +46,7 @@ function Section({
 }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-        {title}
-      </h3>
+      <h3 className="text-[13px] font-semibold text-foreground/80">{title}</h3>
       {description && (
         <p className="px-1 text-[12px] leading-snug text-muted-foreground">{description}</p>
       )}
