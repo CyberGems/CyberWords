@@ -22,9 +22,11 @@ import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { TextField } from './components/TextField';
 import { Tooltip } from './components/Tooltip';
 import { LookupResult, langLabel } from './components/LookupResult';
+import { HelpMenu } from './components/HelpMenu';
 import { HistoryView } from './components/HistoryView';
 import { OnboardingView } from './components/OnboardingView';
 import { SettingsView } from './components/SettingsView';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { TrayMenuView } from './components/TrayMenuView';
 import { TrayPinView } from './components/TrayPinView';
 import { UpdateView } from './components/UpdateView';
@@ -81,10 +83,17 @@ export default function App() {
   const [pinned, setPinned] = useState(false);
   const [trayPinAutomatic, setTrayPinAutomatic] = useState(true);
   const [onboardingReplay, setOnboardingReplay] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [captureInfo, setCaptureInfo] = useState<Capture | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
   const focusSearch = () => setFocusSignal((current) => current + 1);
+  const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  const replayOnboarding = useCallback(() => {
+    setOnboardingReplay(true);
+    setView('onboarding');
+  }, []);
   // The event subscription below must always call the latest lookup closure;
   // capturing it directly would keep the first render's target language.
   const lookupRef = useRef<(word: string) => Promise<void>>(async () => {});
@@ -329,6 +338,10 @@ export default function App() {
   // -- keyboard ----------------------------------------------------------
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // The shortcuts sheet owns the keyboard while open, and an open Help
+      // menu owns it until it closes, so panel shortcuts do not fire behind
+      // either surface.
+      if (shortcutsOpen || document.querySelector('.help-menu')) return;
       const target = event.target instanceof Element ? event.target : null;
       // A shortcut recorder owns every key while focused, including Alt
       // chords and Escape; the settings search field owns typing inside it.
@@ -368,6 +381,13 @@ export default function App() {
             void finishOnboarding();
           } else {
             void invoke('hide_panel');
+          }
+          return;
+        }
+        if (chord === TITLEBAR_HOTKEYS.shortcuts) {
+          event.preventDefault();
+          if (view !== 'onboarding' && view !== 'tray-pin' && view !== 'tray-menu') {
+            setShortcutsOpen(true);
           }
           return;
         }
@@ -424,7 +444,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [view, finishOnboarding]);
+  }, [view, finishOnboarding, shortcutsOpen]);
 
   // -- actions -----------------------------------------------------------
   const copyTerm = useCallback(
@@ -560,6 +580,7 @@ export default function App() {
                     <Settings2 size={12} />
                   </button>
                 </Tooltip>
+                <HelpMenu onOpenShortcuts={openShortcuts} onShowOnboarding={replayOnboarding} />
               </>
             )}
             <Tooltip label={t('common.close')} shortcut={TITLEBAR_HOTKEYS.close}>
@@ -705,6 +726,7 @@ export default function App() {
         <TrayMenuView
           pinned={pinned}
           onTogglePin={() => void togglePin()}
+          onOpenShortcuts={openShortcuts}
           onNavigate={(next) => {
             setView(next);
             // Choosing a destination closes the menu but keeps the panel up
@@ -731,13 +753,12 @@ export default function App() {
           effectiveTheme={effectiveTheme}
           onChange={(next) => void persistSettings(next)}
           onCheckUpdates={() => setView('update')}
-          onShowOnboarding={() => {
-            setOnboardingReplay(true);
-            setView('onboarding');
-          }}
+          onShowOnboarding={replayOnboarding}
           onClose={() => setView('search')}
         />
       )}
+
+      {shortcutsOpen && <ShortcutsModal settings={settings} onClose={closeShortcuts} />}
     </div>
   );
 }

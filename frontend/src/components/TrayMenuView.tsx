@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Download,
   History,
+  Keyboard,
   Pin,
   PinOff,
   Power,
@@ -26,6 +27,8 @@ interface TrayMenuViewProps {
   /** The pin lives in the panel header; the menu mirrors it as a row. */
   pinned: boolean;
   onTogglePin: () => void;
+  /** Opens the keyboard shortcuts sheet in the full panel surface. */
+  onOpenShortcuts: () => void;
   onClose: () => void;
   /** Reports the rendered height so the window wraps the menu exactly. */
   onResize?: (height: number) => void;
@@ -48,6 +51,7 @@ export function TrayMenuView({
   onNavigate,
   pinned,
   onTogglePin,
+  onOpenShortcuts,
   onClose,
   onResize,
 }: TrayMenuViewProps) {
@@ -182,6 +186,16 @@ export function TrayMenuView({
         icon={<Settings2 size={14} />}
         label={t('trayMenu.settings')}
         onClick={run(() => onNavigate('settings'))}
+      />
+      <MenuRow
+        icon={<Keyboard size={14} />}
+        label={t('shortcutsSheet.title')}
+        onClick={run(() => {
+          // Return to the full panel surface first so the sheet opens at its
+          // normal size and the tray menu view closes.
+          onNavigate('search');
+          onOpenShortcuts();
+        })}
       />
 
       <div className="divider" />

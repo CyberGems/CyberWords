@@ -461,6 +461,127 @@
     color: hsl(var(--muted-foreground));
   }
 
+  /* Help menu ----------------------------------------------------------- */
+  /* The header's Help menu reuses the context-menu item styling; only its
+     anchored card lives here. Every colour comes from a theme token. */
+  .help-menu {
+    @apply absolute right-0 top-full z-[120] mt-1 min-w-[210px] overflow-hidden rounded-xl border p-1;
+    background-color: hsl(var(--popover));
+    border-color: hsl(var(--border));
+    box-shadow: var(--surface-shadow);
+  }
+
+  /* Keyboard shortcuts sheet -------------------------------------------- */
+  /* The sheet reuses the shared .confirm-backdrop veil and the panel tokens,
+     so CyberWords, Gray and Light all render it without hardcoded colours. */
+  .shortcuts-sheet {
+    @apply flex max-h-full w-full max-w-[398px] flex-col overflow-hidden rounded-xl border;
+    background-color: hsl(var(--popover));
+    border-color: hsl(var(--border));
+    color: hsl(var(--popover-foreground));
+    box-shadow: var(--surface-shadow);
+  }
+
+  .shortcuts-sheet-header {
+    @apply flex shrink-0 items-start gap-2 border-b px-3 py-2.5;
+    border-color: hsl(var(--border) / 0.7);
+  }
+
+  .shortcuts-sheet-title-icon {
+    @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-lg;
+    background-color: hsl(var(--primary) / 0.14);
+    color: hsl(var(--primary));
+  }
+
+  .shortcuts-sheet-heading {
+    @apply min-w-0 flex-1;
+  }
+
+  .shortcuts-sheet-heading h2 {
+    @apply text-[13.5px] font-semibold leading-tight;
+  }
+
+  .shortcuts-sheet-heading p {
+    @apply mt-0.5 text-[11.5px] leading-snug;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .shortcuts-sheet-search {
+    @apply shrink-0 border-b px-3 py-2;
+    border-color: hsl(var(--border) / 0.7);
+  }
+
+  .shortcuts-sheet-search .search-box {
+    @apply w-full;
+  }
+
+  .shortcuts-sheet-body {
+    @apply flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-2.5;
+  }
+
+  .shortcuts-sheet-group h3 {
+    @apply mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em];
+    color: hsl(var(--muted-foreground));
+  }
+
+  .shortcuts-sheet-list {
+    @apply m-0 flex flex-col gap-1;
+  }
+
+  .shortcuts-sheet-row {
+    @apply flex items-center justify-between gap-3 rounded-lg border px-2 py-1.5;
+    border-color: hsl(var(--border) / 0.7);
+    background-color: hsl(var(--secondary) / 0.45);
+  }
+
+  .shortcuts-sheet-row dt {
+    @apply min-w-0 text-[12.5px] leading-snug text-foreground;
+  }
+
+  .shortcuts-sheet-row dd {
+    @apply m-0 shrink-0;
+  }
+
+  .shortcuts-sheet-chords {
+    @apply inline-flex flex-wrap items-center justify-end gap-1.5;
+  }
+
+  .shortcuts-sheet-chord {
+    @apply inline-flex items-center gap-1;
+  }
+
+  .shortcuts-sheet-or {
+    @apply text-[11px];
+    color: hsl(var(--muted-foreground));
+  }
+
+  .shortcuts-key {
+    @apply inline-flex shrink-0 items-center justify-center rounded-md border px-1.5 py-0.5 text-[11.5px] font-medium leading-none;
+    border-color: hsl(var(--border));
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    font-family: ui-monospace, Consolas, monospace;
+  }
+
+  .shortcuts-sheet-none {
+    @apply text-[11.5px] italic;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .shortcuts-sheet-empty {
+    @apply py-6 text-center text-[12.5px];
+    color: hsl(var(--muted-foreground));
+  }
+
+  .shortcuts-sheet-footer {
+    @apply flex shrink-0 items-center justify-end border-t px-3 py-2;
+    border-color: hsl(var(--border) / 0.7);
+  }
+
+  .shortcuts-sheet-footer .shortcuts-key {
+    @apply text-[10.5px];
+  }
+
   /* Tooltips ------------------------------------------------------------ */
   /* The suite's glass card: the same treatment CyberPaste uses, driven by the
      active theme's tokens so it matches the panel in every theme. */

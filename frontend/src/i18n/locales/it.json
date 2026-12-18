@@ -8,6 +8,9 @@
     "clear": "Cancella",
     "cancel": "Annulla"
   },
+  "help": {
+    "title": "Aiuto"
+  },
   "contextMenu": {
     "undo": "Annulla",
     "redo": "Ripeti",
@@ -212,5 +215,44 @@
     "checkUpdates": "Cerca aggiornamenti…",
     "quit": "Esci da CyberWords",
     "close": "Chiudi il menu"
+  },
+  "shortcutsSheet": {
+    "title": "Scorciatoie da tastiera",
+    "subtitle": "Tutte le scorciatoie di CyberWords, con le tue scorciatoie globali attuali.",
+    "close": "Chiudi",
+    "searchPlaceholder": "Cerca scorciatoie…",
+    "searchLabel": "Cerca scorciatoie",
+    "clearSearch": "Cancella ricerca",
+    "noResults": "Nessuna scorciatoia corrisponde alla tua ricerca.",
+    "noShortcut": "Non impostata",
+    "groups": {
+      "global": "Scorciatoie globali",
+      "panel": "Pannello",
+      "search": "Ricerca e cronologia",
+      "settings": "Impostazioni",
+      "layers": "Finestre di dialogo e menu"
+    },
+    "items": {
+      "lookup": "Cerca la parola sotto il cursore",
+      "search": "Apri ricerca",
+      "openShortcuts": "Apri le scorciatoie da tastiera",
+      "pin": "Fissa o sblocca il pannello",
+      "history": "Apri la cronologia",
+      "settings": "Apri le impostazioni",
+      "back": "Torna alla ricerca",
+      "close": "Chiudi il pannello",
+      "runLookup": "Avvia la ricerca dal campo di ricerca",
+      "typeToSearch": "Inizia a scrivere in un'altra vista per tornare alla ricerca",
+      "escapeLookup": "Torna alla ricerca da una scheda, dalla cronologia o dagli aggiornamenti",
+      "escapeSearch": "Nascondi il pannello dalla ricerca",
+      "settingsSearch": "Porta il focus sul campo di ricerca delle impostazioni",
+      "settingsEscape": "Cancella la ricerca nelle impostazioni o torna alla ricerca",
+      "escapeShortcuts": "Cancella la ricerca di questa finestra o chiudila",
+      "escapeDialog": "Annulla una finestra di conferma",
+      "escapeContextMenu": "Chiudi un menu contestuale",
+      "escapeTrayMenu": "Chiudi il menu dell'area di notifica e nascondi il pannello",
+      "escapeTrayPin": "Ignora l'avviso dell'icona nell'area di notifica",
+      "escapeOnboarding": "Chiudi la guida di benvenuto"
+    }
   }
 }

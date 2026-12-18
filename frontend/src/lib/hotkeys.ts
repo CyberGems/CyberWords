@@ -20,6 +20,8 @@ export const TITLEBAR_HOTKEYS = {
   back: 'Alt+B',
   /** Dismiss the panel (the X button). Escape keeps its current meaning. */
   close: 'Alt+W',
+  /** Open the keyboard shortcuts sheet from anywhere in the panel. */
+  shortcuts: 'Alt+K',
 } as const;
 
 export type TitlebarHotkey = (typeof TITLEBAR_HOTKEYS)[keyof typeof TITLEBAR_HOTKEYS];

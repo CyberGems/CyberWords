@@ -79,3 +79,68 @@ test('global shortcut registration wiring stays enumerated', () => {
   }
   assert.ok(libRs.includes('tauri_plugin_global_shortcut::Builder::new()'), 'global shortcut plugin builder missing');
 });
+
+// Keyboard shortcuts sheet: single source entries, modal semantics, Help and
+// tray entry points. Pins the static wiring; runtime keys stay in e2e-keyboard.
+const shortcutsModal = read('frontend/src/components/ShortcutsModal.tsx');
+const shortcutsSheet = read('frontend/src/lib/shortcutsSheet.ts');
+const helpMenu = read('frontend/src/components/HelpMenu.tsx');
+const trayMenuView = read('frontend/src/components/TrayMenuView.tsx');
+const focusTrap = read('frontend/src/hooks/useDialogFocusTrap.ts');
+
+test('keyboard shortcuts sheet wiring stays pinned', () => {
+  const anchors = [
+    ['Alt+K open shortcut', hotkeys, ["shortcuts: 'Alt+K'"]],
+    ['open shortcut handler', app, ["chord === TITLEBAR_HOTKEYS.shortcuts", 'setShortcutsOpen(true)', '<ShortcutsModal settings={settings}']],
+    ['Help menu entry and focus restore', helpMenu, [
+      "t('shortcutsSheet.title')",
+      'aria-keyshortcuts={TITLEBAR_HOTKEYS.shortcuts}',
+      'getTrigger()?.focus()',
+      'onOpenShortcuts()',
+    ]],
+    ['tray menu entry', trayMenuView, ["t('shortcutsSheet.title')", 'onOpenShortcuts()']],
+    ['modal semantics and shared trap', shortcutsModal, [
+      'role="dialog"',
+      'aria-modal="true"',
+      'useDialogFocusTrap(dialogRef',
+      'initialFocus: searchRef',
+      "event.target === event.currentTarget",
+      "event.key !== 'Escape'",
+      '<TextField',
+      'ariaLabel={t(\'shortcutsSheet.searchLabel\')}',
+    ]],
+    ['focus trap restores opener', focusTrap, ['opener && opener.isConnected', 'target.focus({ preventScroll: true })']],
+  ];
+  for (const [label, source, needles] of anchors) {
+    for (const needle of needles) {
+      assert.ok(source.includes(needle), `${label} missing anchor "${needle}"`);
+    }
+  }
+});
+
+test('shortcuts sheet labels exist in every shipped catalog', () => {
+  const registry = JSON.parse(read('frontend/src/i18n/languages.json'));
+  const codes = (registry.languages ?? registry).map((language) => language.code);
+  const itemIds = [...shortcutsSheet.matchAll(/\{ id: '([^']+)', chords:/g)].map((match) => match[1]);
+  const globalIds = [...shortcutsSheet.matchAll(/\{ id: '([^']+)', setting:/g)].map((match) => match[1]);
+  assert.ok(itemIds.length >= 15, `expected the sheet to declare entries, found ${itemIds.length}`);
+  assert.deepEqual(new Set(itemIds).size, itemIds.length, 'shortcut sheet has duplicate entry ids');
+  const catalogs = Object.fromEntries(codes.map((code) => [code, JSON.parse(read(`frontend/src/i18n/locales/${code}.json`))]));
+  for (const code of codes) {
+    const sheet = catalogs[code].shortcutsSheet;
+    assert.ok(sheet, `${code}.json missing shortcutsSheet`);
+    for (const field of ['title', 'subtitle', 'close', 'searchPlaceholder', 'searchLabel', 'clearSearch', 'noResults', 'noShortcut']) {
+      assert.ok(typeof sheet[field] === 'string' && sheet[field].trim(), `${code}.json missing shortcutsSheet.${field}`);
+    }
+    for (const id of [...itemIds, ...globalIds]) {
+      assert.ok(typeof sheet.items?.[id] === 'string' && sheet.items[id].trim(), `${code}.json missing shortcutsSheet.items.${id}`);
+    }
+    for (const id of ['global', 'panel', 'search', 'settings', 'layers']) {
+      assert.ok(typeof sheet.groups?.[id] === 'string' && sheet.groups[id].trim(), `${code}.json missing shortcutsSheet.groups.${id}`);
+    }
+    if (code !== 'en') {
+      assert.notEqual(sheet.title, catalogs.en.shortcutsSheet.title, `${code}.json leaves shortcutsSheet.title in English`);
+      assert.notEqual(sheet.subtitle, catalogs.en.shortcutsSheet.subtitle, `${code}.json leaves shortcutsSheet.subtitle in English`);
+    }
+  }
+});

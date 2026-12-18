@@ -8,6 +8,9 @@
     "clear": "Leeren",
     "cancel": "Abbrechen"
   },
+  "help": {
+    "title": "Hilfe"
+  },
   "contextMenu": {
     "undo": "Rückgängig",
     "redo": "Wiederholen",
@@ -211,5 +214,44 @@
     "checkUpdates": "Nach Updates suchen…",
     "quit": "CyberWords beenden",
     "close": "Menü schließen"
+  },
+  "shortcutsSheet": {
+    "title": "Tastenkürzel",
+    "subtitle": "Alle Tastenkürzel in CyberWords, mit deinen aktuellen globalen Kürzeln.",
+    "close": "Schließen",
+    "searchPlaceholder": "Tastenkürzel durchsuchen…",
+    "searchLabel": "Tastenkürzel durchsuchen",
+    "clearSearch": "Suche löschen",
+    "noResults": "Keine Tastenkürzel passen zu deiner Suche.",
+    "noShortcut": "Nicht festgelegt",
+    "groups": {
+      "global": "Globale Tastenkürzel",
+      "panel": "Panel",
+      "search": "Suche und Verlauf",
+      "settings": "Einstellungen",
+      "layers": "Dialoge und Menüs"
+    },
+    "items": {
+      "lookup": "Wort unter dem Cursor suchen",
+      "search": "Suche öffnen",
+      "openShortcuts": "Tastenkürzel öffnen",
+      "pin": "Panel anheften oder lösen",
+      "history": "Verlauf öffnen",
+      "settings": "Einstellungen öffnen",
+      "back": "Zurück zur Suche",
+      "close": "Panel schließen",
+      "runLookup": "Suche aus dem Suchfeld ausführen",
+      "typeToSearch": "In einer anderen Ansicht tippen, um zur Suche zurückzukehren",
+      "escapeLookup": "Aus Nachschlagen, Verlauf oder Update zur Suche zurückkehren",
+      "escapeSearch": "Panel aus der Suche ausblenden",
+      "settingsSearch": "Suchfeld der Einstellungen fokussieren",
+      "settingsEscape": "Suche in den Einstellungen leeren oder zur Suche zurückkehren",
+      "escapeShortcuts": "Suche in dieser Übersicht leeren oder sie schließen",
+      "escapeDialog": "Bestätigungsdialog abbrechen",
+      "escapeContextMenu": "Kontextmenü schließen",
+      "escapeTrayMenu": "Menü des Infobereichs schließen und Panel ausblenden",
+      "escapeTrayPin": "Hinweis zum Infobereich-Symbol ausblenden",
+      "escapeOnboarding": "Willkommensanleitung schließen"
+    }
   }
 }

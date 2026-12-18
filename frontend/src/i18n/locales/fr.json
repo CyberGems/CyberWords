@@ -8,6 +8,9 @@
     "clear": "Effacer",
     "cancel": "Annuler"
   },
+  "help": {
+    "title": "Aide"
+  },
   "contextMenu": {
     "undo": "Annuler",
     "redo": "Rétablir",
@@ -212,5 +215,44 @@
     "checkUpdates": "Rechercher des mises à jour…",
     "quit": "Quitter CyberWords",
     "close": "Fermer le menu"
+  },
+  "shortcutsSheet": {
+    "title": "Raccourcis clavier",
+    "subtitle": "Tous les raccourcis de CyberWords, avec vos raccourcis globaux actuels.",
+    "close": "Fermer",
+    "searchPlaceholder": "Rechercher des raccourcis…",
+    "searchLabel": "Rechercher des raccourcis",
+    "clearSearch": "Effacer la recherche",
+    "noResults": "Aucun raccourci ne correspond à votre recherche.",
+    "noShortcut": "Non défini",
+    "groups": {
+      "global": "Raccourcis globaux",
+      "panel": "Panneau",
+      "search": "Recherche et historique",
+      "settings": "Paramètres",
+      "layers": "Dialogues et menus"
+    },
+    "items": {
+      "lookup": "Rechercher le mot sous le curseur",
+      "search": "Ouvrir la recherche",
+      "openShortcuts": "Ouvrir les raccourcis clavier",
+      "pin": "Épingler ou désépingler le panneau",
+      "history": "Ouvrir l'historique",
+      "settings": "Ouvrir les paramètres",
+      "back": "Revenir à la recherche",
+      "close": "Fermer le panneau",
+      "runLookup": "Lancer la recherche depuis le champ de recherche",
+      "typeToSearch": "Saisir du texte dans une autre vue pour revenir à la recherche",
+      "escapeLookup": "Revenir à la recherche depuis une fiche, l'historique ou la mise à jour",
+      "escapeSearch": "Masquer le panneau depuis la recherche",
+      "settingsSearch": "Placer le focus sur le champ de recherche des paramètres",
+      "settingsEscape": "Effacer la recherche des paramètres ou revenir à la recherche",
+      "escapeShortcuts": "Effacer la recherche des raccourcis ou fermer cette fenêtre",
+      "escapeDialog": "Annuler un dialogue de confirmation",
+      "escapeContextMenu": "Fermer un menu contextuel",
+      "escapeTrayMenu": "Fermer le menu de la zone de notification et masquer le panneau",
+      "escapeTrayPin": "Ignorer le rappel de l'icône de la zone de notification",
+      "escapeOnboarding": "Fermer le guide de bienvenue"
+    }
   }
 }

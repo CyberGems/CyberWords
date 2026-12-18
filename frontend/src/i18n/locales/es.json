@@ -8,6 +8,9 @@
     "clear": "Limpiar",
     "cancel": "Cancelar"
   },
+  "help": {
+    "title": "Ayuda"
+  },
   "contextMenu": {
     "undo": "Deshacer",
     "redo": "Rehacer",
@@ -212,5 +215,44 @@
     "checkUpdates": "Buscar actualizaciones…",
     "quit": "Salir de CyberWords",
     "close": "Cerrar el menú"
+  },
+  "shortcutsSheet": {
+    "title": "Atajos de teclado",
+    "subtitle": "Todos los atajos de CyberWords, con tus atajos globales actuales.",
+    "close": "Cerrar",
+    "searchPlaceholder": "Buscar atajos…",
+    "searchLabel": "Buscar atajos",
+    "clearSearch": "Limpiar búsqueda",
+    "noResults": "Ningún atajo coincide con tu búsqueda.",
+    "noShortcut": "Sin definir",
+    "groups": {
+      "global": "Atajos globales",
+      "panel": "Panel",
+      "search": "Búsqueda e historial",
+      "settings": "Ajustes",
+      "layers": "Diálogos y menús"
+    },
+    "items": {
+      "lookup": "Buscar la palabra bajo el cursor",
+      "search": "Abrir la búsqueda",
+      "openShortcuts": "Abrir los atajos de teclado",
+      "pin": "Fijar o soltar el panel",
+      "history": "Abrir el historial",
+      "settings": "Abrir los ajustes",
+      "back": "Volver a la búsqueda",
+      "close": "Cerrar el panel",
+      "runLookup": "Lanzar la búsqueda desde el campo de búsqueda",
+      "typeToSearch": "Empieza a escribir en otra vista para volver a la búsqueda",
+      "escapeLookup": "Volver a la búsqueda desde una consulta, el historial o la actualización",
+      "escapeSearch": "Ocultar el panel desde la búsqueda",
+      "settingsSearch": "Enfocar el campo de búsqueda de ajustes",
+      "settingsEscape": "Limpiar la búsqueda de ajustes o volver a la búsqueda",
+      "escapeShortcuts": "Limpiar la búsqueda de este panel o cerrarlo",
+      "escapeDialog": "Cancelar un diálogo de confirmación",
+      "escapeContextMenu": "Cerrar un menú contextual",
+      "escapeTrayMenu": "Cerrar el menú de la bandeja y ocultar el panel",
+      "escapeTrayPin": "Descartar el aviso del icono de la bandeja",
+      "escapeOnboarding": "Cerrar la guía de bienvenida"
+    }
   }
 }

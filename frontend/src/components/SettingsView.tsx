@@ -276,7 +276,7 @@ export function SettingsView({
   useEffect(() => {
     const onEscapeKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (document.querySelector('.context-menu, .confirm-backdrop')) return;
+      if (document.querySelector('.context-menu, .confirm-backdrop, .help-menu')) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('[data-shortcut-recorder]')) return;
       event.preventDefault();
@@ -290,7 +290,7 @@ export function SettingsView({
 
   useEffect(() => {
     const onSearchKeyDown = (event: KeyboardEvent) => {
-      if (document.querySelector('.context-menu, .confirm-backdrop')) return;
+      if (document.querySelector('.context-menu, .confirm-backdrop, .help-menu')) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('[data-shortcut-recorder]')) return;
       if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
