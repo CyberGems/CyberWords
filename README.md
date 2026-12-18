@@ -184,12 +184,19 @@ Capture depends on the source app exposing text through accessibility; terminals
 
 ## 🛠️ Tech Stack & Architecture
 
-### Requirements
+### System Requirements
 
-- Windows 10 or Windows 11, 64-bit
-- [Node.js](https://nodejs.org/) 20 LTS or newer, with npm
-- [Rust](https://www.rust-lang.org/) 1.80 or newer
-- WebView2 runtime (present on Windows 10 and 11 by default)
+| Requirement | Minimum |
+|---|---|
+| **Operating system** | Windows 10 or Windows 11, 64-bit |
+| **Architecture** | x64 |
+| **Processor** | Dual-core 1 GHz or equivalent |
+| **Memory** | 2 GB |
+| **Disk space** | ~100 MB |
+| **Runtime** | WebView2 Evergreen Runtime (included by default in Windows 10 and 11) |
+| **Privileges** | Standard user |
+
+For building from source: Node.js 20 LTS or newer with npm, and Rust 1.80 or newer.
 
 ### Install and run
 
