@@ -727,6 +727,10 @@ export default function App() {
           pinned={pinned}
           onTogglePin={() => void togglePin()}
           onOpenShortcuts={openShortcuts}
+          onShowOnboarding={() => {
+            replayOnboarding();
+            void invoke('close_tray_menu', { hide: false }).catch(() => {});
+          }}
           onNavigate={(next) => {
             setView(next);
             // Choosing a destination closes the menu but keeps the panel up

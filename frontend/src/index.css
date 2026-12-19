@@ -426,6 +426,11 @@
     color: hsl(var(--destructive));
   }
 
+  .tray-menu-submenu {
+    @apply ml-2 flex flex-col gap-0.5 pl-2;
+    border-left: 1px solid hsl(var(--border) / 0.6);
+  }
+
   /* Context menu -------------------------------------------------------- */
   .context-menu {
     @apply fixed z-[100] min-w-[184px] overflow-hidden rounded-xl border p-1;

@@ -5,8 +5,10 @@ import { getVersion } from '@tauri-apps/api/app';
 import { listen } from '@tauri-apps/api/event';
 import {
   ArrowDown,
+  BookOpen,
   ChevronRight,
   Download,
+  HelpCircle,
   History,
   Keyboard,
   Pin,
@@ -29,6 +31,8 @@ interface TrayMenuViewProps {
   onTogglePin: () => void;
   /** Opens the keyboard shortcuts sheet in the full panel surface. */
   onOpenShortcuts: () => void;
+  /** Reopens the welcome guide from the Help submenu. */
+  onShowOnboarding: () => void;
   onClose: () => void;
   /** Reports the rendered height so the window wraps the menu exactly. */
   onResize?: (height: number) => void;
@@ -52,10 +56,12 @@ export function TrayMenuView({
   pinned,
   onTogglePin,
   onOpenShortcuts,
+  onShowOnboarding,
   onClose,
   onResize,
 }: TrayMenuViewProps) {
   const { t } = useTranslation();
+  const [helpOpen, setHelpOpen] = useState(false);
   const [state, setState] = useState<TrayMenuState | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const lastHeightRef = useRef(0);
@@ -188,15 +194,36 @@ export function TrayMenuView({
         onClick={run(() => onNavigate('settings'))}
       />
       <MenuRow
-        icon={<Keyboard size={14} />}
-        label={t('shortcutsSheet.title')}
-        onClick={run(() => {
-          // Return to the full panel surface first so the sheet opens at its
-          // normal size and the tray menu view closes.
-          onNavigate('search');
-          onOpenShortcuts();
-        })}
+        icon={<HelpCircle size={14} />}
+        label={t('help.title')}
+        active={helpOpen}
+        expanded={helpOpen}
+        hasPopup
+        onClick={() => setHelpOpen((open) => !open)}
       />
+      {helpOpen && (
+        <div role="menu" aria-label={t('help.title')} className="tray-menu-submenu">
+          <MenuRow
+            icon={<Keyboard size={14} />}
+            label={t('shortcutsSheet.title')}
+            onClick={run(() => {
+              setHelpOpen(false);
+              // Return to the full panel surface first so the sheet opens at its
+              // normal size and the tray menu view closes.
+              onNavigate('search');
+              onOpenShortcuts();
+            })}
+          />
+          <MenuRow
+            icon={<BookOpen size={14} />}
+            label={t('settings.showOnboarding')}
+            onClick={run(() => {
+              setHelpOpen(false);
+              onShowOnboarding();
+            })}
+          />
+        </div>
+      )}
 
       <div className="divider" />
 
@@ -244,6 +271,8 @@ function MenuRow({
   description,
   active,
   danger,
+  expanded,
+  hasPopup,
   onClick,
 }: {
   icon: React.ReactNode;
@@ -251,12 +280,16 @@ function MenuRow({
   description?: string;
   active?: boolean;
   danger?: boolean;
+  expanded?: boolean;
+  hasPopup?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       role="menuitem"
+      aria-haspopup={hasPopup ? 'menu' : undefined}
+      aria-expanded={hasPopup ? Boolean(expanded) : undefined}
       onClick={onClick}
       className={['tray-menu-row', active ? 'is-active' : '', danger ? 'is-danger' : ''].join(' ')}
     >
@@ -267,7 +300,12 @@ function MenuRow({
           <span className="truncate text-[12px] text-muted-foreground">{description}</span>
         )}
       </span>
-      <ChevronRight size={12} className="shrink-0 text-muted-foreground/60" />
+      <ChevronRight
+        size={12}
+        className={
+          expanded ? 'shrink-0 rotate-90 text-muted-foreground' : 'shrink-0 text-muted-foreground'
+        }
+      />
     </button>
   );
 }
