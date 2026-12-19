@@ -680,7 +680,7 @@ export function SettingsView({
             )}
             {visible('data.profilePath') && (
               <div className="space-y-1" data-settings-search-unit="data.profilePath">
-                <div className="text-[12px] uppercase tracking-wide text-muted-foreground">
+                <div className="text-[12px] tracking-wide text-muted-foreground">
                   {t('settings.profilePath')}
                 </div>
                 <div className="flex items-center gap-1">
