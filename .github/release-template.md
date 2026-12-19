@@ -18,17 +18,17 @@ Explains a missing translation, groups provider problems per service, fixes the 
 
 ### ✨ Key Features & Highlights
 
-- **Honest result cards**: A card without a translation now says so and points at the services that did answer, instead of looking like a broken result. Provider problems collapse into one line per service.
-- **Faster answers**: Translation, definitions and synonyms are requested together, so a slow dictionary no longer adds its wait to the others. Each definition provider has its own shorter limit.
-- **Correct language detection**: An automatic lookup lets Google report the language it detected, so a word in the wrong language is no longer labelled or routed from a wrong guess.
-- **Search that means what you type**: `%` and `_` in the history filter are treated as text, and looking the same word up again moves it to the top of the history instead of adding a duplicate row.
-- **Undo that keeps working**: Typing in a focused field keeps its undo history, so the context menu's Undo is no longer disabled after the first keystroke.
-- **One voice at a time**: Pressing the speaker again stops the clip in progress instead of playing a second one over it.
-- **Fresh cache**: Turning a source off no longer serves the card it contributed to from the cache, and entries written by an older build are dropped at startup.
-- **Clearer prompts**: The onboarding step names the modifier you actually configured, and a lookup that got no answer reports the real cause.
-- **Every state visible again**: The saved-only filter, the bookmark on a saved row, the danger tone of Delete and the active speaker button had been losing their styling and are back.
-- **One answer wins**: A slow request can no longer replace the result of a newer lookup, so the card always belongs to the word in the search field.
-- **Smaller fixes**: The history limit is a normal text field with the app's context menu, clearing or deleting history asks with the panel's own dialog, and the About screen names the licence as GPL-3.0-only.
+- 🧾 **Honest result cards**: A card without a translation now says so and points at the services that did answer, instead of looking like a broken result. Provider problems collapse into one line per service.
+- ⚡ **Faster answers**: Translation, definitions and synonyms are requested together, so a slow dictionary no longer adds its wait to the others. Each definition provider has its own shorter limit.
+- 🌍 **Correct language detection**: An automatic lookup lets Google report the language it detected, so a word in the wrong language is no longer labelled or routed from a wrong guess.
+- 🔎 **Search that means what you type**: `%` and `_` in the history filter are treated as text, and looking the same word up again moves it to the top of the history instead of adding a duplicate row.
+- 🔄 **Undo that keeps working**: Typing in a focused field keeps its undo history, so the context menu's Undo is no longer disabled after the first keystroke.
+- 🔊 **One voice at a time**: Pressing the speaker again stops the clip in progress instead of playing a second one over it.
+- 🧹 **Fresh cache**: Turning a source off no longer serves the card it contributed to from the cache, and entries written by an older build are dropped at startup.
+- 🧭 **Clearer prompts**: The onboarding step names the modifier you actually configured, and a lookup that got no answer reports the real cause.
+- 👁️ **Every state visible again**: The saved-only filter, the bookmark on a saved row, the danger tone of Delete and the active speaker button had been losing their styling and are back.
+- 🏆 **One answer wins**: A slow request can no longer replace the result of a newer lookup, so the card always belongs to the word in the search field.
+- 🧩 **Smaller fixes**: The history limit is a normal text field with the app's context menu, clearing or deleting history asks with the panel's own dialog, and the About screen names the licence as GPL-3.0-only.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
@@ -43,17 +43,17 @@ Añade un aviso claro cuando falta la traducción, agrupa los problemas por serv
 
 ### ✨ Novedades destacadas
 
-- **Fichas honestas**: Una ficha sin traducción lo dice y señala los servicios que sí respondieron, en lugar de parecer un resultado roto. Los problemas de proveedores se resumen en una línea por servicio.
-- **Respuestas más rápidas**: La traducción, las definiciones y los sinónimos se piden a la vez, así que un diccionario lento ya no suma su espera a los demás. Cada proveedor de definiciones tiene su propio límite más corto.
-- **Detección de idioma correcta**: Una búsqueda automática deja que Google informe del idioma detectado, así que una palabra en otro idioma ya no se etiqueta ni se enruta desde una estimación equivocada.
-- **Búsqueda que respeta lo escrito**: `%` y `_` en el filtro del historial se tratan como texto, y volver a buscar la misma palabra la mueve al principio del historial en lugar de duplicar la fila.
-- **Deshacer que sigue funcionando**: Escribir en un campo con el foco conserva su historial, así que Deshacer del menú contextual no queda deshabilitado tras la primera pulsación.
-- **Una sola voz**: Pulsar el altavoz de nuevo detiene el audio en curso en lugar de reproducir otro encima.
-- **Caché al día**: Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y las entradas de una versión anterior se descartan al arrancar.
-- **Avisos más claros**: El paso de la guía nombra el modificador que configuraste, y una búsqueda sin respuesta informa de la causa real.
-- **Todos los estados visibles**: El filtro de guardados, el marcador de una fila guardada, el tono de peligro de Eliminar y el botón de altavoz activo habían perdido su estilo y vuelven a verse.
-- **Gana una sola respuesta**: Una petición lenta ya no puede sustituir el resultado de una búsqueda más reciente, así que la ficha siempre corresponde a la palabra del campo.
-- **Arreglos menores**: El límite del historial es un campo de texto normal con el menú contextual de la app, vaciar o borrar el historial pregunta con el diálogo del panel, y Acerca de nombra la licencia como GPL-3.0-only.
+- 🧾 **Fichas honestas**: Una ficha sin traducción lo dice y señala los servicios que sí respondieron, en lugar de parecer un resultado roto. Los problemas de proveedores se resumen en una línea por servicio.
+- ⚡ **Respuestas más rápidas**: La traducción, las definiciones y los sinónimos se piden a la vez, así que un diccionario lento ya no suma su espera a los demás. Cada proveedor de definiciones tiene su propio límite más corto.
+- 🌍 **Detección de idioma correcta**: Una búsqueda automática deja que Google informe del idioma detectado, así que una palabra en otro idioma ya no se etiqueta ni se enruta desde una estimación equivocada.
+- 🔎 **Búsqueda que respeta lo escrito**: `%` y `_` en el filtro del historial se tratan como texto, y volver a buscar la misma palabra la mueve al principio del historial en lugar de duplicar la fila.
+- 🔄 **Deshacer que sigue funcionando**: Escribir en un campo con el foco conserva su historial, así que Deshacer del menú contextual no queda deshabilitado tras la primera pulsación.
+- 🔊 **Una sola voz**: Pulsar el altavoz de nuevo detiene el audio en curso en lugar de reproducir otro encima.
+- 🧹 **Caché al día**: Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y las entradas de una versión anterior se descartan al arrancar.
+- 🧭 **Avisos más claros**: El paso de la guía nombra el modificador que configuraste, y una búsqueda sin respuesta informa de la causa real.
+- 👁️ **Todos los estados visibles**: El filtro de guardados, el marcador de una fila guardada, el tono de peligro de Eliminar y el botón de altavoz activo habían perdido su estilo y vuelven a verse.
+- 🏆 **Gana una sola respuesta**: Una petición lenta ya no puede sustituir el resultado de una búsqueda más reciente, así que la ficha siempre corresponde a la palabra del campo.
+- 🧩 **Arreglos menores**: El límite del historial es un campo de texto normal con el menú contextual de la app, vaciar o borrar el historial pregunta con el diálogo del panel, y Acerca de nombra la licencia como GPL-3.0-only.
 
 ### ℹ️ Antes de instalar
 
