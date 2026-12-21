@@ -79,7 +79,8 @@
       "data": "History limit, cache cleanup, and your profile location.",
       "about": "Version, update checks, and the welcome guide."
     },
-    "theme": "Theme",
+    "theme": "Interface Theme",
+    "themeDescription": "Toggle between CyberWords, Gray, Light and System Theme",
     "themes": {
       "cyberwords": "CyberWords",
       "gray": "Gray",
@@ -123,15 +124,18 @@
     "clickButtonLeft": "Left",
     "clickButtonRight": "Right",
     "clickCost": "The app consumes that click, so the application underneath does not receive it. With Right selected, the context menu of the app you click will not open.",
-    "accentTint": "Accent tint",
+    "accentTint": "Theme accent color",
+    "accentTintDescription": "Choose the main color that defines the overall tone",
     "tints": {
       "cyan": "Cyan",
       "coral": "Coral",
       "blue": "Blue",
       "violet": "Violet",
+      "pink": "Pink",
       "green": "Green",
       "amber": "Amber",
       "rose": "Rose",
+      "red": "Red",
       "silver": "Silver"
     },
     "systemResolved": "System ({{face}})",

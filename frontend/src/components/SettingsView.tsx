@@ -371,43 +371,48 @@ export function SettingsView({
               </div>
             )}
 
-            <div className="space-y-1">
-              {visible('general.theme') && (
-                <div className="space-y-1" data-settings-search-unit="general.theme">
-                  <div className="text-[13px]">{t('settings.theme')}</div>
-                  <div className="flex gap-1">
-                    {THEMES.map((theme) => (
-                      <button
-                        key={theme}
-                        type="button"
-                        onClick={() => update({ theme })}
-                        className={`flex-1 rounded-lg border px-1.5 py-1 text-[12.5px] transition-colors ${
-                          settings.theme === theme
-                            ? 'border-primary/60 bg-primary/15 text-primary'
-                            : 'border-border hover:bg-accent/60'
-                        }`}
-                      >
-                        {theme === 'system'
-                          ? t('settings.systemResolved', {
-                              face: t(`settings.themes.${effectiveTheme}`),
-                            })
-                          : t(`settings.themes.${theme}`)}
-                      </button>
-                    ))}
+            {(visible('general.theme') || visible('general.tint')) && (
+              <div className="space-y-3 rounded-xl border border-border p-3">
+                {visible('general.theme') && (
+                  <div className="space-y-1" data-settings-search-unit="general.theme">
+                    <div className="text-[13px]">{t('settings.theme')}</div>
+                    <p className="text-[11.5px] text-muted-foreground">
+                      {t('settings.themeDescription')}
+                    </p>
+                    <div className="flex gap-1">
+                      {THEMES.map((theme) => (
+                        <button
+                          key={theme}
+                          type="button"
+                          onClick={() => update({ theme })}
+                          className={`flex-1 rounded-lg border px-1.5 py-1 text-[12.5px] transition-colors ${
+                            settings.theme === theme
+                              ? 'border-primary/60 bg-primary/15 text-primary'
+                              : 'border-border hover:bg-accent/60'
+                          }`}
+                        >
+                          {theme === 'system'
+                            ? t('settings.systemResolved', {
+                                face: t(`settings.themes.${effectiveTheme}`),
+                              })
+                            : t(`settings.themes.${theme}`)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {visible('general.tint') && (
-                <div className="pt-1" data-settings-search-unit="general.tint">
-                  <TintPicker
-                    settings={settings}
-                    effectiveTheme={effectiveTheme}
-                    onChange={update}
-                  />
-                </div>
-              )}
-            </div>
+                {visible('general.tint') && (
+                  <div data-settings-search-unit="general.tint">
+                    <TintPicker
+                      settings={settings}
+                      effectiveTheme={effectiveTheme}
+                      onChange={update}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className={`grid gap-2 ${searchActive ? 'grid-cols-1' : 'grid-cols-2'}`}>
               {visible('general.sourceLanguage') && (

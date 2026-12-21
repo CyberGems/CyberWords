@@ -21,17 +21,19 @@
  * cleared 4.5:1 both as text on every surface of its face and as a fill behind
  * that face's `--primary-foreground`. `scripts/smoke.mjs` measures all of them
  * (the accent checks), so a tint can be added or nudged only if it spends that
- * budget.
+ * budget. The ten ids are the suite standard (SUITE-TINTS.md).
  */
 
 export const TINT_IDS = [
   'cyan',
-  'coral',
   'blue',
   'violet',
-  'green',
-  'amber',
+  'pink',
   'rose',
+  'red',
+  'coral',
+  'amber',
+  'green',
   'silver',
 ] as const;
 
@@ -56,6 +58,12 @@ export interface Tint {
   cyberwords: TintColors;
   gray: TintColors;
   light: TintColors;
+}
+
+/** A solid fill that differs from the tint's own ink, and the label it carries. */
+export interface TintFill {
+  fill: string;
+  ink: string;
 }
 
 // The label ink each face already defines for its accent fill: near-black on
@@ -88,6 +96,22 @@ const entry = (
   },
 });
 
+/**
+ * Solid-fill overrides for tints whose ink and fill cannot share a value.
+ *
+ * The accent is ink on the surfaces and the fill of the primary button. Red is
+ * the one tint that cannot do both with one colour: a red bright enough to read
+ * on the dark faces is too close to rose, and a red deep enough to look red
+ * cannot carry the near-black label. Its fill goes deep and takes the off-white
+ * ink; every other tint uses its own value in both roles.
+ */
+export const TINT_FILLS: Partial<Record<TintId, Partial<Record<TintFace, TintFill>>>> = {
+  red: {
+    cyberwords: { fill: '6 64% 34%', ink: LIGHT_ON_ACCENT },
+    gray: { fill: '6 64% 34%', ink: LIGHT_ON_ACCENT },
+  },
+};
+
 export const TINTS: readonly Tint[] = [
   // Cyan is the app's identity and stays the default.
   entry(
@@ -95,12 +119,6 @@ export const TINTS: readonly Tint[] = [
     ['187 95% 37%', '5, 163, 184'],
     ['187 95% 46%', '6, 203, 229'],
     ['187 95% 26%', '3, 115, 129']
-  ),
-  entry(
-    'coral',
-    ['14 90% 62%', '245, 112, 71'],
-    ['14 92% 76%', '250, 164, 137'],
-    ['14 76% 40%', '180, 61, 24']
   ),
   entry(
     'blue',
@@ -115,10 +133,28 @@ export const TINTS: readonly Tint[] = [
     ['268 70% 55%', '135, 60, 221']
   ),
   entry(
-    'green',
-    ['146 70% 40%', '31, 173, 92'],
-    ['146 70% 49%', '37, 212, 113'],
-    ['146 70% 27%', '21, 117, 62']
+    'pink',
+    ['325 90% 66%', '246, 90, 181'],
+    ['325 100% 80%', '255, 153, 212'],
+    ['325 70% 28%', '121, 21, 80']
+  ),
+  entry(
+    'rose',
+    ['348 80% 67%', '238, 104, 130'],
+    ['348 80% 80%', '245, 163, 180'],
+    ['348 80% 45%', '207, 23, 60']
+  ),
+  entry(
+    'red',
+    ['8 90% 66%', '246, 111, 90'],
+    ['8 65% 82%', '239, 187, 179'],
+    ['4 65% 25%', '105, 28, 22']
+  ),
+  entry(
+    'coral',
+    ['14 90% 62%', '245, 112, 71'],
+    ['14 92% 76%', '250, 164, 137'],
+    ['14 76% 40%', '180, 61, 24']
   ),
   entry(
     'amber',
@@ -127,10 +163,10 @@ export const TINTS: readonly Tint[] = [
     ['38 85% 30%', '142, 94, 11']
   ),
   entry(
-    'rose',
-    ['348 80% 67%', '238, 104, 130'],
-    ['348 80% 80%', '245, 163, 180'],
-    ['348 80% 45%', '207, 23, 60']
+    'green',
+    ['146 70% 40%', '31, 173, 92'],
+    ['146 70% 49%', '37, 212, 113'],
+    ['146 70% 27%', '21, 117, 62']
   ),
   entry(
     'silver',
@@ -154,6 +190,11 @@ export function getTint(id: unknown): Tint {
   return TINTS.find((tint) => tint.id === normalized)!;
 }
 
+/** The colour a swatch shows: the solid fill, which is what the button paints. */
+export function fillOf(tint: Tint, face: TintFace): string {
+  return TINT_FILLS[tint.id]?.[face]?.fill ?? tint[face].hsl;
+}
+
 /**
  * Resolves `system` to the face it landed on, the same way `useTheme` does.
  * Kept here so the tint and the theme never disagree about which face is up.
@@ -170,11 +211,14 @@ export function tintFaceOf(theme: string, systemIsDark: boolean): TintFace {
  * or `light`).
  */
 export function tintVars(id: unknown, face: TintFace): Record<string, string> {
-  const colors = getTint(id)[face];
+  const tint = getTint(id);
+  const colors = tint[face];
+  const fill = TINT_FILLS[tint.id]?.[face];
   return {
     '--primary': colors.hsl,
     '--primary-rgb': colors.rgb,
+    '--primary-fill': fill?.fill ?? colors.hsl,
     '--ring': colors.hsl,
-    '--primary-foreground': colors.onAccent,
+    '--primary-foreground': fill?.ink ?? colors.onAccent,
   };
 }

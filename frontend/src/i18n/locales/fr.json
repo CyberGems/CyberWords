@@ -80,7 +80,8 @@
       "data": "Limite de l’historique, nettoyage du cache et emplacement de votre profil.",
       "about": "Version, vérification des mises à jour et guide de bienvenue."
     },
-    "theme": "Thème",
+    "theme": "Thème de l'interface",
+    "themeDescription": "Basculez entre CyberWords, Gris, Clair et Système",
     "themes": {
       "cyberwords": "CyberWords",
       "gray": "Gris",
@@ -124,15 +125,18 @@
     "clickButtonLeft": "Gauche",
     "clickButtonRight": "Droit",
     "clickCost": "L'application consomme ce clic, si bien que l'application en dessous ne le reçoit pas. Avec le bouton droit sélectionné, le menu contextuel de l'application cliquée ne s'ouvrira pas.",
-    "accentTint": "Teinte d'accent",
+    "accentTint": "Couleur d'accent du thème",
+    "accentTintDescription": "Choisissez la couleur principale qui définit le ton général",
     "tints": {
       "cyan": "Cyan",
       "coral": "Corail",
       "blue": "Bleu",
       "violet": "Violet",
+      "pink": "Fuchsia",
       "green": "Vert",
       "amber": "Ambre",
       "rose": "Rose",
+      "red": "Rouge",
       "silver": "Argent"
     },
     "systemResolved": "Système ({{face}})",

@@ -87,7 +87,9 @@ test('all tokens must match the same entry', () => {
 });
 
 test('accent-folded queries match localized labels in another catalog', () => {
-  assert.deepEqual(ids('theme', fr), ['general.theme']);
+  // Both appearance entries carry the word now: the theme row is "Thème de
+  // l'interface" and the tint row "Couleur d'accent du thème".
+  assert.deepEqual(ids('theme', fr), ['general.theme', 'general.tint']);
   const dataIds = ids('donnees', fr);
   assert.ok(dataIds.includes('data.historyLimit'));
   assert.ok(dataIds.includes('data.clearCache'));
