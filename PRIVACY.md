@@ -12,7 +12,7 @@ Only the word or phrase you look up, and only to the services that answer it:
 - Wiktionary (`*.wiktionary.org`) for other languages
 - Datamuse (`api.datamuse.com`) for synonyms and antonyms
 
-Those requests carry the query text and the app's own User-Agent. Each service applies its own privacy policy. You can disable any source in Settings, and nothing is requested from a source while it is off.
+Those requests carry the query text and the app's own User-Agent. Each service applies its own privacy policy. Google Translate, MyMemory, Datamuse and Wiktionary can be disabled in Settings, and nothing is requested from a disabled source. Free Dictionary API stays on for English definitions.
 
 If you enter an email address to raise the MyMemory quota, that address is sent to MyMemory with each fallback translation, as the `de` parameter. Leave the field empty and no address is sent.
 
@@ -22,7 +22,7 @@ The speaker button requests an MP3 from `translate.googleapis.com/translate_tts`
 
 ## Update checks
 
-About three seconds after startup, CyberWords reads a signed update manifest from `raw.githubusercontent.com/CyberGems/CyberWords/updater/latest.json`. The request carries no lookup text and no identifier of yours; GitHub sees your IP address and the app's User-Agent. Turn it off in Settings → About. Portable builds do not check automatically.
+About three seconds after startup, CyberWords reads a signed update manifest from `raw.githubusercontent.com/CyberGems/CyberWords/updater/latest.json`. The request carries no lookup text and no identifier of yours; GitHub sees your IP address and the app's User-Agent. Turn it off in Settings → About. Portable builds never check for updates in the app.
 
 ## What stays on your machine
 

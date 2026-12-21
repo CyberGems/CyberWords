@@ -89,7 +89,7 @@ Babylon had the right idea: definitions and translations available from any wind
 | Read a real answer, not just a translation | One card with part of speech, definitions, examples, synonyms and antonyms |
 | Work in more than one language | Translation in both directions across 21 languages |
 | Stay offline when a provider fails | 30-day local cache and a searchable history |
-| Keep control of your data | No account, no telemetry, every source can be switched off |
+| Keep control of your data | No account, no telemetry, and switches for Google Translate, MyMemory, Datamuse and Wiktionary; Free Dictionary API stays on for English definitions |
 
 ---
 
@@ -99,24 +99,24 @@ Babylon had the right idea: definitions and translations available from any wind
 
 Windows exposes text through several unrelated mechanisms, and no single one covers every application. CyberWords tries them in order: **UI Automation `TextPattern`** for browsers, Office, WinUI and Electron apps (5–40 ms), **classic Win32 edit controls** through `EM_CHARFROMPOS` for Notepad and older dialogs (1 ms), and **MSAA `accValue` / `accName`** as a last resort for legacy providers. If all three fail, the panel still opens with the search field and explains what happened.
 
-The panel is borderless, always on top, placed next to the cursor on the monitor it is on, and flipped when it would overflow that monitor's work area. It never steals focus from the app you were reading. When the source app supports accessible text ranges, the captured word stays highlighted there while the panel is open.
+The panel is borderless, always on top, placed next to the cursor on the monitor it is on, and flipped when it would overflow that monitor's work area. It takes keyboard focus when it opens so you can type or use its shortcuts immediately. When the source app supports accessible text ranges, the captured word stays highlighted there while the panel is open.
 
 Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. The gesture is off by default; once you enable it, **Alt** is the default modifier, because Ctrl+Click and Shift+Click already mean something in browsers and editors. With Ctrl selected, Ctrl+Click no longer opens a link in a new tab. Unmodified clicks are never touched, and a drag is ignored.
 
 ### Answers
 
 - Dictionary card with part of speech, candidate translations, reverse translations, definitions and examples.
-- Synonyms and antonyms as clickable chips; a term is copied with one click.
+- Synonyms and antonyms as clickable chips; with **Copy a term when clicking it** enabled (the default), a click copies the term instead of starting a new lookup.
 - Honest cards: a missing translation says so and names the services that answered, and a provider's problems are grouped into one line per service.
 - Phonetic transcription and pronunciation, with Google Translate TTS first and Windows system voices as the offline fallback.
 - Search field for words that cannot be captured from the source app.
 - Interface in six languages (English, Spanish, German, French, Italian and Brazilian Portuguese), with 3 themes (CyberWords, Gray and Light) plus System.
-- Eight accent tints (cyan, coral, blue, violet, green, amber, rose and silver) across all themes, including Gray.
+- Ten accent tints (cyan, blue, violet, pink, rose, red, coral, amber, green and silver) across all themes, including Gray.
 - A three-step first-run guide for the interface language, theme, tint, languages, shortcuts and click capture, reopenable from About.
 
 ### Sources
 
-All of them are free and keyless, so the app works the moment it is installed.
+All of them are free and keyless, so the app works the moment it is installed. Google Translate, MyMemory, Datamuse and Wiktionary can be switched off in Settings → Sources; Free Dictionary API stays on for English definitions.
 
 | Purpose | Service | Notes |
 |---|---|---|
@@ -128,7 +128,7 @@ All of them are free and keyless, so the app works the moment it is installed.
 
 ### History and data
 
-Every lookup is stored in a local SQLite cache for 30 days and in a searchable history you can prune and filter, with saved words that survive history trims. You can set the number of entries to keep and clear the cache or the history from Settings. Nothing is sent anywhere except the word you asked about, and only to the service that answers it.
+Every lookup is stored in a local SQLite cache for 30 days and in a searchable history you can prune and filter, with saved words that survive history trims. You can set the number of entries to keep and clear the cache from Settings, and clear the history from the History view. Nothing is sent anywhere except the word you asked about, and only to the service that answers it.
 
 See [How Do You Use CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use) for everyday examples, and the [wiki](https://github.com/CyberGems/CyberWords/wiki) for the full guides.
 
@@ -151,7 +151,7 @@ This release targets **Windows 10 and Windows 11, 64-bit**, with the WebView2 ru
 
 ### 💼 Portable Edition
 
-Download the portable ZIP, unpack it into any folder and run `CyberWords.exe`. Its profile lives in a `data` folder beside the executable, so the whole setup travels on a USB stick. The portable build never changes Windows autostart and downloads updates by hand from [Releases](https://github.com/CyberGems/CyberWords/releases).
+Download the portable ZIP, unpack it into any folder and run `CyberWords.exe`. Its profile lives in a `data` folder beside the executable, so the whole setup travels on a USB stick. The portable build never changes Windows autostart and does not check for or install updates in the app; download the new ZIP from [Releases](https://github.com/CyberGems/CyberWords/releases).
 
 ### 🛡️ Windows SmartScreen
 
@@ -172,7 +172,7 @@ You can verify the file independently: compare its SHA-256 with the release, sca
 
 ## 🧭 Using the App
 
-CyberWords starts in the system tray; no main window opens on launch. Clicking the tray icon opens the menu inside the panel, with search, history, settings, a pin toggle and the update notice.
+CyberWords starts in the system tray; no main window opens on launch. Left-clicking the tray icon opens the search panel directly, and right-clicking opens the in-panel menu with search, history, settings, a pin toggle and the update notice.
 
 1. Point at a word in the app you are reading and press `Alt+Shift+D` to open the panel beside the pointer.
 2. Type a word in the panel's search field when capture is not available, and choose the target language there.

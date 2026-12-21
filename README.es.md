@@ -89,7 +89,7 @@ Babylon tenía la idea correcta: definiciones y traducciones disponibles desde c
 | Obtener una respuesta real, no solo una traducción | Una ficha con categoría gramatical, definiciones, ejemplos, sinónimos y antónimos |
 | Trabajar en más de un idioma | Traducción en ambos sentidos entre 21 idiomas |
 | Seguir funcionando si falla un proveedor | Caché local de 30 días e historial buscable |
-| Mantener el control de tus datos | Sin cuenta, sin telemetría y con cada fuente desactivable |
+| Mantener el control de tus datos | Sin cuenta, sin telemetría y con interruptores para Google Translate, MyMemory, Datamuse y Wiktionary; Free Dictionary API sigue activa para definiciones en inglés |
 
 ---
 
@@ -99,24 +99,24 @@ Babylon tenía la idea correcta: definiciones y traducciones disponibles desde c
 
 Windows expone texto mediante mecanismos que no tienen relación entre sí, y ninguno cubre todas las aplicaciones. CyberWords los prueba en orden: **UI Automation `TextPattern`** para navegadores, Office, WinUI y apps Electron (5–40 ms), **controles Win32 clásicos** mediante `EM_CHARFROMPOS` para Notepad y diálogos antiguos (1 ms), y **MSAA `accValue` / `accName`** como último recurso para proveedores antiguos. Si las tres fallan, el panel se abre igualmente con el campo de búsqueda y explica qué pasó.
 
-El panel no tiene bordes, está siempre visible, se coloca junto al cursor en el monitor donde este se encuentra y se voltea si se saldría del área de trabajo. Nunca roba el foco a la aplicación que estabas leyendo. Cuando la app de origen soporta rangos de texto accesibles, la palabra capturada queda resaltada allí mientras el panel está abierto.
+El panel no tiene bordes, está siempre visible, se coloca junto al cursor en el monitor donde este se encuentra y se voltea si se saldría del área de trabajo. Al abrirse toma el foco del teclado para que puedas escribir o usar sus atajos de inmediato. Cuando la app de origen soporta rangos de texto accesibles, la palabra capturada queda resaltada allí mientras el panel está abierto.
 
 Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía Babylon. El gesto viene desactivado; al activarlo, **Alt** es el modificador por defecto, porque Ctrl+clic y Shift+clic ya significan algo en navegadores y editores. Con Ctrl seleccionado, Ctrl+clic ya no abre un enlace en pestaña nueva. Los clics sin modificador no se tocan y un arrastre se ignora.
 
 ### Respuestas
 
 - Ficha de diccionario con categoría gramatical, traducciones candidatas, traducciones inversas, definiciones y ejemplos.
-- Sinónimos y antónimos como chips clicables; un clic copia el término.
+- Sinónimos y antónimos como chips clicables; con **Copiar un término al hacer clic** activado (por defecto), un clic copia el término en lugar de iniciar una búsqueda nueva.
 - Fichas honestas: si falta la traducción lo dice y nombra los servicios que respondieron, y los problemas de un proveedor se agrupan en una línea por servicio.
 - Transcripción fonética y pronunciación, primero con Google Translate TTS y con las voces del sistema de Windows como respaldo sin conexión.
 - Campo de búsqueda para las palabras que no se pueden capturar de la app de origen.
 - Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con 3 temas (CyberWords, Gris y Claro) más Sistema.
-- Ocho tintes de acento (cian, coral, azul, violeta, verde, ámbar, rosa y plata) en todos los temas, incluido Gris.
+- Diez tintes de acento (cian, azul, violeta, fucsia, rosa, rojo, coral, ámbar, verde y plata) en todos los temas, incluido Gris.
 - Guía de primer arranque en tres pasos para el idioma de interfaz, el tema, el tinte, los idiomas, los atajos y la captura con clic, reabrible desde Acerca de.
 
 ### Fuentes
 
-Todas son gratuitas y sin clave, así que la app funciona al instalarse.
+Todas son gratuitas y sin clave, así que la app funciona al instalarse. Google Translate, MyMemory, Datamuse y Wiktionary se pueden desactivar en Ajustes → Fuentes; Free Dictionary API sigue activa para definiciones en inglés.
 
 | Uso | Servicio | Notas |
 |---|---|---|
@@ -128,7 +128,7 @@ Todas son gratuitas y sin clave, así que la app funciona al instalarse.
 
 ### Historial y datos
 
-Cada consulta se guarda en una caché SQLite local durante 30 días y en un historial buscable que puedes podar y filtrar, con palabras guardadas que sobreviven a la poda. En Ajustes puedes elegir cuántas entradas conservar y borrar la caché o el historial. Nada se envía a otro sitio salvo la palabra que pediste, y solo al servicio que responde.
+Cada consulta se guarda en una caché SQLite local durante 30 días y en un historial buscable que puedes podar y filtrar, con palabras guardadas que sobreviven a la poda. En Ajustes puedes elegir cuántas entradas conservar y borrar la caché, y en la vista Historial puedes borrar el historial. Nada se envía a otro sitio salvo la palabra que pediste, y solo al servicio que responde.
 
 Consulta [¿Cómo se usa CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use-es) para ver ejemplos cotidianos y la [wiki](https://github.com/CyberGems/CyberWords/wiki/Home-es) para las guías completas.
 
@@ -151,7 +151,7 @@ Esta versión es para **Windows 10 y Windows 11 de 64 bits**, con el runtime Web
 
 ### 💼 Edición portable
 
-Descarga el ZIP portable, descomprímelo en cualquier carpeta y ejecuta `CyberWords.exe`. Su perfil vive en una carpeta `data` junto al ejecutable, así que todo el conjunto se puede llevar en un USB. La versión portable nunca modifica el inicio automático de Windows y descarga las actualizaciones a mano desde [Versiones](https://github.com/CyberGems/CyberWords/releases).
+Descarga el ZIP portable, descomprímelo en cualquier carpeta y ejecuta `CyberWords.exe`. Su perfil vive en una carpeta `data` junto al ejecutable, así que todo el conjunto se puede llevar en un USB. La versión portable nunca modifica el inicio automático de Windows y no comprueba ni instala actualizaciones desde la app; descarga el ZIP nuevo desde [Versiones](https://github.com/CyberGems/CyberWords/releases).
 
 ### 🛡️ Windows SmartScreen
 
@@ -172,7 +172,7 @@ Puedes verificar el archivo por tu cuenta: compara su SHA-256 con el de la versi
 
 ## 🧭 Cómo usar la app
 
-CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar. Al hacer clic en el icono de la bandeja se abre el menú dentro del panel, con búsqueda, historial, ajustes, control de fijado y aviso de actualización.
+CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar. El clic izquierdo en el icono de la bandeja abre directamente el panel de búsqueda, y el clic derecho abre el menú dentro del panel con búsqueda, historial, ajustes, control de fijado y aviso de actualización.
 
 1. Apunta a una palabra en la app que estás leyendo y pulsa `Alt+Shift+D` para abrir el panel junto al puntero.
 2. Escribe una palabra en el campo de búsqueda del panel cuando la captura no esté disponible, y elige allí el idioma de destino.
