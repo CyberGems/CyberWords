@@ -80,7 +80,8 @@
       "data": "Límite del historial, limpieza de caché y ubicación de tu perfil.",
       "about": "Versión, comprobación de actualizaciones y guía de bienvenida."
     },
-    "theme": "Tema",
+    "theme": "Tema de la interfaz",
+    "themeDescription": "Alterna entre CyberWords, Gris, Claro y Sistema",
     "themes": {
       "cyberwords": "CyberWords",
       "gray": "Gris",
@@ -124,15 +125,18 @@
     "clickButtonLeft": "Izquierdo",
     "clickButtonRight": "Derecho",
     "clickCost": "La app consume ese clic, así que la aplicación de debajo no lo recibe. Con Derecho seleccionado, no se abrirá el menú de contexto de la app donde hagas clic.",
-    "accentTint": "Tinte de acento",
+    "accentTint": "Color de acento del tema",
+    "accentTintDescription": "Elige el color principal que define el tono general",
     "tints": {
       "cyan": "Cian",
       "coral": "Coral",
       "blue": "Azul",
       "violet": "Violeta",
+      "pink": "Fucsia",
       "green": "Verde",
       "amber": "Ámbar",
       "rose": "Rosa",
+      "red": "Rojo",
       "silver": "Plata"
     },
     "systemResolved": "Sistema ({{face}})",

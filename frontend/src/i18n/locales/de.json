@@ -79,7 +79,8 @@
       "data": "Verlaufslimit, Cache-Bereinigung und Speicherort deines Profils.",
       "about": "Version, Update-Prüfung und Willkommensanleitung."
     },
-    "theme": "Design",
+    "theme": "Oberflächenthema",
+    "themeDescription": "Wechselt zwischen CyberWords, Grau, Hell und System",
     "themes": {
       "cyberwords": "CyberWords",
       "gray": "Grau",
@@ -123,15 +124,18 @@
     "clickButtonLeft": "Links",
     "clickButtonRight": "Rechts",
     "clickCost": "Die App verbraucht diesen Klick, sodass die Anwendung darunter ihn nicht erhält. Mit „Rechts“ öffnet sich das Kontextmenü der angeklickten App nicht.",
-    "accentTint": "Akzentfarbe",
+    "accentTint": "Akzentfarbe des Themes",
+    "accentTintDescription": "Wähle die Hauptfarbe, die den Gesamtton bestimmt",
     "tints": {
       "cyan": "Türkis",
       "coral": "Koralle",
       "blue": "Blau",
       "violet": "Violett",
+      "pink": "Pink",
       "green": "Grün",
       "amber": "Bernstein",
       "rose": "Rosé",
+      "red": "Rot",
       "silver": "Silber"
     },
     "systemResolved": "System ({{face}})",

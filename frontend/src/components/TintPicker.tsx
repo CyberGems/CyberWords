@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Settings } from '../types';
-import { TINTS, type TintFace, type TintId } from '../lib/tints';
+import { TINTS, fillOf, type TintFace, type TintId } from '../lib/tints';
+import { Tooltip } from './Tooltip';
 
 interface TintPickerProps {
   settings: Settings;
@@ -24,7 +25,7 @@ function resolvePickerFace(theme: string, effectiveTheme?: TintFace): TintFace {
 // The swatch shows the colour the selected face would actually paint, so the
 // row never advertises a dark-face accent while Gray or Light adjusts it.
 function settleSwatch(tint: (typeof TINTS)[number], face: TintFace): string {
-  return `hsl(${tint[face].hsl})`;
+  return `hsl(${fillOf(tint, face)})`;
 }
 
 /**
@@ -40,6 +41,7 @@ export function TintPicker({ settings, effectiveTheme, onChange }: TintPickerPro
   return (
     <div className="space-y-1">
       <div className="text-[13px]">{t('settings.accentTint')}</div>
+      <p className="text-[11.5px] text-muted-foreground">{t('settings.accentTintDescription')}</p>
       <div
         className="flex flex-wrap gap-1.5"
         role="radiogroup"
@@ -49,18 +51,19 @@ export function TintPicker({ settings, effectiveTheme, onChange }: TintPickerPro
           const selected = selectedId === tint.id;
           const label = t(`settings.tints.${tint.id}`);
           return (
-            <button
-              key={tint.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={label}
-              onClick={() => onChange({ accent_tint: tint.id as TintId })}
-              className={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${
-                selected ? 'ring-2 ring-foreground/60 ring-offset-1 ring-offset-card' : ''
-              }`}
-              style={{ backgroundColor: settleSwatch(tint, face) }}
-            />
+            <Tooltip key={tint.id} label={label} placement="top">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={label}
+                onClick={() => onChange({ accent_tint: tint.id as TintId })}
+                className={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${
+                  selected ? 'ring-2 ring-foreground/60 ring-offset-1 ring-offset-card' : ''
+                }`}
+                style={{ backgroundColor: settleSwatch(tint, face) }}
+              />
+            </Tooltip>
           );
         })}
       </div>

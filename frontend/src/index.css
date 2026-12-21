@@ -201,12 +201,12 @@
 
   .update-progress-bar {
     @apply h-full rounded-full transition-[width] duration-150;
-    background-color: hsl(var(--primary));
+    background-color: hsl(var(--primary-fill));
   }
 
   .update-primary {
     @apply flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-medium transition-opacity;
-    background-color: hsl(var(--primary));
+    background-color: hsl(var(--primary-fill));
     color: hsl(var(--primary-foreground));
   }
 
