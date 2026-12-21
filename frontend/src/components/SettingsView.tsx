@@ -376,7 +376,9 @@ export function SettingsView({
                 {visible('general.theme') && (
                   <div className="space-y-1" data-settings-search-unit="general.theme">
                     <div className="text-[13px]">{t('settings.theme')}</div>
-                    <p className="text-[11.5px] text-muted-foreground">{t('settings.themeDescription')}</p>
+                    <p className="text-[11.5px] text-muted-foreground">
+                      {t('settings.themeDescription')}
+                    </p>
                     <div className="flex gap-1">
                       {THEMES.map((theme) => (
                         <button
