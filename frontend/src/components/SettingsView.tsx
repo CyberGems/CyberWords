@@ -47,7 +47,7 @@ function Section({
 }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-[13px] font-semibold text-foreground/80">{title}</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground/80">{title}</h3>
       {description && (
         <p className="px-1 text-[12px] leading-snug text-muted-foreground">{description}</p>
       )}
@@ -83,7 +83,7 @@ function Toggle({
       <span className="min-w-0">
         <span className="block text-[13px] leading-snug">{label}</span>
         {hint && (
-          <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+          <span className="mt-0.5 block text-[11.5px] leading-snug text-muted-foreground">
             {hint}
           </span>
         )}
@@ -142,7 +142,7 @@ function ShortcutField({
         onChange={(event) => handleChange(event as React.ChangeEvent<HTMLInputElement>)}
         className="w-full cursor-pointer rounded-lg border border-border bg-input px-2 py-1 text-[13px] tabular-nums outline-none focus:border-primary/60"
       />
-      {hint && <p className="text-[12px] leading-snug text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[11.5px] leading-snug text-muted-foreground">{hint}</p>}
       <ContextMenu position={menuPos} options={options} onClose={closeMenu} />
     </div>
   );
