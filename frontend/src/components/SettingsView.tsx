@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, Check, Copy, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
@@ -10,6 +10,7 @@ import { SOURCE_LANGUAGES } from '../data/languages';
 import { LANGUAGE_OPTIONS } from '../i18n/languages';
 import { ContextMenu, useTextFieldContextMenu } from './ContextMenu';
 import { TintPicker } from './TintPicker';
+import { fillOf, getTint } from '../lib/tints';
 import {
   matchSettingsSearch,
   SETTINGS_SEARCH_SECTION_ORDER,
@@ -379,25 +380,51 @@ export function SettingsView({
                     <p className="text-[11.5px] text-muted-foreground">
                       {t('settings.themeDescription')}
                     </p>
-                    <div className="flex gap-1">
-                      {THEMES.map((theme) => (
-                        <button
-                          key={theme}
-                          type="button"
-                          onClick={() => update({ theme })}
-                          className={`flex-1 rounded-lg border px-1.5 py-1 text-[12.5px] transition-colors ${
-                            settings.theme === theme
-                              ? 'border-primary/60 bg-primary/15 text-primary'
-                              : 'border-border hover:bg-accent/60'
-                          }`}
-                        >
-                          {theme === 'system'
+                    <div className="grid grid-cols-2 gap-2">
+                      {THEMES.map((theme) => {
+                        const previewTheme = theme === 'system' ? effectiveTheme : theme;
+                        const previewAccent = `hsl(${fillOf(getTint(settings.accent_tint), previewTheme)})`;
+                        const label =
+                          theme === 'system'
                             ? t('settings.systemResolved', {
                                 face: t(`settings.themes.${effectiveTheme}`),
                               })
-                            : t(`settings.themes.${theme}`)}
-                        </button>
-                      ))}
+                            : t(`settings.themes.${theme}`);
+                        return (
+                          <button
+                            key={theme}
+                            type="button"
+                            onClick={() => update({ theme })}
+                            aria-pressed={settings.theme === theme}
+                            className={`rounded-lg border p-1.5 transition-colors ${
+                              settings.theme === theme
+                                ? 'border-primary/60 bg-primary/10'
+                                : 'border-border hover:bg-accent/60'
+                            }`}
+                          >
+                            <span
+                              className={`theme-preview ${previewTheme}`}
+                              style={{ '--preview-accent': previewAccent } as CSSProperties}
+                              aria-hidden="true"
+                            >
+                              <span className="theme-preview-rail">
+                                <span className="theme-preview-pip is-accent" />
+                                <span className="theme-preview-pip" />
+                                <span className="theme-preview-pip is-short" />
+                              </span>
+                              <span className="theme-preview-body">
+                                <span className="theme-preview-line" />
+                                <span className="theme-preview-line is-dim" />
+                                <span className="theme-preview-line is-short" />
+                                <span className="theme-preview-chip" />
+                              </span>
+                            </span>
+                            <span className="mt-1 block truncate text-center text-[12px]">
+                              {label}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

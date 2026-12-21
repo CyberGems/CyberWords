@@ -707,7 +707,7 @@ check('the stylesheet declares the default tint it actually paints', () => {
   for (const [selector, hsl, rgb] of [
     ['.cyberwords {', darkHsl, darkRgb],
     ['.gray {', grayHsl, grayRgb],
-    [':root {', lightHsl, lightRgb],
+    [':root', lightHsl, lightRgb],
   ]) {
     const block = faceBlock(selector);
     assert(
@@ -767,7 +767,7 @@ check('every face keeps its secondary text readable', () => {
 
   // All three faces: the pale one and the two dark ones. Each failed here at
   // some point, on the muted surface in particular.
-  for (const selector of [':root {', '.gray {', '.cyberwords {']) {
+  for (const selector of [':root', '.gray {', '.cyberwords {']) {
     const block = faceBlock(selector);
     // Every token painted as text: secondary, tertiary and the error colour.
     for (const property of ['--muted-foreground', '--secondary-foreground', '--destructive']) {

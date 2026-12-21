@@ -4,7 +4,8 @@
 
 @layer base {
   /* ── Light: warm off-whites, never pure white ─────────────────────── */
-  :root {
+  :root,
+  .light {
     --background: 40 24% 96%; /* #F7F5F1 */
     --foreground: 30 10% 15%;
     --card: 40 20% 98%;
@@ -678,4 +679,67 @@
       transform: translateY(0);
     }
   }
+}
+
+/* Theme preview cards: the mini window nests the real theme class, so its
+   surfaces come from the same tokens as the app and cannot drift. The accent
+   chip and pip are painted with the live tint for that theme. */
+.theme-preview {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+}
+.theme-preview-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 26%;
+  padding: 7px 5px;
+  background: hsl(var(--card));
+  border-right: 1px solid hsl(var(--border));
+}
+.theme-preview-pip {
+  height: 4px;
+  border-radius: 2px;
+  background: hsl(var(--muted-foreground));
+  opacity: 0.6;
+}
+.theme-preview-pip.is-accent {
+  background: var(--preview-accent);
+  opacity: 1;
+}
+.theme-preview-pip.is-short {
+  width: 60%;
+}
+.theme-preview-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px;
+}
+.theme-preview-line {
+  height: 5px;
+  border-radius: 3px;
+  background: hsl(var(--foreground));
+  opacity: 0.75;
+}
+.theme-preview-line.is-dim {
+  background: hsl(var(--muted-foreground));
+  opacity: 0.6;
+}
+.theme-preview-line.is-short {
+  width: 55%;
+}
+.theme-preview-chip {
+  width: 34%;
+  height: 8px;
+  margin-top: 2px;
+  border-radius: 4px;
+  background: var(--preview-accent);
 }
