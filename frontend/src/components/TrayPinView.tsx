@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronUp, X } from 'lucide-react';
 
+import { BrandIcon } from './BrandIcon';
 import { TrayPinAnimation } from './TrayPinAnimation';
 import { Tooltip } from './Tooltip';
 import { trayPinDontShow } from '../state/trayPinState';
@@ -56,12 +57,7 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
   return (
     <div ref={contentRef} className="flex flex-col gap-2.5 px-4 py-3.5 fade-in">
       <div className="flex items-start gap-2.5" data-tauri-drag-region="deep">
-        <img
-          src="/icon.png"
-          alt=""
-          className="h-6 w-6 shrink-0 rounded-md object-contain"
-          draggable={false}
-        />
+        <BrandIcon className="h-6 w-6 shrink-0 select-none" />
         <h2 className="min-w-0 flex-1 text-sm font-semibold leading-snug text-foreground">
           {t('trayPin.title')}
         </h2>

@@ -5,6 +5,7 @@ import { ArrowRight, Check, CheckCircle2, Globe, Keyboard, Monitor, Search } fro
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from '../data/languages';
 import { LANGUAGE_OPTIONS } from '../i18n/languages';
 import type { Settings } from '../types';
+import { BrandIcon } from './BrandIcon';
 import { TintPicker } from './TintPicker';
 
 interface OnboardingViewProps {
@@ -62,15 +63,7 @@ export function OnboardingView({
       <div className="scroll-area flex flex-1 flex-col gap-3 px-4 py-3.5 fade-in">
         {step === 0 && (
           <>
-            {/* The mark stands on its own. A tinted, bordered box around an
-                icon that already has its own rounded square doubled the frame
-                and made it look boxed-in rather than branded. */}
-            <img
-              src="/icon.png"
-              alt=""
-              className="mx-auto h-11 w-11 rounded-xl object-contain"
-              draggable={false}
-            />
+            <BrandIcon className="mx-auto h-11 w-11 shrink-0 select-none" />
 
             <div className="space-y-1 text-center">
               <h2 className="text-[16px] font-bold tracking-tight text-foreground">

@@ -4,6 +4,7 @@ import { BookOpen, Check, Copy, RefreshCw, Search, Trash2, X } from 'lucide-reac
 import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import type { Settings } from '../types';
+import { BrandIcon, BrandWordmark } from './BrandIcon';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
 import { SOURCE_LANGUAGES } from '../data/languages';
@@ -744,11 +745,15 @@ export function SettingsView({
           >
             {visible('about.info') && (
               <div className="space-y-1 px-1" data-settings-search-unit="about.info">
+                <div className="flex items-center gap-1.5">
+                  <BrandIcon className="h-4 w-4 shrink-0 select-none" />
+                  <BrandWordmark className="text-[12.5px] leading-none" />
+                  <span className="text-[12px] tabular-nums text-muted-foreground">
+                    {t('settings.version', { version: appVersion || '—' })}
+                  </span>
+                </div>
                 <p className="text-[12px] leading-snug text-muted-foreground">
-                  CyberWords · {t('settings.license')} · {t('settings.madeBy')}
-                </p>
-                <p className="text-[12px] tabular-nums text-muted-foreground">
-                  {t('settings.version', { version: appVersion || '—' })}
+                  {t('settings.license')} · {t('settings.madeBy')}
                 </p>
               </div>
             )}

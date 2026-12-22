@@ -14,6 +14,12 @@
     --popover-foreground: 30 10% 15%;
     /* Cyan, the default tint's pale value; see the note on the dark face. */
     --brand-accent: 187 95% 26%;
+    --brand-base: #1a2430;
+    --brand-mid: #1f8499;
+    --brand-bright: #1993ad;
+    --brand-tab: #5cb3c4;
+    --brand-line: #f0f3f7;
+    --brand-wordmark-suffix: color-mix(in srgb, var(--brand-bright) 55%, hsl(var(--foreground)));
     --primary: 187 95% 26%;
     --primary-foreground: 40 24% 97%;
     --secondary: 38 16% 91%;
@@ -44,6 +50,12 @@
     --popover-foreground: 220 8% 90%;
     /* Cyan, the default tint on Gray; inline --primary overrides follow the selected tint. */
     --brand-accent: 187 95% 46%;
+    --brand-base: #1c1c20;
+    --brand-mid: #249bb3;
+    --brand-bright: #5fd4e8;
+    --brand-tab: #7bc6d4;
+    --brand-line: #e2e2e6;
+    --brand-wordmark-suffix: color-mix(in srgb, var(--brand-bright) 55%, hsl(var(--foreground)));
     --primary: 187 95% 46%;
     --primary-foreground: 220 8% 16%;
     --secondary: 220 6% 26%;
@@ -75,6 +87,12 @@
        actually paints once the hook applies the tint; a different value here
        would only show for the frame before React first runs. */
     --brand-accent: 187 95% 37%;
+    --brand-base: #11161f;
+    --brand-mid: #249bb3;
+    --brand-bright: #5fd4e8;
+    --brand-tab: #7bc6d4;
+    --brand-line: #e6e8ec;
+    --brand-wordmark-suffix: color-mix(in srgb, var(--brand-bright) 55%, hsl(var(--foreground)));
     --primary: 187 95% 37%;
     --primary-foreground: 230 26% 8%;
     --secondary: 230 20% 18%;
@@ -180,9 +198,25 @@
     @apply truncate text-[15px] font-semibold tracking-tight;
   }
 
-  /* Brand wordmark half keeps the app's own cyan independent of UI tints. */
-  .brand-accent {
-    color: hsl(var(--brand-accent));
+  .brand-wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    font-size: 13.5px;
+    letter-spacing: 0.2px;
+    color: hsl(var(--foreground));
+  }
+
+  .brand-wordmark__prefix {
+    font-weight: 550;
+    opacity: 0.8;
+  }
+
+  .brand-wordmark__suffix {
+    font-weight: 600;
+    color: var(
+      --brand-wordmark-suffix,
+      color-mix(in srgb, var(--brand-bright, #5fd4e8) 55%, hsl(var(--foreground)))
+    );
   }
 
   .lang-chip {
