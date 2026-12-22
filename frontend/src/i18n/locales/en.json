@@ -167,7 +167,8 @@
     "bodySuffix": " arrow. Drag CyberWords onto the taskbar, or pin it in Windows Settings.",
     "dontShow": "Don't show again",
     "gotIt": "Got it",
-    "openSettings": "Open Windows Settings"
+    "openSettings": "Open Windows Settings",
+    "pinAction": "Pin icon to taskbar..."
   },
   "onboarding": {
     "steps": {

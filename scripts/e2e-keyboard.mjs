@@ -220,7 +220,9 @@ async function openPanel(port) {
       return (
         list.find(
           (item) =>
-            item.type === 'page' && String(item.url).includes('tauri.localhost'),
+            item.type === 'page' &&
+            String(item.url).includes('tauri.localhost') &&
+            !String(item.url).includes('tray-pin.html'),
         ) ?? null
       );
     },

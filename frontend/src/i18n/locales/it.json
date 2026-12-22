@@ -168,7 +168,8 @@
     "bodySuffix": ". Trascina CyberWords sulla barra delle applicazioni o aggiungilo nelle impostazioni di Windows.",
     "dontShow": "Non mostrare più",
     "gotIt": "Ho capito",
-    "openSettings": "Apri le impostazioni di Windows"
+    "openSettings": "Apri le impostazioni di Windows",
+    "pinAction": "Aggiungi icona alla barra delle applicazioni..."
   },
   "onboarding": {
     "steps": {

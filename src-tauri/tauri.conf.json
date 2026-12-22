@@ -27,6 +27,23 @@
         "center": false,
         "skipTaskbar": true,
         "label": "main"
+      },
+      {
+        "title": "CyberWords",
+        "label": "tray_pin_tip",
+        "url": "tray-pin.html",
+        "width": 392,
+        "height": 318,
+        "resizable": false,
+        "maximizable": false,
+        "fullscreen": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "visible": false,
+        "center": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true
       }
     ],
     "security": {

@@ -155,6 +155,22 @@
     border-color: hsl(var(--border) / 0.9);
   }
 
+  /* Standalone tray pin tip window: a transparent frame around the card so
+     the rounded corners stay crisp, anchored to the bottom of the work area. */
+  .tray-pin-window {
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-end;
+    height: 100vh;
+    padding: 12px;
+    background: transparent;
+  }
+
+  .tray-pin-window .panel-surface {
+    width: 100%;
+    height: auto;
+  }
+
   .panel-header {
     @apply flex h-9 shrink-0 items-center gap-2 border-b px-3;
     border-color: hsl(var(--border) / 0.7);

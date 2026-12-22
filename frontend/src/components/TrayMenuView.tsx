@@ -33,6 +33,8 @@ interface TrayMenuViewProps {
   onOpenShortcuts: () => void;
   /** Reopens the welcome guide from the Help submenu. */
   onShowOnboarding: () => void;
+  /** Opens the tray pin hint as a standalone window. */
+  onShowTrayPin: () => void;
   onClose: () => void;
   /** Reports the rendered height so the window wraps the menu exactly. */
   onResize?: (height: number) => void;
@@ -57,6 +59,7 @@ export function TrayMenuView({
   onTogglePin,
   onOpenShortcuts,
   onShowOnboarding,
+  onShowTrayPin,
   onClose,
   onResize,
 }: TrayMenuViewProps) {
@@ -220,6 +223,14 @@ export function TrayMenuView({
             onClick={run(() => {
               setHelpOpen(false);
               onShowOnboarding();
+            })}
+          />
+          <MenuRow
+            icon={<Pin size={14} />}
+            label={t('trayPin.pinAction')}
+            onClick={run(() => {
+              setHelpOpen(false);
+              onShowTrayPin();
             })}
           />
         </div>

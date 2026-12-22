@@ -20,11 +20,12 @@ pub mod updater;
 #[cfg(target_os = "windows")]
 mod windows_notification_area;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow,
 };
 
 use database::{Database, HistoryRow, Settings};
@@ -41,8 +42,6 @@ pub struct AppState {
     /// listeners attached when a hotkey fires, so the value lives here and
     /// the frontend asks for it on mount instead of relying on the event.
     pub pending_capture: parking_lot::Mutex<Option<capture::Capture>>,
-    /// Pending tray-pin tip mode (`Some(automatic)`) waiting for mount.
-    pub pending_tray_pin: parking_lot::Mutex<Option<bool>>,
     /// True when the first-run onboarding guide should open as soon as the webview attaches.
     pub pending_onboarding: parking_lot::Mutex<bool>,
     /// Whether the user pinned the panel. Kept apart from the window's
@@ -67,6 +66,13 @@ impl AppState {
 }
 
 const MAIN_WINDOW: &str = "main";
+const TRAY_PIN_TIP_WINDOW: &str = "tray_pin_tip";
+const TRAY_PIN_TIP_WIDTH: f64 = 392.0;
+const TRAY_PIN_TIP_HEIGHT: f64 = 318.0;
+
+/// Whether the visible tray-pin tip was opened automatically (checkbox shown,
+/// dismissal remembered) or manually from the Help menu.
+static TRAY_PIN_TIP_AUTOMATIC: AtomicBool = AtomicBool::new(true);
 
 /// What the tray menu needs to render. Sending it as one payload keeps the
 /// version, the update badge and the pin in a single round trip, so the menu
@@ -124,27 +130,7 @@ async fn save_settings(
         notify_tray_menu(&app);
     }
     if !previous.onboarding_done && settings.onboarding_done && !settings.has_seen_tray_pin_tip {
-        let pin_handle = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
-            let should_show = pin_handle
-                .try_state::<AppState>()
-                .map(|s| {
-                    let snap = s.settings_snapshot();
-                    snap.onboarding_done && !snap.has_seen_tray_pin_tip
-                })
-                .unwrap_or(false);
-            if !should_show {
-                return;
-            }
-            let already_visible = pin_handle
-                .get_webview_window(MAIN_WINDOW)
-                .and_then(|win| win.is_visible().ok())
-                .unwrap_or(false);
-            if !already_visible {
-                show_tray_pin_tip(&pin_handle, true);
-            }
-        });
+        schedule_tray_pin_tip_automatically(&app, 1500);
     }
     let _ = app.emit("settings-changed", &settings);
     Ok(settings)
@@ -232,25 +218,11 @@ async fn take_pending_capture(state: tauri::State<'_, AppState>) -> Result<Optio
 }
 
 #[tauri::command]
-async fn take_pending_tray_pin(state: tauri::State<'_, AppState>) -> Result<Option<bool>> {
-    Ok(state.pending_tray_pin.lock().take())
-}
-
-#[tauri::command]
 async fn take_pending_onboarding(state: tauri::State<'_, AppState>) -> Result<bool> {
     let mut guard = state.pending_onboarding.lock();
     let pending = *guard;
     *guard = false;
     Ok(pending)
-}
-
-#[tauri::command]
-async fn open_taskbar_settings() -> Result<()> {
-    #[cfg(target_os = "windows")]
-    {
-        windows_notification_area::open_icon_settings();
-    }
-    Ok(())
 }
 
 /// Speak `text` in `language`. Tries the online voice first because it sounds
@@ -600,22 +572,194 @@ fn suppress_window_chrome(window: &WebviewWindow) {
     }
 }
 
-pub(crate) fn show_tray_pin_tip(app: &AppHandle, automatic: bool) {
-    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
-        log::error!("show_tray_pin_tip: window {MAIN_WINDOW} not found");
+fn tray_pin_tip_monitor(app: &AppHandle, window: &WebviewWindow) -> Option<tauri::Monitor> {
+    use tauri::{Position, Size};
+    let anchor = app
+        .tray_by_id("main")
+        .and_then(|tray| tray.rect().ok().flatten())
+        .and_then(|rect| match (rect.position, rect.size) {
+            (Position::Physical(p), Size::Physical(s)) => {
+                Some((p.x + s.width as i32 / 2, p.y + s.height as i32 / 2))
+            }
+            (Position::Logical(p), Size::Logical(s)) => Some((
+                (p.x + s.width / 2.0).round() as i32,
+                (p.y + s.height / 2.0).round() as i32,
+            )),
+            _ => None,
+        })
+        .or_else(|| {
+            app.cursor_position()
+                .ok()
+                .map(|p| (p.x.round() as i32, p.y.round() as i32))
+        });
+    anchor
+        .and_then(|(x, y)| app.monitor_from_point(x as f64, y as f64).ok().flatten())
+        .or_else(|| window.current_monitor().ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())
+}
+
+fn position_tray_pin_tip(window: &WebviewWindow, logical_height: f64) {
+    let clamped_h = logical_height.clamp(120.0, 460.0);
+    let monitor = tray_pin_tip_monitor(window.app_handle(), window);
+    if let Some(monitor) = monitor {
+        let scale = monitor.scale_factor();
+        let area = monitor.work_area();
+        let w_px = (TRAY_PIN_TIP_WIDTH * scale).round() as i32;
+        let h_px = (clamped_h * scale).round() as i32;
+        /* No extra margin: the card already keeps 12 px of transparent padding
+           inside the window, so the visible edge lands next to the taskbar. */
+        let x = area.position.x + area.size.width as i32 - w_px;
+        let y = area.position.y + area.size.height as i32 - h_px;
+        let _ = window.set_size(PhysicalSize::new(w_px.max(1) as u32, h_px.max(1) as u32));
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+fn should_show_automatic_tray_pin_tip(app: &AppHandle) -> bool {
+    app.try_state::<AppState>()
+        .map(|state| {
+            let settings = state.settings_snapshot();
+            settings.onboarding_done && !settings.has_seen_tray_pin_tip
+        })
+        .unwrap_or(false)
+}
+
+fn schedule_tray_pin_tip_automatically(app: &AppHandle, delay_ms: u64) {
+    if !should_show_automatic_tray_pin_tip(app) {
         return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+        if should_show_automatic_tray_pin_tip(&app) {
+            show_tray_pin_tip_window(&app, true);
+        }
+    });
+}
+
+/// Shows the tip without taking focus away from the app the user is using.
+fn reveal_tray_pin_tip(window: &WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    if let Ok(handle) = window.hwnd() {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        let hwnd = HWND(handle.0 as _);
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+        return;
+    }
+    let _ = window.show();
+}
+
+/// The tip is revealed through Win32 so showing it never steals focus. Tauri's
+/// own VISIBLE flag therefore stays false, and `window.hide()` becomes a no-op
+/// (tao's apply_diff returns early when nothing changed). Hide it through the
+/// same Win32 path so the buttons actually dismiss the window.
+fn conceal_tray_pin_tip(window: &WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    if let Ok(handle) = window.hwnd() {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+        let hwnd = HWND(handle.0 as _);
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+        return;
+    }
+    let _ = window.hide();
+}
+
+pub(crate) fn show_tray_pin_tip_window(app: &AppHandle, automatic: bool) {
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, automatic);
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if automatic && !should_show_automatic_tray_pin_tip(app) {
+            return;
+        }
+        TRAY_PIN_TIP_AUTOMATIC.store(automatic, Ordering::Release);
+        let Some(window) = app.get_webview_window(TRAY_PIN_TIP_WINDOW) else {
+            log::error!("show_tray_pin_tip: window {TRAY_PIN_TIP_WINDOW} not found");
+            return;
+        };
+        suppress_window_chrome(&window);
+        let _ = app.emit_to(
+            TRAY_PIN_TIP_WINDOW,
+            "tray-pin-tip-state",
+            serde_json::json!({ "automatic": automatic }),
+        );
+        position_tray_pin_tip(&window, TRAY_PIN_TIP_HEIGHT);
+        reveal_tray_pin_tip(&window);
+    }
+}
+
+#[tauri::command]
+fn tray_pin_tip_automatic() -> bool {
+    TRAY_PIN_TIP_AUTOMATIC.load(Ordering::Acquire)
+}
+
+#[tauri::command]
+fn resize_tray_pin_tip(app: AppHandle, height: f64) {
+    if let Some(window) = app.get_webview_window(TRAY_PIN_TIP_WINDOW) {
+        position_tray_pin_tip(&window, height);
+    }
+}
+
+#[tauri::command]
+fn hide_tray_pin_tip(app: AppHandle) {
+    if let Some(window) = app.get_webview_window(TRAY_PIN_TIP_WINDOW) {
+        conceal_tray_pin_tip(&window);
+    }
+}
+
+#[tauri::command]
+fn open_tray_pin_settings(app: AppHandle) {
+    if let Some(window) = app.get_webview_window(TRAY_PIN_TIP_WINDOW) {
+        conceal_tray_pin_tip(&window);
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows_notification_area::open_icon_settings();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = tauri_plugin_opener::OpenerExt::opener(&app)
+            .open_url("ms-settings:taskbar", None::<&str>);
+    }
+}
+
+#[tauri::command]
+async fn mark_tray_pin_tip_seen(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<()> {
+    let next = {
+        let mut guard = state.settings.lock();
+        if guard.has_seen_tray_pin_tip {
+            return Ok(());
+        }
+        let mut next = guard.clone();
+        next.has_seen_tray_pin_tip = true;
+        state.db.save_settings(&next)?;
+        *guard = next.clone();
+        next
     };
+    let _ = app.emit("settings-changed", &next);
+    Ok(())
+}
+
+/// Manual entry from the Help menu: closes the panel or tray menu and opens
+/// the tip as a standalone window with focus, without the dismissal checkbox.
+#[tauri::command]
+fn show_tray_pin_tip(app: AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
-        *state.pending_tray_pin.lock() = Some(automatic);
+        *state.tray_menu_open.lock() = false;
     }
-    let initial_height = if automatic { 294.0 } else { 268.0 };
-    position_panel_tray_corner(&window, 392.0, initial_height);
-    reveal_panel(&window);
-    if !automatic {
-        let _ = window.set_focus();
+    if let Some(panel) = app.get_webview_window(MAIN_WINDOW) {
+        conceal_panel(&panel);
     }
-    let mode = if automatic { "tray-pin-auto" } else { "tray-pin" };
-    let _ = window.emit("panel-mode", mode);
+    show_tray_pin_tip_window(&app, false);
 }
 
 /// Shows the panel above other windows.
@@ -912,7 +1056,6 @@ pub fn run_app() {
                 db,
                 settings: parking_lot::Mutex::new(settings.clone()),
                 pending_capture: parking_lot::Mutex::new(None),
-                pending_tray_pin: parking_lot::Mutex::new(None),
                 pending_onboarding: parking_lot::Mutex::new(!settings.onboarding_done),
                 pinned: parking_lot::Mutex::new(pinned_by_default),
                 tray_menu_open: parking_lot::Mutex::new(false),
@@ -1018,6 +1161,9 @@ pub fn run_app() {
             if let Some(main_win) = app.get_webview_window(MAIN_WINDOW) {
                 suppress_window_chrome(&main_win);
             }
+            if let Some(pin_win) = app.get_webview_window(TRAY_PIN_TIP_WINDOW) {
+                suppress_window_chrome(&pin_win);
+            }
 
             if !settings.onboarding_done {
                 let onb_handle = app.handle().clone();
@@ -1028,27 +1174,7 @@ pub fn run_app() {
             }
 
             if settings.onboarding_done && !settings.has_seen_tray_pin_tip {
-                let pin_handle = app.handle().clone();
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-                    let allowed = pin_handle
-                        .try_state::<AppState>()
-                        .map(|s| {
-                            let snap = s.settings_snapshot();
-                            snap.onboarding_done && !snap.has_seen_tray_pin_tip
-                        })
-                        .unwrap_or(false);
-                    if !allowed {
-                        return;
-                    }
-                    let already_visible = pin_handle
-                        .get_webview_window(MAIN_WINDOW)
-                        .and_then(|win| win.is_visible().ok())
-                        .unwrap_or(false);
-                    if !already_visible {
-                        show_tray_pin_tip(&pin_handle, true);
-                    }
-                });
+                schedule_tray_pin_tip_automatically(app.handle(), 2000);
             }
 
             // The check runs after the window and the tray exist, and it never
@@ -1083,9 +1209,13 @@ pub fn run_app() {
             place_panel_tray_corner,
             place_panel_center,
             take_pending_capture,
-            take_pending_tray_pin,
             take_pending_onboarding,
-            open_taskbar_settings,
+            tray_pin_tip_automatic,
+            resize_tray_pin_tip,
+            hide_tray_pin_tip,
+            open_tray_pin_settings,
+            mark_tray_pin_tip_seen,
+            show_tray_pin_tip,
             pronounce,
             select_source_word,
             updater::check_for_updates,
