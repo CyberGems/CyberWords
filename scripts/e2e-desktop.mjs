@@ -550,7 +550,7 @@ async function main() {
       })()`),
       'the Help menu trigger was not found',
     );
-    await session.waitFor("!!document.querySelector('.help-menu [role=menu]')");
+    await session.waitFor("!!document.querySelector('.help-menu[role=menu]')");
     assert(
       await session.evaluate(clickButton('Pin icon to taskbar...')),
       'the tray pin Help menu item was not found',
