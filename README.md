@@ -246,7 +246,7 @@ CyberWords/
 │   ├── lookup.rs           Lookup orchestration and word cards
 │   ├── pronounce.rs        TTS and Windows voice fallback
 │   ├── providers.rs        Free dictionary and translation sources
-│   ├── shortcuts.rs        Global hotkeys and conflict detection
+│   ├── shortcuts.rs        Global hotkeys
 │   └── updater.rs          Update check, download and install
 ├── frontend/src/
 │   ├── components/         Panel, result card, history and settings UI
