@@ -129,6 +129,11 @@ async fn save_settings(
         // reach it when it is on screen; it rereads the catalog on notify.
         notify_tray_menu(&app);
     }
+    if previous.lookup_shortcut != settings.lookup_shortcut {
+        if let Some(tray) = app.tray_by_id("main") {
+            let _ = tray.set_tooltip(Some(format_tray_tooltip(Some(&settings.lookup_shortcut))));
+        }
+    }
     if !previous.onboarding_done && settings.onboarding_done && !settings.has_seen_tray_pin_tip {
         schedule_tray_pin_tip_automatically(&app, 1500);
     }
@@ -823,6 +828,28 @@ pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
 // Tray
 // ---------------------------------------------------------------------------
 
+/// Tray tooltip follows the suite format: the app name, then the primary
+/// (lookup) global shortcut. No state is carried here; the pin state and the
+/// update badge live in the tray menu itself. Capped at 63 characters with an
+/// ellipsis so a long accelerator never truncates in the shell.
+fn clamp_tray_tooltip(text: String) -> String {
+    if text.chars().count() > 63 {
+        format!("{}…", text.chars().take(62).collect::<String>())
+    } else {
+        text
+    }
+}
+
+pub fn format_tray_tooltip(shortcut: Option<&str>) -> String {
+    let clean = shortcut.unwrap_or("").trim();
+    let text = if clean.is_empty() {
+        "CyberWords".to_string()
+    } else {
+        format!("CyberWords · {clean}")
+    };
+    clamp_tray_tooltip(text)
+}
+
 /// Builds the tray icon.
 ///
 /// The menu itself is HTML inside the panel, so the tray carries no native
@@ -831,8 +858,11 @@ pub(crate) fn show_panel(app: &AppHandle, mode: &str) {
 /// the app's theme tokens. Both mouse buttons open the panel's own menu view,
 /// which is one surface to keep translated, themed and positioned.
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let initial_shortcut = app
+        .try_state::<AppState>()
+        .map(|state| state.settings_snapshot().lookup_shortcut);
     let mut builder = TrayIconBuilder::with_id("main")
-        .tooltip("CyberWords")
+        .tooltip(format_tray_tooltip(initial_shortcut.as_deref()))
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| match event {
             // Left click keeps the quick lookup it always had; right click is
@@ -1252,7 +1282,7 @@ pub fn run_app() {
 
 #[cfg(test)]
 mod tests {
-    use super::languages;
+    use super::{format_tray_tooltip, languages};
 
     /// A language that reached the picker but not the generated list would
     /// never be selected for its own system locale.
@@ -1284,6 +1314,28 @@ mod tests {
             languages::LANGUAGES.contains(&languages::DEFAULT_LANGUAGE),
             "the default language is missing from the generated list"
         );
+    }
+
+    /// The tray tooltip names the app first and carries the primary lookup
+    /// shortcut after the middle dot, following the suite format.
+    #[test]
+    fn tray_tooltip_uses_the_suite_format() {
+        assert_eq!(
+            format_tray_tooltip(Some("Alt+Shift+D")),
+            "CyberWords · Alt+Shift+D"
+        );
+    }
+
+    /// Without a shortcut the tooltip is the bare name; a long accelerator is
+    /// capped at 63 characters with an ellipsis instead of being cut silently.
+    #[test]
+    fn tray_tooltip_without_shortcut_is_the_app_name() {
+        assert_eq!(format_tray_tooltip(None), "CyberWords");
+        assert_eq!(format_tray_tooltip(Some("")), "CyberWords");
+        assert_eq!(format_tray_tooltip(Some("   ")), "CyberWords");
+        let long = format_tray_tooltip(Some("Ctrl+Alt+Shift+Super+Meta+Win+Hyper+Command+Option+Shift+KeyX"));
+        assert!(long.chars().count() <= 63, "tooltip exceeds 63 chars: {long}");
+        assert!(long.ends_with('…'), "long tooltip must end with an ellipsis: {long}");
     }
 }
 
