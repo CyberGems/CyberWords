@@ -1,13 +1,5 @@
-import {
-  cloneElement,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
-import type { FocusEvent, MouseEvent, ReactElement, ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 type Placement = 'top' | 'bottom' | 'left' | 'right';
@@ -40,8 +32,9 @@ function clamp(value: number, min: number, max: number): number {
  * The suite tooltip: a small glass card anchored to one control.
  *
  * It follows the CyberPaste pattern on purpose, so the two apps feel the same:
- * the child is cloned rather than wrapped, the card lives in a portal and is
- * clamped to the viewport, it flips when there is no room, only one tooltip
+ * the child sits inside a `display: contents` wrapper so flex layouts stay
+ * intact without cloning or touching child refs, the card lives in a portal and
+ * is clamped to the viewport, it flips when there is no room, only one tooltip
  * shows at a time, and it hides on scroll, click or resize. Text fields keep
  * their own context menu; this is only for contextual help on controls.
  *
@@ -63,7 +56,7 @@ export function Tooltip({
     arrow: number;
     side: Placement;
   } | null>(null);
-  const anchorRef = useRef<HTMLElement | null>(null);
+  const wrapperRef = useRef<HTMLSpanElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const id = useId();
@@ -131,10 +124,35 @@ export function Tooltip({
     };
   }, [id, hide, clearTimer]);
 
+  useEffect(() => {
+    if (disabled) return;
+    const target = wrapperRef.current?.firstElementChild as HTMLElement | null;
+    if (!target) return;
+    const onEnter = () => show();
+    const onLeave = () => hide();
+    const onFocusIn = () => show(true);
+    const onFocusOut = () => hide();
+    const onClick = () => hide();
+    target.setAttribute('data-has-tooltip', 'true');
+    target.addEventListener('mouseenter', onEnter);
+    target.addEventListener('mouseleave', onLeave);
+    target.addEventListener('focusin', onFocusIn);
+    target.addEventListener('focusout', onFocusOut);
+    target.addEventListener('click', onClick);
+    return () => {
+      target.removeAttribute('data-has-tooltip');
+      target.removeEventListener('mouseenter', onEnter);
+      target.removeEventListener('mouseleave', onLeave);
+      target.removeEventListener('focusin', onFocusIn);
+      target.removeEventListener('focusout', onFocusOut);
+      target.removeEventListener('click', onClick);
+    };
+  }, [disabled, show, hide]);
+
   // Measure once the card is in the DOM, then clamp and flip it into view.
   useLayoutEffect(() => {
     if (!visible) return;
-    const anchor = anchorRef.current;
+    const anchor = wrapperRef.current?.firstElementChild as HTMLElement | null;
     const card = cardRef.current;
     if (!anchor || !card) return;
 
@@ -175,38 +193,6 @@ export function Tooltip({
 
   if (disabled) return children;
 
-  const child = children as ReactElement<Record<string, unknown>>;
-  // The compiler's refs rule flags cloneElement and child.props (React 19
-  // treats refs as props), so this file keeps one finding under
-  // `npm run lint:compiler`. The clone is deliberate: the child keeps its own
-  // element so flex layouts are preserved.
-  const anchor = cloneElement(child, {
-    ref: (node: HTMLElement | null) => {
-      anchorRef.current = node;
-    },
-    'data-has-tooltip': 'true',
-    onMouseEnter: (event: MouseEvent) => {
-      (child.props.onMouseEnter as ((e: MouseEvent) => void) | undefined)?.(event);
-      show();
-    },
-    onMouseLeave: (event: MouseEvent) => {
-      (child.props.onMouseLeave as ((e: MouseEvent) => void) | undefined)?.(event);
-      hide();
-    },
-    onFocus: (event: FocusEvent) => {
-      (child.props.onFocus as ((e: FocusEvent) => void) | undefined)?.(event);
-      show(true);
-    },
-    onBlur: (event: FocusEvent) => {
-      (child.props.onBlur as ((e: FocusEvent) => void) | undefined)?.(event);
-      hide();
-    },
-    onClick: (event: MouseEvent) => {
-      (child.props.onClick as ((e: MouseEvent) => void) | undefined)?.(event);
-      hide();
-    },
-  });
-
   const arrowStyle = (() => {
     if (!pos) return undefined;
     if (pos.side === 'bottom') return { top: -4, left: pos.arrow };
@@ -217,7 +203,9 @@ export function Tooltip({
 
   return (
     <>
-      {anchor}
+      <span ref={wrapperRef} style={{ display: 'contents' }}>
+        {children}
+      </span>
       {visible &&
         typeof document !== 'undefined' &&
         createPortal(
