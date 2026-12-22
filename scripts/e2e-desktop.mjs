@@ -36,6 +36,12 @@ const DB_FILE = 'cyberwords.db';
 const PROFILE_PREFIX = 'cyberwords-desktop-e2e-';
 const keepProfile = process.argv.includes('--keep-profile');
 
+// A CDP socket can close while a request is pending when the app exits during
+// teardown. Report it instead of letting it mask the real assertion failure.
+process.on('unhandledRejection', (reason) => {
+  console.warn(`Unhandled rejection: ${reason?.message ?? reason}`);
+});
+
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -252,6 +258,17 @@ async function openTarget(port, predicate, label) {
   await session.waitFor(
     "window.__TAURI__.core.invoke('get_settings').then(() => true).catch(() => false)",
   );
+  // WebView2 can expose the bridge before the React bundle finishes loading.
+  // A reload recovers that case without relaxing any assertion below.
+  await session
+    .waitFor("!!document.querySelector('.panel-surface, .tray-pin-window')", 10000)
+    .catch(async () => {
+      await session.send('Page.reload', { ignoreCache: true });
+      await session.waitFor(
+        "document.readyState === 'complete' && !!window.__TAURI__?.core?.invoke && !!document.querySelector('.panel-surface, .tray-pin-window')",
+        15000,
+      );
+    });
   return session;
 }
 
