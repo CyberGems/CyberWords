@@ -246,7 +246,7 @@ CyberWords/
 │   ├── lookup.rs           Orquestación de consultas y fichas
 │   ├── pronounce.rs        TTS y respaldo con voces de Windows
 │   ├── providers.rs        Fuentes gratuitas de diccionario y traducción
-│   ├── shortcuts.rs        Atajos globales y detección de conflictos
+│   ├── shortcuts.rs        Atajos globales
 │   └── updater.rs          Comprobación, descarga e instalación
 ├── frontend/src/
 │   ├── components/         Panel, ficha, historial y ajustes
