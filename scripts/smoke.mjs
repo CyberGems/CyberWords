@@ -807,7 +807,7 @@ check('user-facing secondary text is not faded below the token', () => {
 });
 
 
-check('settings and the first run draw the same active accent row and lock brand wordmark', () => {
+check('settings and the first run draw the same active accent row and use adaptive branding', () => {
   // One component, so the two surfaces cannot offer different palettes or
   // different disabled rules, and gray keeps tints enabled.
   for (const file of ['SettingsView.tsx', 'OnboardingView.tsx']) {
@@ -835,13 +835,30 @@ check('settings and the first run draw the same active accent row and lock brand
     !/theme\s*!==\s*'gray'[\s\S]{0,60}<TintPicker/.test(onboarding),
     'OnboardingView hides TintPicker on Gray',
   );
-  const trayMenu = fs.readFileSync(
-    path.join(root, 'frontend/src/components/TrayMenuView.tsx'),
-    'utf8',
-  );
+  const useTheme = fs.readFileSync(path.join(root, 'frontend/src/hooks/useTheme.ts'), 'utf8');
+  assert(useTheme.includes('TINT_VAR_NAMES'), 'useTheme does not clear shared TINT_VAR_NAMES');
+  const brandIcon = fs.readFileSync(path.join(root, 'frontend/src/components/BrandIcon.tsx'), 'utf8');
+  for (const token of ['--brand-base', '--brand-mid', '--brand-bright']) {
+    assert(brandIcon.includes(token), `BrandIcon is missing ${token}`);
+  }
+  for (const relative of [
+    'frontend/src/App.tsx',
+    'frontend/src/components/TrayMenuView.tsx',
+    'frontend/src/components/SettingsView.tsx',
+  ]) {
+    const source = fs.readFileSync(path.join(root, relative), 'utf8');
+    assert(source.includes('<BrandIcon'), `${relative} does not render BrandIcon`);
+    assert(source.includes('<BrandWordmark'), `${relative} does not render BrandWordmark`);
+  }
   assert(
-    trayMenu.includes('Cyber<span className="brand-accent">Words</span>'),
-    'TrayMenuView wordmark is not locked to brand-accent',
+    onboarding.includes('<BrandIcon') && !onboarding.includes('/icon.png'),
+    'OnboardingView must use BrandIcon instead of fixed /icon.png',
+  );
+  const trayPin = fs.readFileSync(path.join(root, 'frontend/src/components/TrayPinView.tsx'), 'utf8');
+  assert(trayPin.includes('<BrandIcon'), 'TrayPinView header does not render BrandIcon');
+  assert(
+    trayPin.includes('<TrayPinAnimation iconSrc="/icon.png" />'),
+    'TrayPinView must keep official cyan /icon.png inside TrayPinAnimation',
   );
 });
 

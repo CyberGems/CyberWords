@@ -19,6 +19,7 @@ import { useTheme } from './hooks/useTheme';
 import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
 import { createLookupTickets } from './lib/lookupTickets';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
+import { BrandIcon, BrandWordmark } from './components/BrandIcon';
 import { TextField } from './components/TextField';
 import { Tooltip } from './components/Tooltip';
 import { LookupResult, langLabel } from './components/LookupResult';
@@ -481,6 +482,18 @@ export default function App() {
             </div>
           ) : view === 'lookup' ? (
             <h1 className="word-heading flex-1">{query}</h1>
+          ) : view === 'onboarding' ? (
+            <h1 className="flex min-w-0 flex-1 items-center gap-2" aria-label={headerTitle}>
+              <BrandIcon className="h-[18px] w-[18px] shrink-0 select-none" />
+              <BrandWordmark />
+            </h1>
+          ) : view === 'search' ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <BrandIcon className="h-[18px] w-[18px] shrink-0 select-none" />
+              <h1 className="truncate text-[13px] font-medium text-muted-foreground">
+                {headerTitle}
+              </h1>
+            </div>
           ) : (
             <h1 className="flex-1 truncate text-[13px] font-medium text-muted-foreground">
               {headerTitle}

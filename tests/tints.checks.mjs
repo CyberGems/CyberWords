@@ -1,10 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BRAND_ICON_PALETTES,
   DEFAULT_TINT,
   TINT_IDS,
+  TINT_VAR_NAMES,
   TINTS,
   fillOf,
+  getBrandPalette,
   tintFaceOf,
   tintVars,
 } from '../frontend/src/lib/tints.ts';
@@ -108,5 +111,33 @@ describe('CyberWords accent tints', () => {
     assert.equal(tintFaceOf('light', true), 'light');
     assert.equal(tintFaceOf('system', true), 'cyberwords');
     assert.equal(tintFaceOf('system', false), 'light');
+  });
+
+  it('emits calibrated brand icon tokens and monochrome gray/silver', () => {
+    const hexColor = /^#[0-9a-f]{6}$/;
+    for (const face of FACES) {
+      for (const tint of TINTS) {
+        const vars = tintVars(tint.id, face);
+        const palette = getBrandPalette(tint.id, face);
+        assert.deepEqual(palette, BRAND_ICON_PALETTES[face][tint.id]);
+        for (const name of TINT_VAR_NAMES) {
+          assert.ok(vars[name], `${tint.id} on ${face} is missing ${name}`);
+        }
+        for (const key of ['--brand-base', '--brand-mid', '--brand-bright', '--brand-tab', '--brand-line']) {
+          assert.match(vars[key], hexColor, `${tint.id} on ${face} ${key} must be #rrggbb`);
+        }
+        assert.equal(
+          vars['--brand-wordmark-suffix'],
+          `color-mix(in srgb, ${palette.bright} 55%, hsl(var(--foreground)))`,
+        );
+      }
+    }
+    assert.deepEqual(getBrandPalette('silver', 'gray'), {
+      base: '#1c1c1c',
+      mid: '#8e8e8e',
+      bright: '#c2c2c2',
+      tab: '#d6d6d6',
+      line: '#e2e2e2',
+    });
   });
 });
