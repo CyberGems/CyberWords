@@ -91,7 +91,11 @@ async function findTarget() {
     );
     process.exit(1);
   }
-  const page = list.find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
+  const pages = list.filter((target) => target.type === 'page' && target.webSocketDebuggerUrl);
+  // The standalone tray pin tip is a second webview in the same process; the
+  // panel is the page that is not its own entry.
+  const page =
+    pages.find((target) => !String(target.url).includes('tray-pin.html')) ?? pages[0];
   if (!page) {
     console.error('inspect: the port is open but exposes no page target.');
     process.exit(1);

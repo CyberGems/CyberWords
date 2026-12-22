@@ -167,7 +167,8 @@
     "bodySuffix": ". Ziehe CyberWords auf die Taskleiste oder hefte es in den Windows-Einstellungen an.",
     "dontShow": "Nicht mehr anzeigen",
     "gotIt": "Verstanden",
-    "openSettings": "Windows-Einstellungen öffnen"
+    "openSettings": "Windows-Einstellungen öffnen",
+    "pinAction": "Symbol an die Taskleiste anheften..."
   },
   "onboarding": {
     "steps": {

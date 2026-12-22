@@ -168,7 +168,8 @@
     "bodySuffix": ". Faites glisser CyberWords sur la barre des tâches ou épinglez-le dans les paramètres Windows.",
     "dontShow": "Ne plus afficher",
     "gotIt": "Compris",
-    "openSettings": "Ouvrir les paramètres Windows"
+    "openSettings": "Ouvrir les paramètres Windows",
+    "pinAction": "Épingler l'icône à la barre des tâches..."
   },
   "onboarding": {
     "steps": {

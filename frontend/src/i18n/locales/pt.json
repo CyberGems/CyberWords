@@ -168,7 +168,8 @@
     "bodySuffix": ". Arraste o CyberWords para a barra de tarefas ou fixe-o nas configurações do Windows.",
     "dontShow": "Não mostrar de novo",
     "gotIt": "Entendi",
-    "openSettings": "Abrir as configurações do Windows"
+    "openSettings": "Abrir as configurações do Windows",
+    "pinAction": "Fixar ícone na barra de tarefas..."
   },
   "onboarding": {
     "steps": {

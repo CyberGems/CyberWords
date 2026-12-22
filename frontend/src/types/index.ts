@@ -80,7 +80,7 @@ export interface Settings {
 
 /** Panel views. The panel is a single window that swaps views. */
 export type PanelView =
-  'lookup' | 'search' | 'history' | 'settings' | 'update' | 'tray-pin' | 'tray-menu' | 'onboarding';
+  'lookup' | 'search' | 'history' | 'settings' | 'update' | 'tray-menu' | 'onboarding';
 
 /** What the tray menu renders; one payload so its rows cannot disagree. */
 export interface TrayMenuState {

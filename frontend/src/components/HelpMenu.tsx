@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BookOpen, HelpCircle, Keyboard } from 'lucide-react';
+import { BookOpen, HelpCircle, Keyboard, Pin } from 'lucide-react';
 import { TITLEBAR_HOTKEYS } from '../lib/hotkeys';
 import {
   isTabKey,
@@ -13,6 +13,7 @@ import { Tooltip } from './Tooltip';
 interface HelpMenuProps {
   onOpenShortcuts: () => void;
   onShowOnboarding: () => void;
+  onShowTrayPin: () => void;
 }
 
 /**
@@ -22,7 +23,7 @@ interface HelpMenuProps {
  * the menu unmounts, which keeps the shortcuts sheet's focus restore pointed
  * at a control that is still in the document.
  */
-export function HelpMenu({ onOpenShortcuts, onShowOnboarding }: HelpMenuProps) {
+export function HelpMenu({ onOpenShortcuts, onShowOnboarding, onShowTrayPin }: HelpMenuProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -180,6 +181,24 @@ export function HelpMenu({ onOpenShortcuts, onShowOnboarding }: HelpMenuProps) {
               <BookOpen size={13} />
             </span>
             <span className="truncate">{t('settings.showOnboarding')}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              getTrigger()?.focus();
+              setOpen(false);
+              onShowTrayPin();
+            }}
+          >
+            <span
+              className="flex h-4 w-4 items-center justify-center opacity-70"
+              aria-hidden="true"
+            >
+              <Pin size={13} />
+            </span>
+            <span className="truncate">{t('trayPin.pinAction')}</span>
           </button>
         </div>
       )}

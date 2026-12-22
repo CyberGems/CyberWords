@@ -28,9 +28,7 @@ import { OnboardingView } from './components/OnboardingView';
 import { SettingsView } from './components/SettingsView';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { TrayMenuView } from './components/TrayMenuView';
-import { TrayPinView } from './components/TrayPinView';
 import { UpdateView } from './components/UpdateView';
-import { trayPinDontShow } from './state/trayPinState';
 import type { Capture, PanelView, Settings, WordEntry } from './types';
 
 /** Panel dimensions per view; the Rust side positions the window. */
@@ -40,7 +38,6 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   history: { width: 430, height: 520 },
   settings: { width: 430, height: 620 },
   update: { width: 430, height: 480 },
-  'tray-pin': { width: 392, height: 294 },
   'tray-menu': { width: 392, height: 430 },
   onboarding: { width: 460, height: 540 },
 };
@@ -81,7 +78,6 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pinned, setPinned] = useState(false);
-  const [trayPinAutomatic, setTrayPinAutomatic] = useState(true);
   const [onboardingReplay, setOnboardingReplay] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [captureInfo, setCaptureInfo] = useState<Capture | null>(null);
@@ -172,9 +168,9 @@ export default function App() {
 
   // -- panel sizing ------------------------------------------------------
   useEffect(() => {
-    // TrayPinView measures its own rendered height via ResizeObserver; sending
-    // the static preset here would overwrite that measured height.
-    if (view === 'tray-pin' || view === 'tray-menu') return;
+    // The tray menu measures its own rendered height via ResizeObserver;
+    // sending the static preset here would overwrite that measured height.
+    if (view === 'tray-menu') return;
     const size = PANEL_SIZE[view];
     const cmd = view === 'onboarding' ? 'place_panel_center' : 'place_panel';
     void invoke(cmd, { width: size.width, height: size.height }).catch(() => {});
@@ -213,19 +209,6 @@ export default function App() {
       });
   }, [acceptCapture]);
 
-  const drainPendingTrayPin = useCallback(() => {
-    invoke<boolean | null>('take_pending_tray_pin')
-      .then((pending) => {
-        if (typeof pending === 'boolean') {
-          setTrayPinAutomatic(pending);
-          setView('tray-pin');
-        }
-      })
-      .catch(() => {
-        /* no pending tray pin prompt, or command unavailable */
-      });
-  }, []);
-
   const drainPendingOnboarding = useCallback(() => {
     invoke<boolean>('take_pending_onboarding')
       .then((pending) => {
@@ -241,9 +224,8 @@ export default function App() {
 
   useEffect(() => {
     void drainPendingCapture();
-    void drainPendingTrayPin();
     void drainPendingOnboarding();
-  }, [drainPendingCapture, drainPendingTrayPin, drainPendingOnboarding]);
+  }, [drainPendingCapture, drainPendingOnboarding]);
 
   useEffect(() => {
     const unlistenFail = listen('capture-failed', () => {
@@ -251,12 +233,6 @@ export default function App() {
       setError(t('panel.noWordUnderCursor'));
     });
     const unlistenMode = listen<string>('panel-mode', (event) => {
-      if (event.payload === 'tray-pin' || event.payload === 'tray-pin-auto') {
-        setTrayPinAutomatic(event.payload === 'tray-pin-auto');
-        setView('tray-pin');
-        void invoke('take_pending_tray_pin').catch(() => {});
-        return;
-      }
       if (event.payload === 'onboarding') {
         setOnboardingReplay(false);
         setView('onboarding');
@@ -281,10 +257,6 @@ export default function App() {
     };
   }, [t, drainPendingCapture]);
 
-  const handleTrayPinResize = useCallback((height: number) => {
-    void invoke('place_panel_tray_corner', { width: 392, height }).catch(() => {});
-  }, []);
-
   // The tray menu measures itself too: a language with longer labels wraps to
   // more lines and the window has to grow with it.
   const handleTrayMenuResize = useCallback((height: number) => {
@@ -294,6 +266,12 @@ export default function App() {
   const closeTrayMenu = useCallback(() => {
     setView('search');
     void invoke('close_tray_menu', { hide: true }).catch(() => {});
+  }, []);
+
+  // The tray pin hint lives in its own window; the backend closes the panel
+  // or tray menu and reveals it without the dismissal checkbox.
+  const showTrayPinTip = useCallback(() => {
+    void invoke('show_tray_pin_tip').catch(() => {});
   }, []);
 
   const finishOnboarding = useCallback(async () => {
@@ -308,28 +286,6 @@ export default function App() {
     await invoke('hide_panel').catch(() => {});
     setView('search');
   }, [settings, onboardingReplay, persistSettings]);
-
-  const closeTrayPin = useCallback(
-    async (dontShow: boolean, openSettings: boolean) => {
-      if (trayPinAutomatic && dontShow && !settings.has_seen_tray_pin_tip) {
-        await persistSettings({ ...settings, has_seen_tray_pin_tip: true });
-      }
-      if (openSettings) {
-        await invoke('open_taskbar_settings').catch(() => {});
-      }
-      await invoke('hide_panel').catch(() => {});
-      setView('search');
-    },
-    [trayPinAutomatic, settings, persistSettings]
-  );
-
-  // Escape handling lives in the keyboard effect below, which must not
-  // re-subscribe on every dismiss path; a ref keeps the latest closeTrayPin
-  // reachable without adding it to the effect dependencies.
-  const closeTrayPinRef = useRef(closeTrayPin);
-  useEffect(() => {
-    closeTrayPinRef.current = closeTrayPin;
-  }, [closeTrayPin]);
 
   // The same trick for the pin: the keyboard effect must not re-subscribe
   // every time the pin flips, but it still has to call the latest handler.
@@ -371,8 +327,7 @@ export default function App() {
         }
         if (chord === TITLEBAR_HOTKEYS.back) {
           event.preventDefault();
-          if (view !== 'tray-pin' && view !== 'tray-menu' && view !== 'onboarding')
-            setView('search');
+          if (view !== 'tray-menu' && view !== 'onboarding') setView('search');
           return;
         }
         if (chord === TITLEBAR_HOTKEYS.close) {
@@ -386,7 +341,7 @@ export default function App() {
         }
         if (chord === TITLEBAR_HOTKEYS.shortcuts) {
           event.preventDefault();
-          if (view !== 'onboarding' && view !== 'tray-pin' && view !== 'tray-menu') {
+          if (view !== 'onboarding' && view !== 'tray-menu') {
             setShortcutsOpen(true);
           }
           return;
@@ -411,12 +366,6 @@ export default function App() {
           setView('search');
           return;
         }
-        if (view === 'tray-pin') {
-          // Escape is a dismiss: it must honor the "Don't show again"
-          // checkbox, exactly like the X button and both action buttons.
-          void closeTrayPinRef.current(trayPinDontShow.current, false);
-          return;
-        }
         if (view === 'tray-menu') {
           // Escape dismisses the whole panel, not just the menu: the menu only
           // exists because the tray was clicked, so leaving it would land the
@@ -430,7 +379,6 @@ export default function App() {
       // A bare printable key in search mode lands in the field.
       if (
         view !== 'search' &&
-        view !== 'tray-pin' &&
         view !== 'tray-menu' &&
         view !== 'onboarding' &&
         !typing &&
@@ -495,12 +443,12 @@ export default function App() {
     if (view === 'settings') return t('settings.title');
     if (view === 'history') return t('history.title');
     if (view === 'update') return t('update.title');
-    if (view === 'tray-pin' || view === 'onboarding') return t('common.appName');
+    if (view === 'onboarding') return t('common.appName');
     if (view === 'lookup' && entry) return entry.query;
     return t('panel.searchTitle');
   }, [view, entry, t]);
 
-  const isTraySurface = view === 'tray-pin' || view === 'tray-menu';
+  const isTraySurface = view === 'tray-menu';
   const showBack = view !== 'search' && !isTraySurface && view !== 'onboarding';
 
   return (
@@ -580,7 +528,11 @@ export default function App() {
                     <Settings2 size={12} />
                   </button>
                 </Tooltip>
-                <HelpMenu onOpenShortcuts={openShortcuts} onShowOnboarding={replayOnboarding} />
+                <HelpMenu
+                  onOpenShortcuts={openShortcuts}
+                  onShowOnboarding={replayOnboarding}
+                  onShowTrayPin={showTrayPinTip}
+                />
               </>
             )}
             <Tooltip label={t('common.close')} shortcut={TITLEBAR_HOTKEYS.close}>
@@ -713,20 +665,12 @@ export default function App() {
 
       {view === 'update' && <UpdateView onClose={() => setView('search')} />}
 
-      {view === 'tray-pin' && (
-        <TrayPinView
-          automatic={trayPinAutomatic}
-          onDismiss={(dontShow) => void closeTrayPin(dontShow, false)}
-          onOpenSettings={(dontShow) => void closeTrayPin(dontShow, true)}
-          onResize={handleTrayPinResize}
-        />
-      )}
-
       {view === 'tray-menu' && (
         <TrayMenuView
           pinned={pinned}
           onTogglePin={() => void togglePin()}
           onOpenShortcuts={openShortcuts}
+          onShowTrayPin={showTrayPinTip}
           onShowOnboarding={() => {
             replayOnboarding();
             void invoke('close_tray_menu', { hide: false }).catch(() => {});

@@ -902,15 +902,17 @@ check('the panel pin reaches the window and survives blur', () => {
     'set_panel_pinned is not registered as a command',
   );
 
-  // The regression this guards: the window used to be created always-on-top,
-  // so is_always_on_top() was true all the time and the blur rule, reading it
-  // as "pinned", returned early on every blur. The window must no longer own
-  // z-order from the config, and one show/hide pair must manage it instead.
-  const alwaysOnTopWindow = (conf.app?.windows ?? []).some(
-    (window) => window.alwaysOnTop === true
+  // The regression this guards: the panel window used to be created
+  // always-on-top, so is_always_on_top() was true all the time and the blur
+  // rule, reading it as "pinned", returned early on every blur. The panel must
+  // no longer own z-order from the config, and one show/hide pair must manage
+  // it instead. The standalone tray pin tip window is the exception: like the
+  // rest of the suite it floats above other windows without taking focus.
+  const alwaysOnTopPanel = (conf.app?.windows ?? []).some(
+    (window) => window.label !== 'tray_pin_tip' && window.alwaysOnTop === true
   );
   assert(
-    !alwaysOnTopWindow,
+    !alwaysOnTopPanel,
     'the window is created always-on-top again, which makes the pin ambiguous',
   );
   assert(
@@ -931,7 +933,11 @@ check('the panel pin reaches the window and survives blur', () => {
   assert(conceal.includes('window.hide()'), 'conceal_panel does not hide');
   assert(conceal.includes('set_always_on_top(false)'), 'conceal_panel does not release z-order');
 
-  const showCalls = (lib.match(/let _ = window\.show\(\);/g) ?? []).length;
+  // The standalone tray pin tip reveals through Win32 (SW_SHOWNOACTIVATE) and
+  // keeps a window.show() fallback for non-Windows, so it is not a panel show
+  // path; count the panel's direct show calls without that helper.
+  const panelLib = lib.replace(/fn reveal_tray_pin_tip[\s\S]*?\n}/, '');
+  const showCalls = (panelLib.match(/let _ = window\.show\(\);/g) ?? []).length;
   assert(showCalls === 1, `a show path bypasses reveal_panel (${showCalls} direct calls)`);
   const bareHide = (lib.match(/window\.hide\(\)\.ok\(\)/g) ?? []).length;
   assert(bareHide === 0, 'a hide path bypasses conceal_panel');
@@ -944,6 +950,55 @@ check('the panel pin reaches the window and survives blur', () => {
   assert(
     lib.includes('Focused(false)') && lib.includes('hide_on_blur && !pinned'),
     'the blur handler does not skip a pinned panel',
+  );
+});
+
+check('the tray pin tip is a standalone passive window', () => {
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const conf = JSON.parse(
+    fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')
+  );
+  const pinEntry = fs.readFileSync(
+    path.join(root, 'frontend/src/tray-pin-main.tsx'),
+    'utf8'
+  );
+
+  // The suite pattern: the hint owns a frameless transparent window instead of
+  // reusing the panel, so dismissing it never disturbs the lookup surface.
+  const tipWindow = (conf.app?.windows ?? []).find(
+    (window) => window.label === 'tray_pin_tip'
+  );
+  assert(Boolean(tipWindow), 'the standalone tray pin tip window is missing');
+  assert(
+    tipWindow.url === 'tray-pin.html',
+    'the tray pin tip window does not load its own entry',
+  );
+  assert(
+    tipWindow.visible === false &&
+      tipWindow.alwaysOnTop === true &&
+      tipWindow.skipTaskbar === true &&
+      tipWindow.transparent === true &&
+      tipWindow.decorations === false,
+    'the tray pin tip window is not a hidden frameless topmost popup',
+  );
+  assert(!app.includes('TrayPinView'), 'the main panel still renders the tray pin tip');
+  assert(
+    !app.includes('take_pending_tray_pin') && !app.includes("'tray-pin-auto'"),
+    'the panel still handles the tray pin tip mode',
+  );
+  assert(pinEntry.includes('<TrayPinView'), 'the popup entry does not render TrayPinView');
+  assert(
+    lib.includes('SW_SHOWNOACTIVATE'),
+    'the automatic tip steals focus instead of revealing passively',
+  );
+  assert(
+    lib.includes('fn conceal_tray_pin_tip') && lib.includes('SW_HIDE'),
+    'the popup is hidden through the Tauri flag, which the Win32 reveal leaves stale',
+  );
+  assert(
+    lib.includes('mark_tray_pin_tip_seen') && lib.includes('has_seen_tray_pin_tip'),
+    'the automatic tip does not persist its dismissal',
   );
 });
 
