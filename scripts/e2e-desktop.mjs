@@ -5,7 +5,9 @@
 // proves the choices reach `cyberwords.db` on disk. Then it restarts the app
 // over the same profile: the onboarding must not return and the chosen theme
 // must still be applied, which can only happen if the settings were read back
-// from the database.
+// from the database. The last phase exercises the standalone tray pin tip
+// window: its automatic show with the dismissal checkbox, persistence of that
+// dismissal across a restart, and the manual Help menu entry without it.
 //
 // Why the database is the assertion: CyberWords keeps settings in
 // `userData/cyberwords.db`, and that row is what the user's preferences
@@ -77,7 +79,7 @@ class Session {
   send(method, params = {}, timeoutMs = 15000) {
     const id = this.nextId++;
     this.socket.send(JSON.stringify({ id, method, params }));
-    return new Promise((resolve, reject) => {
+    const promise = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         if (!this.pending.has(id)) return;
         this.pending.delete(id);
@@ -85,6 +87,11 @@ class Session {
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
     });
+    // A socket closing during teardown rejects every pending promise; without
+    // a handler that surfaces as an unhandled rejection instead of the real
+    // failure that caused the app to exit.
+    promise.catch(() => {});
+    return promise;
   }
 
   /** Evaluates an expression in the page and returns its value. */
@@ -216,21 +223,14 @@ async function waitForProfileDatabase(app, profile, timeoutMs = 30000) {
   }
 }
 
-/** Opens a CDP session on the panel and waits for the Tauri bridge. */
-async function openPanel(port) {
+/** Opens a CDP session on one of the app's webviews and waits for the bridge. */
+async function openTarget(port, predicate, label) {
   const target = await waitFor(
     async () => {
       const list = await endpoint(port, '/json/list');
-      return (
-        list.find(
-          (item) =>
-            item.type === 'page' &&
-            String(item.url).includes('tauri.localhost') &&
-            !String(item.url).includes('tray-pin.html'),
-        ) ?? null
-      );
+      return list.find(predicate) ?? null;
     },
-    'the panel DevTools target',
+    label,
     45000,
     200,
   );
@@ -247,7 +247,41 @@ async function openPanel(port) {
   await session.waitFor(
     "document.readyState === 'complete' && !!window.__TAURI__?.core?.invoke",
   );
+  // The JS bridge appears before the Rust state is managed; wait until the
+  // backend can actually answer, or the first command races setup.
+  await session.waitFor(
+    "window.__TAURI__.core.invoke('get_settings').then(() => true).catch(() => false)",
+  );
   return session;
+}
+
+/** Opens the main panel page, ignoring the standalone tray pin tip webview. */
+async function openPanel(port) {
+  return openTarget(
+    port,
+    (item) =>
+      item.type === 'page' &&
+      String(item.url).includes('tauri.localhost') &&
+      !String(item.url).includes('tray-pin.html'),
+    'the panel DevTools target',
+  );
+}
+
+/** Opens the standalone tray pin tip page. */
+async function openTip(port) {
+  return openTarget(
+    port,
+    (item) =>
+      item.type === 'page' &&
+      String(item.url).includes('tauri.localhost') &&
+      String(item.url).includes('tray-pin.html'),
+    'the tray pin tip DevTools target',
+  );
+}
+
+/** True Win32 visibility of the popup, not Tauri's stale VISIBLE flag. */
+function tipVisible(session) {
+  return session.evaluate("window.__TAURI__.core.invoke('tray_pin_tip_is_visible')");
 }
 
 async function waitForExit(child, timeoutMs = 20000) {
@@ -260,11 +294,23 @@ async function waitForExit(child, timeoutMs = 20000) {
 }
 
 /** Quits through the app's own command instead of killing the process. */
-async function quitApp(session, child) {
+async function quitApp(session, child, port) {
   await session.evaluate("window.__TAURI__.core.invoke('quit_app')").catch(() => {
     // The command exits the process, so the response may never arrive.
   });
   await waitForExit(child);
+  // All launches share one WebView2 data folder and one debugging port. A
+  // lingering browser process can keep stale targets on that port briefly, so
+  // wait for them to clear before the next launch attaches to a page.
+  await waitFor(
+    async () => {
+      const list = await endpoint(port, '/json/list').catch(() => []);
+      return list.length === 0 ? true : null;
+    },
+    'the previous WebView2 targets to clear',
+    15000,
+    200,
+  );
 }
 
 async function removeProfile(profile) {
@@ -326,6 +372,7 @@ async function main() {
   const profile = createProfile();
   let app = null;
   let session = null;
+  let tip = null;
   try {
     // First launch: the app creates the schema and defaults. Pin the language
     // and keep the wizard pending so the second launch speaks English and
@@ -350,7 +397,7 @@ async function main() {
       'the seeded settings to reach cyberwords.db',
       15000,
     );
-    await quitApp(session, app);
+    await quitApp(session, app, port);
     session.close();
     session = null;
     app = null;
@@ -386,7 +433,7 @@ async function main() {
       'onboarding_done to reach cyberwords.db',
       15000,
     );
-    await quitApp(session, app);
+    await quitApp(session, app, port);
     session.close();
     session = null;
     app = null;
@@ -398,6 +445,7 @@ async function main() {
     session = await openPanel(port);
     await session.waitFor(
       "document.documentElement.classList.contains('light') && !!document.querySelector('.search-input')",
+      30000,
     );
     const stillOnboarding = await session.evaluate(
       "document.body.innerText.includes('Welcome to CyberWords')",
@@ -409,15 +457,116 @@ async function main() {
       `the stored settings should keep theme=light and onboarding_done=true, got ${JSON.stringify(restored)}`,
     );
 
-    await quitApp(session, app);
+    // Clear the seen flag so the next launch schedules the automatic tip.
+    const beforeTip = await session.evaluate("window.__TAURI__.core.invoke('get_settings')");
+    await session.evaluate(
+      `window.__TAURI__.core.invoke('save_settings', { settings: ${JSON.stringify({ ...beforeTip, has_seen_tray_pin_tip: false })} })`,
+    );
+    await waitFor(
+      () => readSettings(profile)?.has_seen_tray_pin_tip === false,
+      'has_seen_tray_pin_tip=false to reach cyberwords.db',
+      15000,
+    );
+    await quitApp(session, app, port);
     session.close();
     session = null;
     app = null;
 
+    // Fourth launch: the automatic tip appears in its own passive window after
+    // onboarding, with the dismissal checkbox offered and checked.
+    app = launchApp(profile, port);
+    await waitForProfileDatabase(app, profile);
+    session = await openPanel(port);
+    tip = await openTip(port);
+    await waitFor(
+      () => tipVisible(session),
+      'the automatic tray pin tip window to become visible',
+      15000,
+    );
+    const autoState = await tip.evaluate(`(async () => ({
+      automatic: await window.__TAURI__.core.invoke('tray_pin_tip_automatic'),
+      checkbox: document.querySelector('input[type=checkbox]')?.checked ?? null,
+      title: document.querySelector('h2')?.textContent?.trim(),
+      width: window.innerWidth,
+    }))()`);
+    assert(autoState.automatic === true, 'the automatic tip did not report automatic mode');
+    assert(autoState.checkbox === true, 'the automatic tip did not offer the checked dismissal checkbox');
+    assert(
+      autoState.title === 'Keep CyberWords visible in the tray',
+      'the automatic tip title did not render',
+    );
+    assert(autoState.width === 392, 'the tip is not in its own 392 px window');
+
+    // Dismissing with the checkbox checked persists the flag and hides it.
+    assert(await tip.evaluate(clickButton('Got it')), 'the Got it button was not found');
+    await waitFor(
+      () => tipVisible(session) === false && readSettings(profile)?.has_seen_tray_pin_tip === true,
+      'the automatic tip to hide and its dismissal to persist',
+      15000,
+    );
+    await quitApp(session, app, port);
+    session.close();
+    tip.close();
+    session = null;
+    tip = null;
+    app = null;
+
+    // Fifth launch: the automatic tip must stay hidden once seen.
+    app = launchApp(profile, port);
+    await waitForProfileDatabase(app, profile);
+    session = await openPanel(port);
+    tip = await openTip(port);
+    // Longer than the 2 s startup delay so a regression would have shown up.
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+    assert((await tipVisible(session)) === false, 'the automatic tip reappeared after dismissal');
+
+    // Manual entry from the Help menu opens the same standalone window without
+    // the dismissal checkbox and leaves the persisted flag untouched.
+    assert(
+      await session.evaluate(`(() => {
+        const trigger = document.querySelector('[aria-haspopup="menu"][aria-label="Help"]');
+        if (!trigger) return false;
+        trigger.click();
+        return true;
+      })()`),
+      'the Help menu trigger was not found',
+    );
+    await session.waitFor("!!document.querySelector('.help-menu [role=menu]')");
+    assert(
+      await session.evaluate(clickButton('Pin icon to taskbar...')),
+      'the tray pin Help menu item was not found',
+    );
+    await waitFor(() => tipVisible(session), 'the manual tray pin tip window to become visible', 15000);
+    const manualState = await tip.evaluate(`(async () => ({
+      automatic: await window.__TAURI__.core.invoke('tray_pin_tip_automatic'),
+      checkbox: document.querySelector('input[type=checkbox]') !== null,
+      title: document.querySelector('h2')?.textContent?.trim(),
+    }))()`);
+    assert(manualState.automatic === false, 'the manual tip reported automatic mode');
+    assert(manualState.checkbox === false, 'the manual tip still offered the dismissal checkbox');
+    assert(
+      manualState.title === 'Keep CyberWords visible in the tray',
+      'the manual tip title did not render',
+    );
+    assert(await tip.evaluate(clickButton('Got it')), 'the manual tip Got it button was not found');
+    await waitFor(() => tipVisible(session) === false, 'the manual tip to hide', 15000);
+    assert(
+      readSettings(profile)?.has_seen_tray_pin_tip === true,
+      'the manual tip altered the persisted dismissal flag',
+    );
+
+    await quitApp(session, app, port);
+    session.close();
+    tip.close();
+    session = null;
+    tip = null;
+    app = null;
+
     console.log(
-      'E2E PASS: isolated profile, onboarding walked in the real app, Light theme and onboarding written to cyberwords.db, theme restored after a restart',
+      'E2E PASS: isolated profile, onboarding walked in the real app, Light theme and onboarding written to cyberwords.db, theme restored after a restart, standalone tray pin tip automatic/dismissal/manual paths verified',
     );
   } finally {
+    if (tip) tip.close();
     if (session) session.close();
     await stopIfRunning(app);
     await removeProfile(profile);

@@ -702,6 +702,24 @@ fn tray_pin_tip_automatic() -> bool {
     TRAY_PIN_TIP_AUTOMATIC.load(Ordering::Acquire)
 }
 
+/// True Win32 visibility of the popup window. The reveal uses SW_SHOWNOACTIVATE
+/// so Tauri's own VISIBLE flag stays false, which makes `window.is_visible()`
+/// unusable for diagnosing whether the tip is actually on screen.
+#[tauri::command]
+fn tray_pin_tip_is_visible(app: AppHandle) -> bool {
+    let Some(window) = app.get_webview_window(TRAY_PIN_TIP_WINDOW) else {
+        return false;
+    };
+    #[cfg(target_os = "windows")]
+    if let Ok(handle) = window.hwnd() {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+        let hwnd = HWND(handle.0 as _);
+        return unsafe { IsWindowVisible(hwnd).as_bool() };
+    }
+    window.is_visible().unwrap_or(false)
+}
+
 #[tauri::command]
 fn resize_tray_pin_tip(app: AppHandle, height: f64) {
     if let Some(window) = app.get_webview_window(TRAY_PIN_TIP_WINDOW) {
@@ -1211,6 +1229,7 @@ pub fn run_app() {
             take_pending_capture,
             take_pending_onboarding,
             tray_pin_tip_automatic,
+            tray_pin_tip_is_visible,
             resize_tray_pin_tip,
             hide_tray_pin_tip,
             open_tray_pin_settings,

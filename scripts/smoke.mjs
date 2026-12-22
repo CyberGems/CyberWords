@@ -1017,6 +1017,10 @@ check('the tray pin tip is a standalone passive window', () => {
     lib.includes('mark_tray_pin_tip_seen') && lib.includes('has_seen_tray_pin_tip'),
     'the automatic tip does not persist its dismissal',
   );
+  assert(
+    lib.includes('fn tray_pin_tip_is_visible') && lib.includes('tray_pin_tip_is_visible,'),
+    'the popup has no Win32 visibility query for desktop E2E',
+  );
 });
 
 check('the pin is offered on every panel view', () => {
