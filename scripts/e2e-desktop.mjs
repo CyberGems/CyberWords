@@ -520,7 +520,12 @@ async function main() {
       () => tipVisible(session) === false && readSettings(profile)?.has_seen_tray_pin_tip === true,
       'the automatic tip to hide and its dismissal to persist',
       15000,
-    );
+    ).catch(async (e) => {
+      console.log('DEBUG tipVisible:', await tipVisible(session).catch((x) => String(x)));
+      console.log('DEBUG db:', JSON.stringify(readSettings(profile)));
+      console.log('DEBUG app running:', app?.exitCode);
+      throw e;
+    });
     await quitApp(session, app, port);
     session.close();
     tip.close();
