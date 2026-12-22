@@ -517,15 +517,12 @@ async function main() {
     // Dismissing with the checkbox checked persists the flag and hides it.
     assert(await tip.evaluate(clickButton('Got it')), 'the Got it button was not found');
     await waitFor(
-      () => tipVisible(session) === false && readSettings(profile)?.has_seen_tray_pin_tip === true,
+      async () =>
+        (await tipVisible(session)) === false &&
+        readSettings(profile)?.has_seen_tray_pin_tip === true,
       'the automatic tip to hide and its dismissal to persist',
       15000,
-    ).catch(async (e) => {
-      console.log('DEBUG tipVisible:', await tipVisible(session).catch((x) => String(x)));
-      console.log('DEBUG db:', JSON.stringify(readSettings(profile)));
-      console.log('DEBUG app running:', app?.exitCode);
-      throw e;
-    });
+    );
     await quitApp(session, app, port);
     session.close();
     tip.close();
@@ -571,7 +568,11 @@ async function main() {
       'the manual tip title did not render',
     );
     assert(await tip.evaluate(clickButton('Got it')), 'the manual tip Got it button was not found');
-    await waitFor(() => tipVisible(session) === false, 'the manual tip to hide', 15000);
+    await waitFor(
+      async () => (await tipVisible(session)) === false,
+      'the manual tip to hide',
+      15000,
+    );
     assert(
       readSettings(profile)?.has_seen_tray_pin_tip === true,
       'the manual tip altered the persisted dismissal flag',
