@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-Explains a missing translation, groups provider problems per service, fixes the history filter and the field undo stack, and stops overlapping pronunciation. Translation, definitions and synonyms now run together.
+Adds a searchable Settings view and keyboard shortcuts sheet, live theme cards with ten accent tints, a focus-safe tray pin tip, shortcut-aware tray tooltip, adaptive branding and tighter security.
 <!-- changelog-summary:end -->
 
 > **New to CyberWords?** A lightweight Windows dictionary and translator that reads the word under your pointer and answers in a panel next to it.
@@ -18,24 +18,20 @@ Explains a missing translation, groups provider problems per service, fixes the 
 
 ### ✨ Key Features & Highlights
 
-- 🧾 **Honest result cards**: A card without a translation now says so and points at the services that did answer, instead of looking like a broken result. Provider problems collapse into one line per service.
-- ⚡ **Faster answers**: Translation, definitions and synonyms are requested together, so a slow dictionary no longer adds its wait to the others. Each definition provider has its own shorter limit.
-- 🌍 **Correct language detection**: An automatic lookup lets Google report the language it detected, so a word in the wrong language is no longer labelled or routed from a wrong guess.
-- 🔎 **Search that means what you type**: `%` and `_` in the history filter are treated as text, and looking the same word up again moves it to the top of the history instead of adding a duplicate row.
-- 🔄 **Undo that keeps working**: Typing in a focused field keeps its undo history, so the context menu's Undo is no longer disabled after the first keystroke.
-- 🔊 **One voice at a time**: Pressing the speaker again stops the clip in progress instead of playing a second one over it.
-- 🧹 **Fresh cache**: Turning a source off no longer serves the card it contributed to from the cache, and entries written by an older build are dropped at startup.
-- 🧭 **Clearer prompts**: The onboarding step names the modifier you actually configured, and a lookup that got no answer reports the real cause.
-- 👁️ **Every state visible again**: The saved-only filter, the bookmark on a saved row, the danger tone of Delete and the active speaker button had been losing their styling and are back.
-- 🏆 **One answer wins**: A slow request can no longer replace the result of a newer lookup, so the card always belongs to the word in the search field.
-- 🧩 **Smaller fixes**: The history limit is a normal text field with the app's context menu, clearing or deleting history asks with the panel's own dialog, and the About screen names the licence as GPL-3.0-only.
+- 🔎 **Find any setting instantly**: Settings now has a pinned search field that filters every section in place across labels, hints, options and section titles, with `Ctrl+F` to focus it, a localized result count and empty state, and layered `Escape` that clears the query before leaving the view.
+- ⌨️ **Every shortcut in one sheet**: A searchable keyboard shortcuts sheet opens with `Alt+K`, from the new header Help menu or from the tray's Help submenu, grouping global hotkeys and panel, search, settings and dialog shortcuts with full keyboard navigation and focus return.
+- 🎨 **Themes and tints you can see**: Each theme is now a card that previews its real tokens, and every theme including Gray offers ten accent tints (cyan, blue, violet, pink, rose, red, coral, amber, green and silver), with coral replacing teal and red gaining its own fill and ink.
+- 📌 **Tray tips that stay out of the way**: The tray pin tip opens in its own passive window without stealing focus from the active app, and the tray tooltip now shows the lookup shortcut after the app name.
+- 🪄 **Branding that follows your theme**: The in-app brand mark adapts its palette to the selected theme and tint, and the app icon is synced with the official PNG across the installer, Tauri assets and frontend.
+- 🧭 **Clearer Settings**: Every section has a short description, section titles use sentence case with quieter uppercase kickers, field hints sit below the descriptions, and the profile label no longer uses forced uppercase.
+- 🛡️ **Tighter security**: A Content Security Policy now restricts what the interface can load, external links can open only the release page, and release URLs validate the version before opening.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
 
 ### 🚀 Novedades de esta versión
 
-Añade un aviso claro cuando falta la traducción, agrupa los problemas por servicio, corrige el filtro del historial y la pila de deshacer, y evita que dos audios se solapen. La traducción, las definiciones y los sinónimos se piden a la vez.
+Añade búsqueda en Ajustes y una hoja de atajos, tarjetas de tema con diez tintes, el aviso de bandeja sin robar foco, tooltip con el atajo, marca adaptativa y más seguridad.
 
 > **¿Nuevo en CyberWords?** Un diccionario y traductor ligero para Windows que lee la palabra bajo el puntero y responde en un panel junto a ella.
 
@@ -43,17 +39,13 @@ Añade un aviso claro cuando falta la traducción, agrupa los problemas por serv
 
 ### ✨ Novedades destacadas
 
-- 🧾 **Fichas honestas**: Una ficha sin traducción lo dice y señala los servicios que sí respondieron, en lugar de parecer un resultado roto. Los problemas de proveedores se resumen en una línea por servicio.
-- ⚡ **Respuestas más rápidas**: La traducción, las definiciones y los sinónimos se piden a la vez, así que un diccionario lento ya no suma su espera a los demás. Cada proveedor de definiciones tiene su propio límite más corto.
-- 🌍 **Detección de idioma correcta**: Una búsqueda automática deja que Google informe del idioma detectado, así que una palabra en otro idioma ya no se etiqueta ni se enruta desde una estimación equivocada.
-- 🔎 **Búsqueda que respeta lo escrito**: `%` y `_` en el filtro del historial se tratan como texto, y volver a buscar la misma palabra la mueve al principio del historial en lugar de duplicar la fila.
-- 🔄 **Deshacer que sigue funcionando**: Escribir en un campo con el foco conserva su historial, así que Deshacer del menú contextual no queda deshabilitado tras la primera pulsación.
-- 🔊 **Una sola voz**: Pulsar el altavoz de nuevo detiene el audio en curso en lugar de reproducir otro encima.
-- 🧹 **Caché al día**: Desactivar una fuente ya no sirve desde la caché la ficha en la que contribuyó, y las entradas de una versión anterior se descartan al arrancar.
-- 🧭 **Avisos más claros**: El paso de la guía nombra el modificador que configuraste, y una búsqueda sin respuesta informa de la causa real.
-- 👁️ **Todos los estados visibles**: El filtro de guardados, el marcador de una fila guardada, el tono de peligro de Eliminar y el botón de altavoz activo habían perdido su estilo y vuelven a verse.
-- 🏆 **Gana una sola respuesta**: Una petición lenta ya no puede sustituir el resultado de una búsqueda más reciente, así que la ficha siempre corresponde a la palabra del campo.
-- 🧩 **Arreglos menores**: El límite del historial es un campo de texto normal con el menú contextual de la app, vaciar o borrar el historial pregunta con el diálogo del panel, y Acerca de nombra la licencia como GPL-3.0-only.
+- 🔎 **Encuentra cualquier ajuste al instante**: Ajustes tiene ahora un campo de búsqueda fijado que filtra todas las secciones en el sitio por etiquetas, pistas, opciones y títulos de sección, con `Ctrl+F` para enfocarlo, recuento de resultados localizado, estado vacío y `Escape` por capas que limpia la consulta antes de salir de la vista.
+- ⌨️ **Todos los atajos en una hoja**: Una hoja de atajos de teclado buscable se abre con `Alt+K`, desde el nuevo menú Ayuda de la cabecera o desde el submenú Ayuda de la bandeja, agrupando atajos globales y del panel, búsqueda, ajustes y diálogos con navegación completa por teclado y retorno del foco.
+- 🎨 **Temas y tintes a la vista**: Cada tema es ahora una tarjeta que previsualiza sus tokens reales, y todos los temas, incluido Gris, ofrecen diez tintes de acento (cian, azul, violeta, fucsia, rosa, rojo, coral, ámbar, verde y plata), con coral sustituyendo a verde azulado y rojo con relleno y tinta propios.
+- 📌 **Avisos de bandeja que no estorban**: El aviso para fijar el icono en la bandeja se abre en su propia ventana pasiva sin quitar el foco a la aplicación activa, y el tooltip de la bandeja muestra el atajo de consulta tras el nombre de la app.
+- 🪄 **Marca que sigue tu tema**: La marca dentro de la app adapta su paleta al tema y al tinte seleccionados, y el icono de la app coincide con el PNG oficial en el instalador, los recursos de Tauri y el frontend.
+- 🧭 **Ajustes más claros**: Cada sección tiene una descripción breve, los títulos usan mayúscula inicial con antetítulos más discretos, las pistas quedan bajo las descripciones y la etiqueta de perfil ya no fuerza mayúsculas.
+- 🛡️ **Más seguridad**: Una Política de Seguridad de Contenidos restringe ahora lo que puede cargar la interfaz, los enlaces externos solo pueden abrir la página de versiones y las URL de versión validan el número antes de abrirse.
 
 ### ℹ️ Antes de instalar
 
