@@ -1386,16 +1386,15 @@ check('CSP is set and the opener is scoped to this app', () => {
 });
 
 // Release gate: the release workflow must land as a draft and re-assert
-// that state before the portable package and the updater manifest are
-// published. A `draft: false` here would ship every tag unreviewed, and
-// publishing the manifest first would point the updater at a release
-// nobody reviewed.
-check('releases land as drafts and are re-asserted before the updater manifest', () => {
+// that state, and the updater manifest must wait for the release's
+// `published` event. A `draft: false` here would ship every tag unreviewed,
+// and publishing the manifest during the tag push would point the updater
+// at assets that are still hidden behind the draft.
+check('releases land as drafts and the updater manifest waits for the published release', () => {
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
   const publishIndex = workflow.indexOf('- name: Publish GitHub release');
   const guardIndex = workflow.indexOf('- name: Force draft state');
   const portableIndex = workflow.indexOf('- name: Attach portable package');
-  const manifestIndex = workflow.indexOf('- name: Publish the updater manifest');
   assert(publishIndex !== -1, 'the release workflow has no "Publish GitHub release" step');
   assert(
     /draft:\s*true/.test(workflow.slice(publishIndex, publishIndex + 400)),
@@ -1406,9 +1405,39 @@ check('releases land as drafts and are re-asserted before the updater manifest',
     /gh release edit .*--draft/.test(workflow.slice(guardIndex, guardIndex + 600)),
     'the draft guard does not re-assert the state with `gh release edit --draft`',
   );
+  assert(guardIndex < portableIndex, 'the draft guard must run before the portable package');
+
+  const buildJobStart = workflow.indexOf('    name: Build and publish Windows installer');
+  const manifestJobStart = workflow.indexOf('\n  publish_updater_manifest:');
   assert(
-    guardIndex < portableIndex && portableIndex < manifestIndex,
-    'the draft guard must run before the portable package and the updater manifest',
+    buildJobStart !== -1 && manifestJobStart > buildJobStart,
+    'could not locate the release build and updater manifest jobs',
+  );
+  const buildJob = workflow.slice(buildJobStart, manifestJobStart);
+  assert(
+    /if:\s*github\.event_name != 'release'/.test(buildJob),
+    'the build job must not run on the release event',
+  );
+  assert(
+    !buildJob.includes('Publish the updater manifest'),
+    'the tag push job still publishes the updater manifest before the release is published',
+  );
+  assert(
+    /^on:\s*\n(?:[\s\S]*?)^  release:\s*\n\s+types:\s*\n\s+-\s+published\s*$/m.test(workflow),
+    'the release workflow does not listen for the release `published` event',
+  );
+  const manifestJob = workflow.slice(manifestJobStart);
+  assert(
+    /if:\s*github\.event_name == 'release'/.test(manifestJob),
+    'the updater manifest job does not require the release event',
+  );
+  assert(
+    manifestJob.includes('isDraft') && manifestJob.includes('gh release download'),
+    'the updater manifest job does not verify and download the published release asset',
+  );
+  assert(
+    manifestJob.includes('contents/latest.json?ref='),
+    'the updater manifest job does not publish latest.json to the updater branch',
   );
 });
 
