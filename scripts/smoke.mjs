@@ -13,6 +13,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Release workflow hardening (SUITE-SECURITY.md section 6): pinned actions,
+// build provenance, SBOM and reusable-workflow pins must stay in place.
+execFileSync(process.execPath, ['scripts/check-release-workflow.mjs'], { stdio: 'inherit' });
+
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failures = 0;
 
