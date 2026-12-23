@@ -1385,6 +1385,33 @@ check('CSP is set and the opener is scoped to this app', () => {
   assert(updater.includes('is_ascii_digit()'), 'open_release_page no longer validates the version before building the URL');
 });
 
+// Release gate: the release workflow must land as a draft and re-assert
+// that state before the portable package and the updater manifest are
+// published. A `draft: false` here would ship every tag unreviewed, and
+// publishing the manifest first would point the updater at a release
+// nobody reviewed.
+check('releases land as drafts and are re-asserted before the updater manifest', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+  const publishIndex = workflow.indexOf('- name: Publish GitHub release');
+  const guardIndex = workflow.indexOf('- name: Force draft state');
+  const portableIndex = workflow.indexOf('- name: Attach portable package');
+  const manifestIndex = workflow.indexOf('- name: Publish the updater manifest');
+  assert(publishIndex !== -1, 'the release workflow has no "Publish GitHub release" step');
+  assert(
+    /draft:\s*true/.test(workflow.slice(publishIndex, publishIndex + 400)),
+    'the "Publish GitHub release" step does not set draft: true',
+  );
+  assert(guardIndex !== -1, 'the release workflow has no "Force draft state" guard');
+  assert(
+    /gh release edit .*--draft/.test(workflow.slice(guardIndex, guardIndex + 600)),
+    'the draft guard does not re-assert the state with `gh release edit --draft`',
+  );
+  assert(
+    guardIndex < portableIndex && portableIndex < manifestIndex,
+    'the draft guard must run before the portable package and the updater manifest',
+  );
+});
+
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });
 
