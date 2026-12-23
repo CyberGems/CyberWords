@@ -144,6 +144,17 @@ pub fn open_update_notice(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn open_release_page(app: AppHandle, version: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
+    // The version comes from the renderer, so it must be a bare semver before
+    // it goes into a URL: anything else would let a compromised renderer
+    // point the browser anywhere.
+    let version = version.strip_prefix('v').unwrap_or(&version);
+    if version.is_empty()
+        || !version
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == '-')
+    {
+        return Err(format!("Invalid release version: {version}"));
+    }
     let url = format!("https://github.com/CyberGems/CyberWords/releases/tag/v{version}");
     app.opener()
         .open_url(url, None::<&str>)

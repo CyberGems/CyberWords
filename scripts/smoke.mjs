@@ -1345,6 +1345,46 @@ check('settings search is wired into the settings view', () => {
   assert(app.includes('[data-shortcut-recorder]'), 'App does not yield keys to the shortcut recorder');
 });
 
+// Renderer isolation: the CSP must stay set and the opener must stay scoped.
+// `csp: null` and `opener:default` both meant any compromised renderer could
+// open any URL, so a regression back to either fails here instead of at the
+// next security audit. The check reads the config it guards: an empty CSP or
+// a missing capability file is a failure, not a pass.
+check('CSP is set and the opener is scoped to this app', () => {
+  const tauriConfig = JSON.parse(
+    fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'),
+  );
+  const csp = tauriConfig.app?.security?.csp;
+  assert(typeof csp === 'string' && csp.trim(), 'src-tauri/tauri.conf.json app.security.csp is missing or empty');
+  assert(/default-src\s+'self'/.test(csp), 'CSP has no default-src \'self\'');
+  assert(/script-src\s+'self'/.test(csp), 'CSP has no script-src \'self\'');
+  assert(!/'unsafe-eval'/.test(csp), 'CSP allows \'unsafe-eval\'');
+  assert(/connect-src[^;]*raw\.githubusercontent\.com/.test(csp), 'CSP connect-src does not allow the updater endpoint');
+
+  const capability = JSON.parse(
+    fs.readFileSync(path.join(root, 'src-tauri/capabilities/default.json'), 'utf8'),
+  );
+  assert(!capability.windows?.includes('*'), 'capabilities/default.json grants all windows');
+  const configuredLabels = (tauriConfig.app?.windows ?? []).map((window) => window.label);
+  for (const label of configuredLabels) {
+    assert(capability.windows?.includes(label), `capabilities/default.json does not name the "${label}" window`);
+  }
+  assert(
+    !(capability.permissions ?? []).includes('opener:default'),
+    'capabilities/default.json still grants opener:default, which allows any URL',
+  );
+  const opener = (capability.permissions ?? []).find(
+    (permission) => permission && typeof permission === 'object' && permission.identifier === 'opener:allow-open-url',
+  );
+  assert(opener && Array.isArray(opener.allow) && opener.allow.length > 0, 'capabilities/default.json has no scoped opener:allow-open-url permission');
+  for (const entry of opener.allow) {
+    assert(typeof entry?.url === 'string' && entry.url.startsWith('https://'), `opener scope entry is not an https URL: ${JSON.stringify(entry)}`);
+    assert(!entry.url.includes('://*'), `opener scope is a wildcard host: ${entry.url}`);
+  }
+  const updater = fs.readFileSync(path.join(root, 'src-tauri/src/updater.rs'), 'utf8');
+  assert(updater.includes('is_ascii_digit()'), 'open_release_page no longer validates the version before building the URL');
+});
+
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });
 
