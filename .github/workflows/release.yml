@@ -236,7 +236,7 @@ jobs:
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: CyberWords ${{ env.RELEASE_TAG }}
-          draft: false
+          draft: true
           # 0.x releases and tagged previews stay pre-release on purpose: the suite is not
           # past 1.0 yet and a pre-release keeps the "Latest" badge honest.
           prerelease: ${{ startsWith(env.RELEASE_TAG, 'v0.') || contains(env.RELEASE_TAG, '-') }}
@@ -246,6 +246,25 @@ jobs:
             src-tauri/target/release/bundle/nsis/CyberWords_*_x64-setup.exe
             src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
             latest.json
+
+      # Final guard: action-gh-release has been observed to publish even with
+      # draft: true. Re-assert the draft through the API and fail if the
+      # release is not a draft, so nothing ships unreviewed. The portable
+      # package and the updater manifest are published after this guard.
+      - name: Force draft state (final guard)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          gh release edit $tag --draft
+          if ($LASTEXITCODE -ne 0) { throw "Could not re-assert the draft state for $tag." }
+          $state = gh release view $tag --json isDraft --jq .isDraft
+          if ($state -ne 'true') {
+            throw "Failed to force $tag back to draft (isDraft=$state)"
+          }
+          Write-Host "Release $tag confirmed as draft."
 
       - name: Attach portable package
         shell: pwsh
