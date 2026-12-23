@@ -110,8 +110,9 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 - Honest cards: a missing translation says so and names the services that answered, and a provider's problems are grouped into one line per service.
 - Phonetic transcription and pronunciation, with Google Translate TTS first and Windows system voices as the offline fallback.
 - Search field for words that cannot be captured from the source app.
+- Settings search that filters every section in place with `Ctrl+F`, and a searchable keyboard shortcuts sheet opened with `Alt+K` or from the **Help** menu.
 - Interface in six languages (English, Spanish, German, French, Italian and Brazilian Portuguese), with 3 themes (CyberWords, Gray and Light) plus System.
-- Ten accent tints (cyan, blue, violet, pink, rose, red, coral, amber, green and silver) across all themes, including Gray.
+- Ten accent tints (cyan, blue, violet, pink, rose, red, coral, amber, green and silver) across all themes, including Gray, chosen from theme cards that preview each face with the live tint.
 - A three-step first-run guide for the interface language, theme, tint, languages, shortcuts and click capture, reopenable from About.
 
 ### Sources
@@ -172,11 +173,11 @@ You can verify the file independently: compare its SHA-256 with the release, sca
 
 ## 🧭 Using the App
 
-CyberWords starts in the system tray; no main window opens on launch. Left-clicking the tray icon opens the search panel directly, and right-clicking opens the in-panel menu with search, history, settings, a pin toggle and the update notice.
+CyberWords starts in the system tray; no main window opens on launch. Left-clicking the tray icon opens the search panel directly, and right-clicking opens the in-panel menu with search, history, settings, help, a pin toggle and the update notice. The tray tooltip shows the lookup shortcut, and the first-run pin tip opens in its own passive window without taking focus.
 
 1. Point at a word in the app you are reading and press `Alt+Shift+D` to open the panel beside the pointer.
 2. Type a word in the panel's search field when capture is not available, and choose the target language there.
-3. Open **History** to revisit or save a lookup, or **Settings** to change languages, sources, shortcuts and the theme.
+3. Open **History** to revisit or save a lookup, or **Settings** to change languages, sources, shortcuts and the theme; inside Settings, `Ctrl+F` focuses the search field.
 
 Capture depends on the source app exposing text through accessibility; terminals, games and canvas-drawn text have no such tree, so the panel opens with the search field instead. An elevated app cannot be read unless CyberWords also runs elevated. See [How Do You Use CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use) for everyday examples and the full guide.
 
@@ -277,8 +278,10 @@ English and Spanish are maintained by the author. German, French, Italian and Br
 | `Ctrl` / `Alt` / `Shift` + click | Look up a word on click (off by default, Alt as the default modifier) |
 | `Alt+P` / `Alt+H` / `Alt+S` | Pin the panel, open history, open settings |
 | `Alt+B` / `Alt+W` | Back to search, close the panel |
+| `Alt+K` | Open the keyboard shortcuts sheet |
+| `Ctrl+F` | Focus the Settings search field (in Settings) |
 
-Both global shortcuts are configurable in Settings. If Windows refuses a combination because another application already holds it, the app keeps running, but that shortcut will not fire until you choose a different one. The `Alt` chords work while the panel has focus, and each header tooltip shows its own. See [Keyboard Shortcuts](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts) for the complete reference.
+Both global shortcuts are configurable in Settings. If Windows refuses a combination because another application already holds it, the app keeps running, but that shortcut will not fire until you choose a different one. The `Alt` chords work while the panel has focus, and each header tooltip shows its own. Press `Alt+K` for the searchable shortcuts sheet with every chord in one place, or see [Keyboard Shortcuts](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts) for the complete reference.
 
 ---
 
