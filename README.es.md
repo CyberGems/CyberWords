@@ -110,8 +110,9 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 - Fichas honestas: si falta la traducción lo dice y nombra los servicios que respondieron, y los problemas de un proveedor se agrupan en una línea por servicio.
 - Transcripción fonética y pronunciación, primero con Google Translate TTS y con las voces del sistema de Windows como respaldo sin conexión.
 - Campo de búsqueda para las palabras que no se pueden capturar de la app de origen.
+- Búsqueda en Ajustes que filtra todas las secciones en el sitio con `Ctrl+F`, y una hoja de atajos de teclado buscable que se abre con `Alt+K` o desde el menú **Ayuda**.
 - Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con 3 temas (CyberWords, Gris y Claro) más Sistema.
-- Diez tintes de acento (cian, azul, violeta, fucsia, rosa, rojo, coral, ámbar, verde y plata) en todos los temas, incluido Gris.
+- Diez tintes de acento (cian, azul, violeta, fucsia, rosa, rojo, coral, ámbar, verde y plata) en todos los temas, incluido Gris, elegidos desde tarjetas de tema que previsualizan cada aspecto con el tinte activo.
 - Guía de primer arranque en tres pasos para el idioma de interfaz, el tema, el tinte, los idiomas, los atajos y la captura con clic, reabrible desde Acerca de.
 
 ### Fuentes
@@ -172,11 +173,11 @@ Puedes verificar el archivo por tu cuenta: compara su SHA-256 con el de la versi
 
 ## 🧭 Cómo usar la app
 
-CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar. El clic izquierdo en el icono de la bandeja abre directamente el panel de búsqueda, y el clic derecho abre el menú dentro del panel con búsqueda, historial, ajustes, control de fijado y aviso de actualización.
+CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar. El clic izquierdo en el icono de la bandeja abre directamente el panel de búsqueda, y el clic derecho abre el menú dentro del panel con búsqueda, historial, ajustes, ayuda, control de fijado y aviso de actualización. El tooltip de la bandeja muestra el atajo de consulta, y el aviso de primer arranque para fijar el icono se abre en su propia ventana pasiva sin quitar el foco.
 
 1. Apunta a una palabra en la app que estás leyendo y pulsa `Alt+Shift+D` para abrir el panel junto al puntero.
 2. Escribe una palabra en el campo de búsqueda del panel cuando la captura no esté disponible, y elige allí el idioma de destino.
-3. Abre **Historial** para revisar o guardar una consulta, o **Ajustes** para cambiar idiomas, fuentes, atajos y tema.
+3. Abre **Historial** para revisar o guardar una consulta, o **Ajustes** para cambiar idiomas, fuentes, atajos y tema; dentro de Ajustes, `Ctrl+F` enfoca el campo de búsqueda.
 
 La captura depende de que la app de origen exponga texto mediante accesibilidad; los terminales, los juegos y el texto dibujado en canvas no tienen ese árbol, así que el panel se abre con el campo de búsqueda en su lugar. Una app elevada no se puede leer salvo que CyberWords también se ejecute elevado. Consulta [¿Cómo se usa CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use-es) para ver ejemplos cotidianos y la guía completa.
 
@@ -277,8 +278,10 @@ El inglés y el español los mantiene el autor. El alemán, el francés, el ital
 | `Ctrl` / `Alt` / `Shift` + clic | Buscar una palabra al hacer clic (desactivado por defecto, Alt como modificador por defecto) |
 | `Alt+P` / `Alt+H` / `Alt+S` | Fijar el panel, abrir el historial, abrir los ajustes |
 | `Alt+B` / `Alt+W` | Volver a la búsqueda, cerrar el panel |
+| `Alt+K` | Abrir la hoja de atajos de teclado |
+| `Ctrl+F` | Enfocar el buscador de Ajustes (en Ajustes) |
 
-Los dos atajos globales se configuran en Ajustes. Si Windows rechaza una combinación porque otra aplicación ya la ocupa, la app sigue funcionando, pero ese atajo no se activará hasta que elijas otra. Los atajos con `Alt` funcionan mientras el panel tiene el foco, y cada tooltip de la cabecera muestra el suyo. Consulta [Atajos de teclado](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts-es) para la referencia completa.
+Los dos atajos globales se configuran en Ajustes. Si Windows rechaza una combinación porque otra aplicación ya la ocupa, la app sigue funcionando, pero ese atajo no se activará hasta que elijas otra. Los atajos con `Alt` funcionan mientras el panel tiene el foco, y cada tooltip de la cabecera muestra el suyo. Pulsa `Alt+K` para abrir la hoja de atajos buscable con todas las combinaciones en un solo sitio, o consulta [Atajos de teclado](https://github.com/CyberGems/CyberWords/wiki/Keyboard-Shortcuts-es) para la referencia completa.
 
 ---
 
