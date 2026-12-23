@@ -2,6 +2,28 @@
 
 All notable changes to CyberWords. English and Spanish entries cover the same changes.
 
+## [0.3.0] - 2026-12-23
+
+### 🇺🇸 English
+
+- Settings has a pinned search field that filters every section in place across labels, hints, options and section titles, focuses with `Ctrl+F`, shows a localized result count and empty state, and clears a query with `Escape` before leaving the view.
+- Added a searchable keyboard shortcuts sheet, opened with `Alt+K`, from the new header Help menu or from the tray's Help submenu, grouping global hotkeys and panel, search, settings and dialog shortcuts with full keyboard navigation.
+- Each theme is now a card that previews its real tokens, and every theme including Gray offers ten accent tints: cyan, blue, violet, pink, rose, red, coral, amber, green and silver. Coral replaces teal, and red uses its own fill and ink.
+- The tray pin tip opens in its own passive window without taking focus from the active app and closes from its own controls, and the tray tooltip shows the lookup shortcut after the app name.
+- The in-app brand mark adapts its palette to the selected theme and tint, and the app icon is synced with the official PNG across the installer, Tauri assets and frontend.
+- Every Settings section has a short description, section titles use sentence case with quieter uppercase kickers, field hints sit below the descriptions, and the profile label no longer uses forced uppercase.
+- Added a Content Security Policy that restricts what the interface can load, scoped the opener capability to the release page, and validated the release version before opening its URL.
+
+### 🇪🇸 Español
+
+- Ajustes tiene un campo de búsqueda fijado que filtra todas las secciones en el sitio por etiquetas, pistas, opciones y títulos de sección, se enfoca con `Ctrl+F`, muestra un recuento de resultados localizado y un estado vacío, y limpia la consulta con `Escape` antes de salir de la vista.
+- Añadimos una hoja de atajos de teclado buscable, que se abre con `Alt+K`, desde el nuevo menú Ayuda de la cabecera o desde el submenú Ayuda de la bandeja, con atajos globales y del panel, búsqueda, ajustes y diálogos agrupados y navegación completa por teclado.
+- Cada tema es ahora una tarjeta que previsualiza sus tokens reales, y todos los temas, incluido Gris, ofrecen diez tintes de acento: cian, azul, violeta, fucsia, rosa, rojo, coral, ámbar, verde y plata. Coral sustituye a verde azulado, y rojo usa un relleno y una tinta propios.
+- El aviso para fijar el icono en la bandeja se abre en su propia ventana pasiva sin quitar el foco a la aplicación activa y se cierra desde sus propios controles, y el tooltip de la bandeja muestra el atajo de consulta tras el nombre de la app.
+- La marca dentro de la app adapta su paleta al tema y al tinte seleccionados, y el icono de la app coincide con el PNG oficial en el instalador, los recursos de Tauri y el frontend.
+- Cada sección de Ajustes tiene una descripción breve, los títulos usan mayúscula inicial con antetítulos más discretos, las pistas quedan bajo las descripciones y la etiqueta de perfil ya no fuerza mayúsculas.
+- Añadimos una Política de Seguridad de Contenidos que restringe lo que puede cargar la interfaz, limitamos el permiso de apertura a la página de versiones y validamos la versión antes de abrir su URL.
+
 ## [0.2.3] - 2026-12-13
 
 ### 🇺🇸 English
