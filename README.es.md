@@ -115,6 +115,12 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 - Diez tintes de acento (cian, azul, violeta, fucsia, rosa, rojo, coral, ámbar, verde y plata) en todos los temas, incluido Gris, elegidos desde tarjetas de tema que previsualizan cada aspecto con el tinte activo.
 - Guía de primer arranque en tres pasos para el idioma de interfaz, el tema, el tinte, los idiomas, los atajos y la captura con clic, reabrible desde Acerca de.
 
+### Acerca de
+
+Abre **Acerca de** desde el menú **Ayuda** del panel, el submenú **Ayuda** del menú de bandeja o **Ajustes → Acerca de**. Muestra la marca adaptativa, la versión instalada, la licencia GPL-3.0-only y, en la edición portable, un distintivo de portable.
+
+La vista comprueba si hay actualizaciones, enlaza cinco aplicaciones destacadas de CyberGems, permite reabrir la guía de bienvenida y ofrece un pie con la web, la wiki, el repositorio, las incidencias, las versiones, la estrella en GitHub, la donación y la copia del diagnóstico. El diagnóstico incluye las versiones de la app y de Tauri, el motor WebView, la versión de Windows, el idioma, el tema y el estado de portable.
+
 ### Fuentes
 
 Todas son gratuitas y sin clave, así que la app funciona al instalarse. Google Translate, MyMemory, Datamuse y Wiktionary se pueden desactivar en Ajustes → Fuentes; Free Dictionary API sigue activa para definiciones en inglés.

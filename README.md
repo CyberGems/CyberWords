@@ -115,6 +115,12 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 - Ten accent tints (cyan, blue, violet, pink, rose, red, coral, amber, green and silver) across all themes, including Gray, chosen from theme cards that preview each face with the live tint.
 - A three-step first-run guide for the interface language, theme, tint, languages, shortcuts and click capture, reopenable from About.
 
+### About
+
+Open **About** from the panel's **Help** menu, the tray menu's **Help** submenu or **Settings → About**. It shows the adaptive brand, the installed version, the GPL-3.0-only license and, in the portable build, a portable badge.
+
+The view checks for updates, links five featured CyberGems apps, reopens the welcome guide and offers a footer with the website, wiki, repository, issues, releases, GitHub star, donate and copy diagnostics. Diagnostics report the app and Tauri versions, WebView engine, Windows version, locale, theme and portable status.
+
 ### Sources
 
 All of them are free and keyless, so the app works the moment it is installed. Google Translate, MyMemory, Datamuse and Wiktionary can be switched off in Settings → Sources; Free Dictionary API stays on for English definitions.
