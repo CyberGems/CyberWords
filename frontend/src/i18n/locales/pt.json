@@ -9,7 +9,15 @@
     "cancel": "Cancelar"
   },
   "help": {
-    "title": "Ajuda"
+    "title": "Ajuda",
+    "docs": "Documentação online",
+    "faq": "Perguntas frequentes",
+    "changelog": "Registro de alterações",
+    "reportIssue": "Relatar um problema",
+    "website": "Site oficial",
+    "donate": "Doar",
+    "checkUpdates": "Verificar atualizações...",
+    "about": "Sobre o CyberWords..."
   },
   "contextMenu": {
     "undo": "Desfazer",
@@ -171,7 +179,7 @@
     "dontShow": "Não mostrar de novo",
     "gotIt": "Entendi",
     "openSettings": "Abrir as configurações do Windows",
-    "pinAction": "Fixar ícone na barra de tarefas..."
+    "pinAction": "Manter visível na área de notificação..."
   },
   "onboarding": {
     "steps": {
@@ -291,7 +299,7 @@
     "issuesTooltip": "Questões e sugestões",
     "releasesTooltip": "Lançamentos e instaladores",
     "donateTooltip": "Doar para CyberGems",
-    "copyDiagnostics": "Copiar diagnóstico",
+    "copyDiagnostics": "Copiar informações de diagnóstico",
     "diagnosticsCopied": "Diagnóstico copiado",
     "copyFailed": "O diagnóstico não pôde ser copiado.",
     "linkFailed": "Não foi possível abrir o link.",

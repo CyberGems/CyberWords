@@ -1,6 +1,21 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { useTranslation } from 'react-i18next';
-import { BookOpen, HelpCircle, Info, Keyboard, Pin } from 'lucide-react';
+import {
+  BookOpen,
+  Bug,
+  ClipboardCopy,
+  Gem,
+  Heart,
+  HelpCircle,
+  Info,
+  Keyboard,
+  Pin,
+  RefreshCw,
+  ScrollText,
+  Star,
+} from 'lucide-react';
+import { openHelpLink, type HelpLinkTarget } from '../lib/helpLinks';
 import { TITLEBAR_HOTKEYS } from '../lib/hotkeys';
 import {
   isTabKey,
@@ -15,6 +30,21 @@ interface HelpMenuProps {
   onShowOnboarding: () => void;
   onShowTrayPin: () => void;
   onShowAbout: () => void;
+  onOpenUpdate: () => void;
+  onCopyDiagnostics: () => Promise<void>;
+}
+
+const DONATE_HEART = '#F43F5E';
+
+function MenuIcon({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className="flex h-4 w-4 shrink-0 items-center justify-center opacity-70"
+      aria-hidden="true"
+    >
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -29,6 +59,8 @@ export function HelpMenu({
   onShowOnboarding,
   onShowTrayPin,
   onShowAbout,
+  onOpenUpdate,
+  onCopyDiagnostics,
 }: HelpMenuProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -50,6 +82,18 @@ export function HelpMenu({
   const closeMenu = (restoreFocus = true) => {
     setOpen(false);
     if (restoreFocus) getTrigger()?.focus();
+  };
+
+  const choose = (action: () => void) => {
+    getTrigger()?.focus();
+    setOpen(false);
+    action();
+  };
+
+  const openLink = (target: HelpLinkTarget) => {
+    choose(() => {
+      void openHelpLink(target).catch(() => {});
+    });
   };
 
   useEffect(() => {
@@ -152,21 +196,26 @@ export function HelpMenu({
             type="button"
             role="menuitem"
             className="context-menu-item"
-            aria-keyshortcuts={TITLEBAR_HOTKEYS.shortcuts}
-            onClick={() => {
-              getTrigger()?.focus();
-              setOpen(false);
-              onOpenShortcuts();
-            }}
+            onClick={() => choose(() => onShowOnboarding())}
           >
-            <span
-              className="flex h-4 w-4 items-center justify-center opacity-70"
-              aria-hidden="true"
-            >
+            <MenuIcon>
+              <BookOpen size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('settings.showOnboarding')}</span>
+          </button>
+          <div className="context-menu-separator" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            aria-keyshortcuts={TITLEBAR_HOTKEYS.shortcuts}
+            onClick={() => choose(() => onOpenShortcuts())}
+          >
+            <MenuIcon>
               <Keyboard size={13} />
-            </span>
-            <span className="truncate">{t('shortcutsSheet.title')}</span>
-            <kbd className="shortcuts-key ml-auto" aria-hidden="true">
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('shortcutsSheet.title')}</span>
+            <kbd className="shortcuts-key ml-auto shrink-0" aria-hidden="true">
               {TITLEBAR_HOTKEYS.shortcuts}
             </kbd>
           </button>
@@ -174,56 +223,139 @@ export function HelpMenu({
             type="button"
             role="menuitem"
             className="context-menu-item"
-            onClick={() => {
-              getTrigger()?.focus();
-              setOpen(false);
-              onShowOnboarding();
-            }}
+            onClick={() => openLink('wiki')}
           >
-            <span
-              className="flex h-4 w-4 items-center justify-center opacity-70"
-              aria-hidden="true"
-            >
+            <MenuIcon>
               <BookOpen size={13} />
-            </span>
-            <span className="truncate">{t('settings.showOnboarding')}</span>
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('help.docs')}</span>
           </button>
           <button
             type="button"
             role="menuitem"
             className="context-menu-item"
-            onClick={() => {
-              getTrigger()?.focus();
-              setOpen(false);
-              onShowTrayPin();
-            }}
+            onClick={() => openLink('faq')}
           >
-            <span
-              className="flex h-4 w-4 items-center justify-center opacity-70"
-              aria-hidden="true"
-            >
-              <Pin size={13} />
-            </span>
-            <span className="truncate">{t('trayPin.pinAction')}</span>
+            <MenuIcon>
+              <HelpCircle size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('help.faq')}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => openLink('changelog')}
+          >
+            <MenuIcon>
+              <ScrollText size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('help.changelog')}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => openLink('issues')}
+          >
+            <MenuIcon>
+              <Bug size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('help.reportIssue')}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() =>
+              choose(() => {
+                void onCopyDiagnostics().catch(() => {});
+              })
+            }
+          >
+            <MenuIcon>
+              <ClipboardCopy size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('about.copyDiagnostics')}</span>
           </button>
           <div className="context-menu-separator" role="separator" />
           <button
             type="button"
             role="menuitem"
             className="context-menu-item"
-            onClick={() => {
-              getTrigger()?.focus();
-              setOpen(false);
-              onShowAbout();
-            }}
+            onClick={() =>
+              choose(() => {
+                void invoke('star_repository').catch(() => {});
+              })
+            }
           >
-            <span
-              className="flex h-4 w-4 items-center justify-center opacity-70"
-              aria-hidden="true"
-            >
+            <MenuIcon>
+              <Star size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('githubStar.idle')}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => openLink('website')}
+          >
+            <MenuIcon>
+              <Gem size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('help.website')}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => openLink('donate')}
+          >
+            <MenuIcon>
+              <Heart
+                size={13}
+                color={DONATE_HEART}
+                fill={DONATE_HEART}
+                stroke="none"
+                aria-hidden="true"
+              />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('help.donate')}</span>
+          </button>
+          <div className="context-menu-separator" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => choose(() => onShowTrayPin())}
+          >
+            <MenuIcon>
+              <Pin size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('trayPin.pinAction')}</span>
+          </button>
+          <div className="context-menu-separator" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => choose(() => onOpenUpdate())}
+          >
+            <MenuIcon>
+              <RefreshCw size={13} />
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('help.checkUpdates')}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => choose(() => onShowAbout())}
+          >
+            <MenuIcon>
               <Info size={13} />
-            </span>
-            <span className="truncate">{t('about.title')}</span>
+            </MenuIcon>
+            <span className="whitespace-nowrap">{t('help.about')}</span>
           </button>
         </div>
       )}

@@ -9,7 +9,15 @@
     "cancel": "Abbrechen"
   },
   "help": {
-    "title": "Hilfe"
+    "title": "Hilfe",
+    "docs": "Online-Dokumentation",
+    "faq": "Häufige Fragen",
+    "changelog": "Änderungsprotokoll",
+    "reportIssue": "Ein Problem melden",
+    "website": "Offizielle Website",
+    "donate": "Spenden",
+    "checkUpdates": "Nach Updates suchen...",
+    "about": "Über CyberWords..."
   },
   "contextMenu": {
     "undo": "Rückgängig",
@@ -170,7 +178,7 @@
     "dontShow": "Nicht mehr anzeigen",
     "gotIt": "Verstanden",
     "openSettings": "Windows-Einstellungen öffnen",
-    "pinAction": "Symbol an die Taskleiste anheften..."
+    "pinAction": "Im Infobereich sichtbar halten..."
   },
   "onboarding": {
     "steps": {
@@ -290,7 +298,7 @@
     "issuesTooltip": "Probleme und Vorschläge",
     "releasesTooltip": "Versionen und Installationsprogramme",
     "donateTooltip": "An CyberGems spenden",
-    "copyDiagnostics": "Diagnosedaten kopieren",
+    "copyDiagnostics": "Diagnoseinformationen kopieren",
     "diagnosticsCopied": "Diagnosedaten kopiert",
     "copyFailed": "Die Diagnosedaten konnten nicht kopiert werden.",
     "linkFailed": "Der Link konnte nicht geöffnet werden.",

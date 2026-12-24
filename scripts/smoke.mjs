@@ -1374,11 +1374,14 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   assert(aboutView.includes("invoke('open_about_link'"), 'About view does not route links through the Rust allowlist');
   assert(aboutView.includes("t('settings.license')"), 'About view does not show the GPL license');
   assert(aboutView.includes("'star_repository'"), 'About view star button is not wired');
-  assert(aboutView.includes("'is_portable_build'"), 'About view does not read the portable build flag');
+  const diagnostics = fs.readFileSync(path.join(root, 'frontend/src/lib/diagnostics.ts'), 'utf8');
+  assert(diagnostics.includes("'is_portable_build'"), 'Diagnostics do not read the portable build flag');
+  assert(aboutView.includes('copyDiagnosticInfo'), 'About view does not use the shared diagnostics helper');
+  assert(diagnostics.includes("invoke('copy_to_clipboard'"), 'Diagnostics do not copy through the clipboard command');
   assert(settingsView.includes('data-settings-search-unit="general.showOnboarding"'), 'General lacks the welcome guide row');
   assert(settingsView.includes('data-settings-search-unit="about.open"'), 'Settings About lacks the About view entry');
-  assert(helpMenu.includes("t('about.title')") && helpMenu.includes('onShowAbout()'), 'Help menu lacks the About entry');
-  assert(trayMenu.includes("t('about.title')") && trayMenu.includes('onShowAbout()'), 'Tray Help lacks the About entry');
+  assert(helpMenu.includes("t('help.about')") && helpMenu.includes('onShowAbout()'), 'Help menu lacks the About entry');
+  assert(trayMenu.includes("t('help.about')") && trayMenu.includes('onShowAbout()'), 'Tray Help lacks the About entry');
   assert(aboutRs.includes('pub fn open_about_link') && aboutRs.includes('pub fn is_portable_build'), 'Rust About commands are missing');
   assert(aboutRs.includes('pub fn resolve_link'), 'Rust About link allowlist is missing');
   const suiteManifest = JSON.parse(
@@ -1617,6 +1620,7 @@ check('releases land as drafts and the updater manifest waits for the published 
 });
 
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['scripts/check-tray-help.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-ownership.checks.mjs'], { stdio: 'inherit' });
 

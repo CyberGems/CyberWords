@@ -125,8 +125,8 @@ test('About view and welcome-guide placement stay wired', () => {
   const anchors = [
     ['About view mount', app, ['import { AboutView }', "view === 'about' &&", '<AboutView', "onOpenUpdate={() => setView('update')}"]],
     ['About back returns to the opener view', app, ["if (view === 'about') leaveAbout();", 'setAboutReturnView(returnTo)']],
-    ['Help menu About entry', helpMenu, ["t('about.title')", 'onShowAbout()']],
-    ['Tray Help About entry', trayMenuView, ["t('about.title')", 'onShowAbout()']],
+    ['Help menu About entry', helpMenu, ["t('help.about')", 'onShowAbout()']],
+    ['Tray Help About entry', trayMenuView, ["t('help.about')", 'onShowAbout()']],
     ['Settings About entry', settingsView, ['onShowAbout', 'data-settings-search-unit="about.open"']],
     ['Settings General welcome guide row', settingsView, ['data-settings-search-unit="general.showOnboarding"']],
     ['About view uses adaptive branding and allowlisted links', aboutView, [
@@ -135,7 +135,7 @@ test('About view and welcome-guide placement stay wired', () => {
       "invoke('open_about_link'",
       "'star_repository'",
       "'is_portable_build'",
-      "invoke('copy_to_clipboard'",
+      "copyDiagnosticInfo",
     ]],
     ['suite catalog derives from suite.json', suiteApps, [
       "from './suite.json'",
