@@ -11,7 +11,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { mergeBackendOwnedSettings } from '../frontend/src/lib/settingsOwnership.ts';
+import {
+  mergeBackendOwnedSettings,
+  toSettingsUpdate,
+} from '../frontend/src/lib/settingsOwnership.ts';
 
 function settings(overrides = {}) {
   return {
@@ -90,4 +93,20 @@ test('returns the same object when nothing backend-owned changed', () => {
     current,
     'an unchanged merge forced a new object'
   );
+});
+
+test('the save payload omits backend-owned fields', () => {
+  const update = toSettingsUpdate(
+    settings({
+      theme: 'light',
+      pinned: true,
+      skipped_update_version: '0.4.0',
+      has_seen_tray_pin_tip: true,
+    })
+  );
+
+  assert.equal(update.theme, 'light');
+  assert.equal('pinned' in update, false);
+  assert.equal('skipped_update_version' in update, false);
+  assert.equal('has_seen_tray_pin_tip' in update, false);
 });

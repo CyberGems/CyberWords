@@ -14,6 +14,17 @@ export type BackendOwnedSettings = Pick<
   'pinned' | 'skipped_update_version' | 'has_seen_tray_pin_tip'
 >;
 
+/** The fields the Settings view sends; backend-owned ones are omitted. */
+export type SettingsUpdate = Omit<Settings, keyof BackendOwnedSettings>;
+
+export function toSettingsUpdate(settings: Settings): SettingsUpdate {
+  const update: Partial<Settings> = { ...settings };
+  delete update.pinned;
+  delete update.skipped_update_version;
+  delete update.has_seen_tray_pin_tip;
+  return update as SettingsUpdate;
+}
+
 export function mergeBackendOwnedSettings(
   current: Settings,
   incoming: BackendOwnedSettings

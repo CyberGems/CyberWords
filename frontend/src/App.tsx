@@ -18,7 +18,7 @@ import {
 import { useTheme } from './hooks/useTheme';
 import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
 import { createLookupTickets } from './lib/lookupTickets';
-import { mergeBackendOwnedSettings } from './lib/settingsOwnership';
+import { mergeBackendOwnedSettings, toSettingsUpdate } from './lib/settingsOwnership';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { AboutView } from './components/AboutView';
 import { BrandIcon, BrandWordmark } from './components/BrandIcon';
@@ -78,6 +78,7 @@ const DEFAULT_SETTINGS: Settings = {
 export default function App() {
   const { t, i18n } = useTranslation();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [view, setView] = useState<PanelView>('search');
   const [query, setQuery] = useState('');
   const [entry, setEntry] = useState<WordEntry | null>(null);
@@ -123,7 +124,8 @@ export default function App() {
           setView('onboarding');
         }
       })
-      .catch(() => setSettings(DEFAULT_SETTINGS));
+      .catch(() => setSettings(DEFAULT_SETTINGS))
+      .finally(() => setSettingsLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -135,7 +137,9 @@ export default function App() {
   const persistSettings = useCallback(async (next: Settings) => {
     setSettings(next);
     try {
-      const saved = await invoke<Settings>('save_settings', { settings: next });
+      const saved = await invoke<Settings>('save_settings', {
+        settings: toSettingsUpdate(next),
+      });
       // The backend owns a few fields (pin, skipped update, tray-pin tip)
       // and returns the canonical copy after merging incoming changes.
       setSettings((current) => mergeBackendOwnedSettings(current, saved));
@@ -252,9 +256,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Wait for the stored settings before acting on startup queues: an
+    // onboarding shown from the defaults would persist the wrong values on the
+    // first interaction, and a pending capture would use the default target.
+    if (!settingsLoaded) return;
     void drainPendingCapture();
     void drainPendingOnboarding();
-  }, [drainPendingCapture, drainPendingOnboarding]);
+  }, [settingsLoaded, drainPendingCapture, drainPendingOnboarding]);
 
   useEffect(() => {
     const unlistenFail = listen('capture-failed', () => {
@@ -761,7 +769,7 @@ export default function App() {
         />
       )}
 
-      {view === 'onboarding' && (
+      {view === 'onboarding' && settingsLoaded && (
         <OnboardingView
           settings={settings}
           effectiveTheme={effectiveTheme}

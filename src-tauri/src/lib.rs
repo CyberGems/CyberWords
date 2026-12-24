@@ -68,14 +68,116 @@ impl AppState {
     }
 }
 
-/// Fields that Rust commands own. The renderer mirrors them so the UI can show
-/// them, but it never edits them directly: a stale copy arriving in a full
-/// `save_settings` payload must not undo a pin toggle, a skipped update or the
-/// tray-pin acknowledgement the backend already persisted.
-fn preserve_backend_owned_settings(incoming: &mut Settings, current: &Settings) {
-    incoming.pinned = current.pinned;
-    incoming.skipped_update_version = current.skipped_update_version.clone();
-    incoming.has_seen_tray_pin_tip = current.has_seen_tray_pin_tip;
+/// Partial update sent by the panel's Settings view.
+///
+/// Fields the renderer does not own (the pin, skipped update and tray-pin
+/// acknowledgement) are omitted from the payload, so a stale local copy can
+/// never overwrite a value a Rust command already persisted. Tests and tooling
+/// may still send those fields explicitly, and they are applied when present.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default)]
+struct SettingsUpdate {
+    ui_language: Option<String>,
+    target_language: Option<String>,
+    source_language: Option<String>,
+    theme: Option<String>,
+    accent_tint: Option<String>,
+    lookup_shortcut: Option<String>,
+    search_shortcut: Option<String>,
+    shift_click_enabled: Option<bool>,
+    shift_click_modifier: Option<String>,
+    shift_click_button: Option<String>,
+    use_google_translate: Option<bool>,
+    use_mymemory: Option<bool>,
+    use_datamuse: Option<bool>,
+    use_wiktionary: Option<bool>,
+    mymemory_email: Option<String>,
+    pin_by_default: Option<bool>,
+    copy_on_click: Option<bool>,
+    history_limit: Option<i64>,
+    auto_check_updates: Option<bool>,
+    skipped_update_version: Option<String>,
+    has_seen_tray_pin_tip: Option<bool>,
+    onboarding_done: Option<bool>,
+    hide_on_blur: Option<bool>,
+    pinned: Option<bool>,
+}
+
+impl SettingsUpdate {
+    fn apply(self, settings: &mut Settings) {
+        if let Some(value) = self.ui_language {
+            settings.ui_language = value;
+        }
+        if let Some(value) = self.target_language {
+            settings.target_language = value;
+        }
+        if let Some(value) = self.source_language {
+            settings.source_language = value;
+        }
+        if let Some(value) = self.theme {
+            settings.theme = value;
+        }
+        if let Some(value) = self.accent_tint {
+            settings.accent_tint = value;
+        }
+        if let Some(value) = self.lookup_shortcut {
+            settings.lookup_shortcut = value;
+        }
+        if let Some(value) = self.search_shortcut {
+            settings.search_shortcut = value;
+        }
+        if let Some(value) = self.shift_click_enabled {
+            settings.shift_click_enabled = value;
+        }
+        if let Some(value) = self.shift_click_modifier {
+            settings.shift_click_modifier = value;
+        }
+        if let Some(value) = self.shift_click_button {
+            settings.shift_click_button = value;
+        }
+        if let Some(value) = self.use_google_translate {
+            settings.use_google_translate = value;
+        }
+        if let Some(value) = self.use_mymemory {
+            settings.use_mymemory = value;
+        }
+        if let Some(value) = self.use_datamuse {
+            settings.use_datamuse = value;
+        }
+        if let Some(value) = self.use_wiktionary {
+            settings.use_wiktionary = value;
+        }
+        if let Some(value) = self.mymemory_email {
+            settings.mymemory_email = value;
+        }
+        if let Some(value) = self.pin_by_default {
+            settings.pin_by_default = value;
+        }
+        if let Some(value) = self.copy_on_click {
+            settings.copy_on_click = value;
+        }
+        if let Some(value) = self.history_limit {
+            settings.history_limit = value;
+        }
+        if let Some(value) = self.auto_check_updates {
+            settings.auto_check_updates = value;
+        }
+        if let Some(value) = self.skipped_update_version {
+            settings.skipped_update_version = value;
+        }
+        if let Some(value) = self.has_seen_tray_pin_tip {
+            settings.has_seen_tray_pin_tip = value;
+        }
+        if let Some(value) = self.onboarding_done {
+            settings.onboarding_done = value;
+        }
+        if let Some(value) = self.hide_on_blur {
+            settings.hide_on_blur = value;
+        }
+        if let Some(value) = self.pinned {
+            settings.pinned = Some(value);
+        }
+    }
 }
 
 const MAIN_WINDOW: &str = "main";
@@ -111,15 +213,16 @@ async fn get_settings(state: tauri::State<'_, AppState>) -> Result<Settings> {
 async fn save_settings(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
-    mut settings: Settings,
+    settings: SettingsUpdate,
 ) -> Result<Settings> {
-    let previous = {
+    let (previous, settings) = {
         let mut guard = state.settings.lock();
-        preserve_backend_owned_settings(&mut settings, &guard);
         let previous = guard.clone();
-        state.db.save_settings(&settings)?;
-        *guard = settings.clone();
-        previous
+        let mut next = previous.clone();
+        settings.apply(&mut next);
+        state.db.save_settings(&next)?;
+        *guard = next.clone();
+        (previous, next)
     };
     // Re-register shortcuts only when they actually changed; doing it on
     // every save would briefly drop the user's key while typing in Settings.
@@ -1132,6 +1235,16 @@ pub fn run_app() {
                 tray_menu_opened_at: parking_lot::Mutex::new(None),
             });
 
+            // Tauri creates the configured windows before this hook runs, so a
+            // webview invoking `get_settings` on mount could beat `.manage()`
+            // and fail with "state not managed". The windows are marked
+            // `create: false` in tauri.conf.json and built here, after the
+            // shared state exists.
+            let window_configs = app.config().app.windows.clone();
+            for config in window_configs {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
+            }
+
             shortcuts::register_all(app.handle(), &settings);
 
             // Hide the panel when it loses focus, the same rule CyberPaste uses:
@@ -1307,7 +1420,7 @@ pub fn run_app() {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_tray_tooltip, languages, preserve_backend_owned_settings};
+    use super::{format_tray_tooltip, languages, SettingsUpdate};
     use crate::database::Settings;
 
     /// A language that reached the picker but not the generated list would
@@ -1364,32 +1477,51 @@ mod tests {
         assert!(long.ends_with('…'), "long tooltip must end with an ellipsis: {long}");
     }
 
-    /// A renderer's full-object save can carry stale mirrors of the fields
-    /// Rust commands own. Those fields must keep the backend's value while the
-    /// settings the renderer actually edits still change.
+    /// A partial patch from Settings leaves the fields Rust commands own
+    /// untouched, so a stale copy of them cannot be sent back at all.
     #[test]
-    fn a_stale_renderer_save_cannot_undo_backend_owned_fields() {
-        let current = Settings {
+    fn a_partial_settings_update_keeps_backend_owned_fields() {
+        let mut settings = Settings {
             pinned: Some(true),
             skipped_update_version: "0.4.0".into(),
             has_seen_tray_pin_tip: true,
             theme: "gray".into(),
             ..Default::default()
         };
-        let mut incoming = Settings {
-            pinned: Some(false),
-            skipped_update_version: String::new(),
-            has_seen_tray_pin_tip: false,
-            theme: "light".into(),
+        let update: SettingsUpdate = serde_json::from_value(serde_json::json!({
+            "theme": "light",
+            "onboarding_done": false
+        }))
+        .unwrap();
+
+        update.apply(&mut settings);
+
+        assert_eq!(settings.theme, "light");
+        assert!(!settings.onboarding_done);
+        assert_eq!(settings.pinned, Some(true));
+        assert_eq!(settings.skipped_update_version, "0.4.0");
+        assert!(settings.has_seen_tray_pin_tip);
+    }
+
+    /// Tooling and tests may still send a backend-owned field explicitly; a
+    /// full object from the E2E harness seeds those values through this path.
+    #[test]
+    fn an_explicit_backend_owned_field_in_the_update_is_applied() {
+        let mut settings = Settings {
+            has_seen_tray_pin_tip: true,
+            skipped_update_version: "0.4.0".into(),
             ..Default::default()
         };
+        let update: SettingsUpdate = serde_json::from_value(serde_json::json!({
+            "has_seen_tray_pin_tip": false,
+            "skipped_update_version": ""
+        }))
+        .unwrap();
 
-        preserve_backend_owned_settings(&mut incoming, &current);
+        update.apply(&mut settings);
 
-        assert_eq!(incoming.pinned, Some(true));
-        assert_eq!(incoming.skipped_update_version, "0.4.0");
-        assert!(incoming.has_seen_tray_pin_tip);
-        assert_eq!(incoming.theme, "light");
+        assert!(!settings.has_seen_tray_pin_tip);
+        assert!(settings.skipped_update_version.is_empty());
     }
 }
 

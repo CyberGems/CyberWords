@@ -1381,7 +1381,7 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   assert(trayMenu.includes("t('about.title')") && trayMenu.includes('onShowAbout()'), 'Tray Help lacks the About entry');
   assert(aboutRs.includes('pub fn open_about_link') && aboutRs.includes('pub fn is_portable_build'), 'Rust About commands are missing');
   assert(aboutRs.includes('pub fn resolve_link'), 'Rust About link allowlist is missing');
-  const slugs = [...suiteData.matchAll(/slug:\s*'([^']+)'/g)].map((match) => match[1]);
+  const slugs = [...suiteData.matchAll(/slug:s*'([^']+)'/g)].map((match) => match[1]);
   assert(slugs.length === 10, `expected 10 suite apps, found ${slugs.length}`);
   for (const slug of slugs) {
     assert(aboutRs.includes(`"app:${slug}"`), `Rust link allowlist is missing app:${slug}`);
@@ -1466,9 +1466,9 @@ check('backend-owned settings survive a stale renderer save and sync back', () =
   const updater = fs.readFileSync(path.join(root, 'src-tauri/src/updater.rs'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
   assert(
-    /fn preserve_backend_owned_settings\(/.test(lib) &&
-      lib.includes('preserve_backend_owned_settings(&mut settings, &guard);'),
-    'save_settings no longer preserves the fields Rust commands own',
+    /struct SettingsUpdate[\s\S]{0,4000}fn apply\(/.test(lib) &&
+      /fn save_settings[\s\S]{0,600}settings\.apply\(&mut next\);/.test(lib),
+    'save_settings no longer merges a partial settings update',
   );
   assert(
     /fn set_panel_pinned[\s\S]{0,1200}settings-changed/.test(lib),
@@ -1480,8 +1480,9 @@ check('backend-owned settings survive a stale renderer save and sync back', () =
   );
   assert(
     app.includes("listen<Settings>('settings-changed'") &&
-      app.includes('mergeBackendOwnedSettings'),
-    'the panel does not merge backend-owned settings from the settings-changed event',
+      app.includes('mergeBackendOwnedSettings') &&
+      app.includes('toSettingsUpdate(next)'),
+    'the panel does not send a partial update or merge backend-owned settings',
   );
 });
 
@@ -1497,6 +1498,28 @@ check('only complete lookups are cached', () => {
   assert(
     /if cacheable\(&entry\) \{\s*let _ = self\.db\.cache_put/.test(lookup),
     'the finish path still caches every answered lookup unconditionally',
+  );
+});
+
+// -- window creation waits for shared state -----------------------------
+// Tauri creates configured windows before the setup hook. Those windows can
+// invoke `get_settings` before `.manage(AppState)` and fail with "state not
+// managed", dropping the stored settings on startup.
+check('configured windows are built only after the shared state exists', () => {
+  const config = JSON.parse(
+    fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'),
+  );
+  assert(
+    config.app.windows.length > 0 &&
+      config.app.windows.every((window) => window.create === false),
+    'tauri.conf.json still lets Tauri create a window before setup manages AppState',
+  );
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const managed = lib.indexOf('app.manage(AppState');
+  const created = lib.indexOf('WebviewWindowBuilder::from_config');
+  assert(
+    managed !== -1 && created !== -1 && managed < created,
+    'setup builds a window before AppState is managed',
   );
 });
 
