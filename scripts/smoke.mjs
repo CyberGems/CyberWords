@@ -1412,7 +1412,7 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   );
   assert(aboutIcons.destinations?.includes('frontend/public/suite'), 'about-icons.json has no frontend suite destination');
   assert(
-    aboutIcons.catalogs?.some((catalog) => catalog.path === 'frontend/src/data/suiteApps.ts'),
+    aboutIcons.catalogs?.some((catalog) => catalog.path === 'frontend/src/data/suite.json'),
     'about-icons.json does not read the suite catalog'
   );
   const trayMenuSource = fs.readFileSync(
