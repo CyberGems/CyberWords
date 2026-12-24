@@ -218,7 +218,11 @@
     "updateAvailable": "Update to v{{version}}",
     "checkUpdates": "Check for updates…",
     "quit": "Quit CyberWords",
-    "close": "Close menu"
+    "close": "Close menu",
+    "suite": {
+      "title": "More from CyberGems",
+      "website": "CyberGems website"
+    }
   },
   "shortcutsSheet": {
     "title": "Keyboard shortcuts",

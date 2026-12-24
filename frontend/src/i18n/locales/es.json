@@ -219,7 +219,11 @@
     "updateAvailable": "Actualizar a la v{{version}}",
     "checkUpdates": "Buscar actualizaciones…",
     "quit": "Salir de CyberWords",
-    "close": "Cerrar el menú"
+    "close": "Cerrar el menú",
+    "suite": {
+      "title": "Más de CyberGems",
+      "website": "Sitio web de CyberGems"
+    }
   },
   "shortcutsSheet": {
     "title": "Atajos de teclado",

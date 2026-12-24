@@ -219,7 +219,11 @@
     "updateAvailable": "Aggiorna alla v{{version}}",
     "checkUpdates": "Cerca aggiornamenti…",
     "quit": "Esci da CyberWords",
-    "close": "Chiudi il menu"
+    "close": "Chiudi il menu",
+    "suite": {
+      "title": "Altro da CyberGems",
+      "website": "Sito web di CyberGems"
+    }
   },
   "shortcutsSheet": {
     "title": "Scorciatoie da tastiera",

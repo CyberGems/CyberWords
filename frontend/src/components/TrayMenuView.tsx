@@ -18,11 +18,13 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  Globe,
   X,
 } from 'lucide-react';
 
 import type { TrayMenuState } from '../types';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
+import { SUITE_APPS } from '../data/suiteApps';
 import { Tooltip } from './Tooltip';
 
 interface TrayMenuViewProps {
@@ -70,6 +72,7 @@ export function TrayMenuView({
 }: TrayMenuViewProps) {
   const { t } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [suiteOpen, setSuiteOpen] = useState(false);
   const [state, setState] = useState<TrayMenuState | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const lastHeightRef = useRef(0);
@@ -272,6 +275,61 @@ export function TrayMenuView({
 
       <div className="divider" />
 
+      <MenuRow
+        icon={
+          <img src="/cybergems-logo.png" alt="" className="h-[14px] w-[14px]" draggable={false} />
+        }
+        label={t('trayMenu.suite.title')}
+        active={suiteOpen}
+        expanded={suiteOpen}
+        hasPopup
+        onClick={() => setSuiteOpen((open) => !open)}
+      />
+      {suiteOpen && (
+        <div role="menu" aria-label={t('trayMenu.suite.title')} className="tray-menu-submenu">
+          <div className="flex items-center gap-2 px-2 pb-1 pt-1">
+            <img
+              src="/cybergems-logo.png"
+              alt=""
+              className="h-[15px] w-[15px] shrink-0"
+              draggable={false}
+            />
+            <span className="truncate text-[12px] font-bold text-muted-foreground">
+              {t('trayMenu.suite.title')}
+            </span>
+          </div>
+          {SUITE_APPS.map((app) => (
+            <MenuRow
+              key={app.slug}
+              icon={
+                <img
+                  src={app.icon}
+                  alt=""
+                  className="h-[15px] w-[15px] shrink-0"
+                  draggable={false}
+                />
+              }
+              label={app.name}
+              description={t(`suiteAppShort.${app.slug}`)}
+              onClick={run(() => {
+                setSuiteOpen(false);
+                void invoke('open_about_link', { target: `app:${app.slug}` }).catch(() => {});
+              })}
+            />
+          ))}
+          <MenuRow
+            icon={<Globe size={14} />}
+            label={t('trayMenu.suite.website')}
+            onClick={run(() => {
+              setSuiteOpen(false);
+              void invoke('open_about_link', { target: 'website' }).catch(() => {});
+            })}
+          />
+        </div>
+      )}
+
+      <div className="divider" />
+
       <MenuRow icon={<X size={14} />} label={t('trayMenu.close')} onClick={run(onClose)} />
       <MenuRow
         icon={<Power size={14} />}
@@ -319,12 +377,14 @@ function MenuRow({
           <span className="truncate text-[12px] text-muted-foreground">{description}</span>
         )}
       </span>
-      <ChevronRight
-        size={12}
-        className={
-          expanded ? 'shrink-0 rotate-90 text-muted-foreground' : 'shrink-0 text-muted-foreground'
-        }
-      />
+      {hasPopup && (
+        <ChevronRight
+          size={12}
+          className={
+            expanded ? 'shrink-0 rotate-90 text-muted-foreground' : 'shrink-0 text-muted-foreground'
+          }
+        />
+      )}
     </button>
   );
 }
