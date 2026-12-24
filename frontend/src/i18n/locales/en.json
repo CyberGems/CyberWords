@@ -9,7 +9,15 @@
     "cancel": "Cancel"
   },
   "help": {
-    "title": "Help"
+    "title": "Help",
+    "docs": "Online documentation",
+    "faq": "FAQ",
+    "changelog": "Changelog",
+    "reportIssue": "Report an issue",
+    "website": "Official website",
+    "donate": "Donate",
+    "checkUpdates": "Check for updates...",
+    "about": "About CyberWords..."
   },
   "contextMenu": {
     "undo": "Undo",
@@ -170,7 +178,7 @@
     "dontShow": "Don't show again",
     "gotIt": "Got it",
     "openSettings": "Open Windows Settings",
-    "pinAction": "Pin icon to taskbar..."
+    "pinAction": "Keep visible in tray..."
   },
   "onboarding": {
     "steps": {
@@ -290,7 +298,7 @@
     "issuesTooltip": "Issues and suggestions",
     "releasesTooltip": "Releases and installers",
     "donateTooltip": "Donate to CyberGems",
-    "copyDiagnostics": "Copy diagnostics",
+    "copyDiagnostics": "Copy diagnostic info",
     "diagnosticsCopied": "Diagnostics copied",
     "copyFailed": "The diagnostics could not be copied.",
     "linkFailed": "The link could not be opened.",

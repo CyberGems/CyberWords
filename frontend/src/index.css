@@ -532,7 +532,8 @@
   /* The header's Help menu reuses the context-menu item styling; only its
      anchored card lives here. Every colour comes from a theme token. */
   .help-menu {
-    @apply absolute right-0 top-full z-[120] mt-1 min-w-[210px] overflow-hidden rounded-xl border p-1;
+    @apply absolute right-0 top-full z-[120] mt-1 w-max min-w-[210px] overflow-y-auto overflow-x-hidden rounded-xl border p-1;
+    max-height: calc(100vh - 3rem);
     background-color: hsl(var(--popover));
     border-color: hsl(var(--border));
     box-shadow: var(--surface-shadow);

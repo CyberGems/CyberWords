@@ -552,7 +552,7 @@ async function main() {
     );
     await session.waitFor("!!document.querySelector('.help-menu[role=menu]')");
     assert(
-      await session.evaluate(clickButton('Pin icon to taskbar...')),
+      await session.evaluate(clickButton('Keep visible in tray...')),
       'the tray pin Help menu item was not found',
     );
     await waitFor(() => tipVisible(session), 'the manual tray pin tip window to become visible', 15000);

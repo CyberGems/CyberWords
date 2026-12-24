@@ -19,6 +19,7 @@ import { useTheme } from './hooks/useTheme';
 import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
 import { createLookupTickets } from './lib/lookupTickets';
 import { mergeBackendOwnedSettings, toSettingsUpdate } from './lib/settingsOwnership';
+import { copyDiagnosticInfo } from './lib/diagnostics';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { AboutView } from './components/AboutView';
 import { BrandIcon, BrandWordmark } from './components/BrandIcon';
@@ -106,6 +107,10 @@ export default function App() {
   const leaveAbout = useCallback(() => {
     setView(aboutReturnView);
   }, [aboutReturnView]);
+  const copyDiagnostics = useCallback(async () => {
+    const locale = i18n.resolvedLanguage || i18n.language || settings.ui_language;
+    await copyDiagnosticInfo(settings, t, locale);
+  }, [i18n.language, i18n.resolvedLanguage, settings, t]);
   // The event subscription below must always call the latest lookup closure;
   // capturing it directly would keep the first render's target language.
   const lookupRef = useRef<(word: string) => Promise<void>>(async () => {});
@@ -593,6 +598,8 @@ export default function App() {
                   onOpenShortcuts={openShortcuts}
                   onShowOnboarding={replayOnboarding}
                   onShowTrayPin={showTrayPinTip}
+                  onOpenUpdate={() => setView('update')}
+                  onCopyDiagnostics={copyDiagnostics}
                   onShowAbout={() => {
                     if (view === 'about') return;
                     openAbout(
@@ -755,6 +762,7 @@ export default function App() {
             openAbout('search');
             void invoke('close_tray_menu', { hide: false }).catch(() => {});
           }}
+          onCopyDiagnostics={copyDiagnostics}
           onShowOnboarding={() => {
             replayOnboarding();
             void invoke('close_tray_menu', { hide: false }).catch(() => {});

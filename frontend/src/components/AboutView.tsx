@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { getTauriVersion, getVersion } from '@tauri-apps/api/app';
+import { getVersion } from '@tauri-apps/api/app';
 import {
   BookOpen,
   Bug,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import { SUITE_APPS } from '../data/suiteApps';
+import { copyDiagnosticInfo } from '../lib/diagnostics';
 import type { Settings } from '../types';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
 import { Tooltip } from './Tooltip';
@@ -39,17 +40,6 @@ interface UpdateStatusPayload {
 }
 
 const DONATE_HEART = '#F43F5E';
-
-/** Splits the user agent into the two facts the suite diagnostics report. */
-function webViewFacts(): { os: string; chrome: string } {
-  const ua = navigator.userAgent;
-  const windows = /Windows NT ([\d.]+)/.exec(ua)?.[1];
-  const chrome = /Chrome\/([\d.]+)/.exec(ua)?.[1];
-  return {
-    os: windows ? `Windows NT ${windows}` : navigator.platform || 'Windows',
-    chrome: chrome || '—',
-  };
-}
 
 /**
  * The dedicated About view. It follows the suite pattern: adaptive brand,
@@ -147,27 +137,8 @@ export function AboutView({ settings, onShowOnboarding, onOpenUpdate }: AboutVie
 
   const copyDiagnostics = useCallback(async () => {
     try {
-      const [version, tauriVersion] = await Promise.all([
-        getVersion().catch(() => appVersion || '—'),
-        getTauriVersion().catch(() => '—'),
-      ]);
-      const { os, chrome } = webViewFacts();
       const locale = i18n.resolvedLanguage || i18n.language || settings.ui_language;
-      const lines = [
-        t('about.diagnostics.app', { version: version || '—' }),
-        t('about.diagnostics.tauri', { version: tauriVersion || '—' }),
-        t('about.diagnostics.webview', { version: chrome }),
-        t('about.diagnostics.os', { os }),
-        t('about.diagnostics.locale', { locale }),
-        t('about.diagnostics.theme', {
-          theme: t(`settings.themes.${settings.theme}`),
-          tint: t(`settings.tints.${settings.accent_tint}`),
-        }),
-        t('about.diagnostics.portable', {
-          value: isPortable ? t('about.diagnostics.yes') : t('about.diagnostics.no'),
-        }),
-      ];
-      await invoke('copy_to_clipboard', { text: lines.join('\n') });
+      await copyDiagnosticInfo(settings, t, locale);
       setCopied(true);
       if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
       copiedTimer.current = window.setTimeout(() => {
@@ -178,7 +149,7 @@ export function AboutView({ settings, onShowOnboarding, onOpenUpdate }: AboutVie
     } catch {
       showNotice(t('about.copyFailed'));
     }
-  }, [appVersion, i18n.language, i18n.resolvedLanguage, isPortable, settings, showNotice, t]);
+  }, [i18n.language, i18n.resolvedLanguage, settings, showNotice, t]);
 
   const statusText = (() => {
     switch (checkState) {
