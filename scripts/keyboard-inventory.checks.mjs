@@ -121,6 +121,7 @@ test('keyboard shortcuts sheet wiring stays pinned', () => {
 test('About view and welcome-guide placement stay wired', () => {
   const aboutView = read('frontend/src/components/AboutView.tsx');
   const suiteApps = read('frontend/src/data/suiteApps.ts');
+  const suiteManifest = JSON.parse(read('frontend/src/data/suite.json'));
   const anchors = [
     ['About view mount', app, ['import { AboutView }', "view === 'about' &&", '<AboutView', "onOpenUpdate={() => setView('update')}"]],
     ['About back returns to the opener view', app, ["if (view === 'about') leaveAbout();", 'setAboutReturnView(returnTo)']],
@@ -136,19 +137,27 @@ test('About view and welcome-guide placement stay wired', () => {
       "'is_portable_build'",
       "invoke('copy_to_clipboard'",
     ]],
-    ['suite catalog keeps the published apps', suiteApps, [
-      "slug: 'cyberclock'",
-      "slug: 'cyberfeeds'",
-      "slug: 'cyberlauncher'",
-      "slug: 'cybermanager'",
-      "slug: 'cybernotes'",
-      "slug: 'cyberpaste'",
-      "slug: 'cybersnap'",
-      "slug: 'cybertray'",
-      "slug: 'cyberviewer'",
-      "slug: 'cyberwall'",
+    ['suite catalog derives from suite.json', suiteApps, [
+      "from './suite.json'",
+      'suiteManifest.apps',
+      'icon: `/suite/${app.slug}.png`',
     ]],
   ];
+  for (const app of suiteManifest.apps) {
+    assert.ok(
+      typeof app.slug === 'string' && app.slug.startsWith('cyber'),
+      `suite.json app missing a slug: ${JSON.stringify(app)}`
+    );
+  }
+  assert.equal(
+    suiteManifest.apps.length,
+    10,
+    `suite.json should list 10 apps, found ${suiteManifest.apps.length}`
+  );
+  assert.ok(
+    !suiteManifest.apps.some((app) => app.slug === 'cyberwords'),
+    'suite.json must not list CyberWords itself'
+  );
   for (const [label, source, needles] of anchors) {
     for (const needle of needles) {
       assert.ok(source.includes(needle), `${label} missing anchor "${needle}"`);

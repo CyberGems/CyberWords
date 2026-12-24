@@ -72,6 +72,7 @@ const DEFAULT_SETTINGS: Settings = {
   has_seen_tray_pin_tip: false,
   onboarding_done: true,
   hide_on_blur: true,
+  show_suite_recommendations: true,
   pinned: null,
 };
 

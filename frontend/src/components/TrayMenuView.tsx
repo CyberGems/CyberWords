@@ -18,7 +18,8 @@ import {
   RefreshCw,
   Search,
   Settings2,
-  Globe,
+  ArrowRight,
+  Diamond,
   X,
 } from 'lucide-react';
 
@@ -89,6 +90,7 @@ export function TrayMenuView({
             version,
             update_version: null,
             pinned,
+            show_suite_recommendations: true,
           });
         } catch {
           setState(null);
@@ -288,57 +290,71 @@ export function TrayMenuView({
 
       <div className="divider" />
 
-      <MenuRow
-        icon={
-          <img src="/cybergems-logo.png" alt="" className="h-[14px] w-[14px]" draggable={false} />
-        }
-        label={t('trayMenu.suite.title')}
-        active={suiteOpen}
-        expanded={suiteOpen}
-        hasPopup
-        onClick={() => setSuiteOpen((open) => !open)}
-      />
-      {suiteOpen && (
-        <div role="menu" aria-label={t('trayMenu.suite.title')} className="tray-menu-submenu">
-          <div className="flex items-center gap-2 px-2 pb-1 pt-1">
-            <img
-              src="/cybergems-logo.png"
-              alt=""
-              className="h-[15px] w-[15px] shrink-0"
-              draggable={false}
-            />
-            <span className="truncate text-[12px] font-bold text-muted-foreground">
-              {t('trayMenu.suite.title')}
-            </span>
-          </div>
-          {SUITE_APPS.map((app) => (
-            <MenuRow
-              key={app.slug}
-              icon={
-                <img
-                  src={app.icon}
-                  alt=""
-                  className="h-[15px] w-[15px] shrink-0"
-                  draggable={false}
-                />
-              }
-              label={app.name}
-              description={t(`suiteAppShort.${app.slug}`)}
-              onClick={run(() => {
-                setSuiteOpen(false);
-                void invoke('open_about_link', { target: `app:${app.slug}` }).catch(() => {});
-              })}
-            />
-          ))}
+      {state?.show_suite_recommendations !== false && (
+        <>
           <MenuRow
-            icon={<Globe size={14} />}
-            label={t('trayMenu.suite.website')}
-            onClick={run(() => {
-              setSuiteOpen(false);
-              void invoke('open_about_link', { target: 'website' }).catch(() => {});
-            })}
+            icon={
+              <img
+                src="/cybergems-logo.png"
+                alt=""
+                className="h-[14px] w-[14px]"
+                draggable={false}
+              />
+            }
+            label={t('trayMenu.suite.title')}
+            active={suiteOpen}
+            expanded={suiteOpen}
+            hasPopup
+            onClick={() => setSuiteOpen((open) => !open)}
           />
-        </div>
+          {suiteOpen && (
+            <div role="menu" aria-label={t('trayMenu.suite.title')} className="tray-menu-submenu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={run(() => {
+                  setSuiteOpen(false);
+                  void invoke('open_about_link', { target: 'website' }).catch(() => {});
+                })}
+                aria-label={t('trayMenu.suite.title')}
+                className="tray-menu-row"
+              >
+                <span className="tray-menu-row-icon">
+                  <img
+                    src="/cybergems-logo.png"
+                    alt=""
+                    className="h-[15px] w-[15px] shrink-0"
+                    draggable={false}
+                  />
+                </span>
+                <span className="flex min-w-0 flex-1 items-baseline">
+                  <span className="truncate text-[13px] font-medium">CyberGems</span>
+                </span>
+              </button>
+              {SUITE_APPS.map((app) => (
+                <MenuRow
+                  key={app.slug}
+                  icon={<SuiteAppIcon src={app.icon} />}
+                  label={app.name}
+                  description={t(`suiteAppShort.${app.slug}`)}
+                  onClick={run(() => {
+                    setSuiteOpen(false);
+                    void invoke('open_about_link', { target: `app:${app.slug}` }).catch(() => {});
+                  })}
+                />
+              ))}
+              <div className="divider" />
+              <MenuRow
+                icon={<ArrowRight size={14} />}
+                label={t('trayMenu.suite.viewAll')}
+                onClick={run(() => {
+                  setSuiteOpen(false);
+                  void invoke('open_about_link', { target: 'apps' }).catch(() => {});
+                })}
+              />
+            </div>
+          )}
+        </>
       )}
 
       <div className="divider" />
@@ -351,6 +367,21 @@ export function TrayMenuView({
         onClick={run(() => void invoke('quit_app').catch(() => {}))}
       />
     </div>
+  );
+}
+
+/** A suite app icon; a missing PNG falls back to a diamond, like the reference flyout. */
+function SuiteAppIcon({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Diamond size={14} aria-hidden="true" />;
+  return (
+    <img
+      src={src}
+      alt=""
+      className="h-[15px] w-[15px] shrink-0"
+      draggable={false}
+      onError={() => setFailed(true)}
+    />
   );
 }
 

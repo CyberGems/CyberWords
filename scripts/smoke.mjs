@@ -1381,8 +1381,26 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   assert(trayMenu.includes("t('about.title')") && trayMenu.includes('onShowAbout()'), 'Tray Help lacks the About entry');
   assert(aboutRs.includes('pub fn open_about_link') && aboutRs.includes('pub fn is_portable_build'), 'Rust About commands are missing');
   assert(aboutRs.includes('pub fn resolve_link'), 'Rust About link allowlist is missing');
-  const slugs = [...suiteData.matchAll(/slug:\s*'([^']+)'/g)].map((match) => match[1]);
+  const suiteManifest = JSON.parse(
+    fs.readFileSync(path.join(root, 'frontend/src/data/suite.json'), 'utf8')
+  );
+  const manifestApps = suiteManifest.apps ?? [];
+  assert(
+    manifestApps.length === 10 && suiteManifest.count === manifestApps.length,
+    'suite.json does not declare its 10 apps consistently'
+  );
+  const slugs = manifestApps.map((app) => app.slug);
   assert(slugs.length === 10, `expected 10 suite apps, found ${slugs.length}`);
+  assert(
+    JSON.stringify(slugs) === JSON.stringify(manifestApps.map((app) => app.slug)),
+    'suiteApps.ts slugs drifted from suite.json'
+  );
+  for (const app of manifestApps) {
+    assert(
+      app.site === `https://cybergems.org/apps/${app.slug}/`,
+      `suite.json site for ${app.slug} is not its website card`
+    );
+  }
   for (const slug of slugs) {
     assert(aboutRs.includes(`"app:${slug}"`), `Rust link allowlist is missing app:${slug}`);
     const icon = path.join(root, 'frontend/public/suite', `${slug}.png`);
@@ -1396,6 +1414,25 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   assert(
     aboutIcons.catalogs?.some((catalog) => catalog.path === 'frontend/src/data/suiteApps.ts'),
     'about-icons.json does not read the suite catalog'
+  );
+  const trayMenuSource = fs.readFileSync(
+    path.join(root, 'frontend/src/components/TrayMenuView.tsx'),
+    'utf8'
+  );
+  const libSource = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  assert(
+    /show_suite_recommendations: state\.settings_snapshot\(\)\.show_suite_recommendations/.test(libSource),
+    'tray_menu_state does not surface show_suite_recommendations'
+  );
+  assert(
+    trayMenuSource.includes("state?.show_suite_recommendations !== false") &&
+      trayMenuSource.includes("target: 'apps'") &&
+      trayMenuSource.includes("target: 'website'"),
+    'tray menu does not gate the suite flyout or wire the brand header and view-all footer'
+  );
+  assert(
+    settingsView.includes('unit="about.showSuiteRecommendations"'),
+    'Settings lacks the showSuiteRecommendations toggle'
   );
   for (const excluded of aboutIcons.exclude ?? []) {
     assert(slugs.includes(excluded), `about-icons.json excludes an app missing from the catalog: ${excluded}`);

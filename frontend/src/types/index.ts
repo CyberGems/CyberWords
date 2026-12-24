@@ -74,6 +74,8 @@ export interface Settings {
   onboarding_done: boolean;
   /** Hide the panel when it loses focus. On by default; a pinned panel stays open. */
   hide_on_blur: boolean;
+  /** Show the CyberGems suite recommendations in the tray menu. On by default. */
+  show_suite_recommendations: boolean;
   /** The pin the user last chose; null means they never did. */
   pinned: boolean | null;
 }
@@ -87,6 +89,7 @@ export interface TrayMenuState {
   version: string;
   update_version: string | null;
   pinned: boolean;
+  show_suite_recommendations: boolean;
 }
 
 export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';

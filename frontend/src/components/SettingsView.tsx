@@ -784,6 +784,15 @@ export function SettingsView({
                 hint={t('settings.autoUpdateHint')}
               />
             )}
+            {visible('about.showSuiteRecommendations') && (
+              <Toggle
+                unit="about.showSuiteRecommendations"
+                checked={settings.show_suite_recommendations}
+                onChange={(next) => update({ show_suite_recommendations: next })}
+                label={t('settings.showSuiteRecommendations')}
+                hint={t('settings.showSuiteRecommendationsHint')}
+              />
+            )}
             <div className="flex flex-wrap gap-1.5">
               {visible('about.checkUpdates') && (
                 <button

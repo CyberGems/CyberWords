@@ -135,6 +135,10 @@ pub struct Settings {
     /// On by default; a pinned panel stays open regardless.
     #[serde(default = "default_true")]
     pub hide_on_blur: bool,
+    /// Show the CyberGems suite recommendations in the tray menu. On by
+    /// default; turning it off hides the suite row and its submenu.
+    #[serde(default = "default_true")]
+    pub show_suite_recommendations: bool,
     /// The pin as the user last left it. `None` means they never chose one, and
     /// `pin_by_default` decides how the first panel starts; `Some(false)` is a
     /// deliberate unpin and must not be overridden by that default. A plain
@@ -173,6 +177,7 @@ impl Default for Settings {
             has_seen_tray_pin_tip: false,
             onboarding_done: false,
             hide_on_blur: true,
+            show_suite_recommendations: true,
             pinned: None,
         }
     }

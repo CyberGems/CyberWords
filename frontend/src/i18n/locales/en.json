@@ -115,6 +115,8 @@
     "version": "Version {{version}}",
     "autoUpdate": "Check for updates automatically",
     "autoUpdateHint": "Looks for a new version a few seconds after startup and shows it in the tray menu. Nothing is downloaded until you ask.",
+    "showSuiteRecommendations": "Show CyberGems suite recommendations",
+    "showSuiteRecommendationsHint": "Offers the other CyberGems apps in the tray menu. Turn it off to hide the suite entry and its list.",
     "checkNow": "Check for updates",
     "license": "Licensed under GPL-3.0-only",
     "madeBy": "Part of the CyberGems suite",
@@ -221,7 +223,7 @@
     "close": "Close menu",
     "suite": {
       "title": "More from CyberGems",
-      "website": "CyberGems website"
+      "viewAll": "More details online..."
     }
   },
   "shortcutsSheet": {
