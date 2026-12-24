@@ -218,7 +218,11 @@
     "updateAvailable": "Auf v{{version}} aktualisieren",
     "checkUpdates": "Nach Updates suchen…",
     "quit": "CyberWords beenden",
-    "close": "Menü schließen"
+    "close": "Menü schließen",
+    "suite": {
+      "title": "Mehr von CyberGems",
+      "website": "CyberGems-Website"
+    }
   },
   "shortcutsSheet": {
     "title": "Tastenkürzel",
