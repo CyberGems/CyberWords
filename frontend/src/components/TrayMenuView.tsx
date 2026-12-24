@@ -166,9 +166,11 @@ export function TrayMenuView({
             className="group flex flex-1 select-none items-center justify-center gap-[7px] rounded-xl px-1 py-1 text-[12px] font-medium tracking-wide transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary dark:hover:bg-white/[0.03]"
           >
             <span className="inline-flex items-baseline gap-[5px] opacity-60 transition-opacity duration-200 group-hover:opacity-100">
-              <BrandIcon className="h-4 w-4 shrink-0 select-none self-center opacity-85 transition duration-200 group-hover:scale-110 group-hover:opacity-100 pointer-events-none" />
+              <BrandIcon className="pointer-events-none h-4 w-4 shrink-0 select-none self-center opacity-85 transition duration-200 group-hover:scale-110 group-hover:opacity-100" />
               <BrandWordmark className="text-[12px]" />
-              <span className="text-[11px] font-medium text-muted-foreground pointer-events-none">v{state?.version ?? '…'}</span>
+              <span className="pointer-events-none text-[11px] font-medium text-muted-foreground">
+                v{state?.version ?? '…'}
+              </span>
             </span>
           </button>
         </Tooltip>
