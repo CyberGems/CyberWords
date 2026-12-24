@@ -19,6 +19,7 @@ import { useTheme } from './hooks/useTheme';
 import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
 import { createLookupTickets } from './lib/lookupTickets';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
+import { AboutView } from './components/AboutView';
 import { BrandIcon, BrandWordmark } from './components/BrandIcon';
 import { TextField } from './components/TextField';
 import { Tooltip } from './components/Tooltip';
@@ -41,7 +42,10 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   update: { width: 430, height: 480 },
   'tray-menu': { width: 392, height: 430 },
   onboarding: { width: 460, height: 540 },
+  about: { width: 430, height: 560 },
 };
+
+type AboutReturnView = 'search' | 'lookup' | 'history' | 'settings' | 'update';
 
 const DEFAULT_SETTINGS: Settings = {
   ui_language: 'en',
@@ -81,6 +85,7 @@ export default function App() {
   const [pinned, setPinned] = useState(false);
   const [onboardingReplay, setOnboardingReplay] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [aboutReturnView, setAboutReturnView] = useState<AboutReturnView>('search');
   const [captureInfo, setCaptureInfo] = useState<Capture | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
@@ -91,6 +96,13 @@ export default function App() {
     setOnboardingReplay(true);
     setView('onboarding');
   }, []);
+  const openAbout = useCallback((returnTo: AboutReturnView = 'search') => {
+    setAboutReturnView(returnTo);
+    setView('about');
+  }, []);
+  const leaveAbout = useCallback(() => {
+    setView(aboutReturnView);
+  }, [aboutReturnView]);
   // The event subscription below must always call the latest lookup closure;
   // capturing it directly would keep the first render's target language.
   const lookupRef = useRef<(word: string) => Promise<void>>(async () => {});
@@ -328,7 +340,8 @@ export default function App() {
         }
         if (chord === TITLEBAR_HOTKEYS.back) {
           event.preventDefault();
-          if (view !== 'tray-menu' && view !== 'onboarding') setView('search');
+          if (view === 'about') leaveAbout();
+          else if (view !== 'tray-menu' && view !== 'onboarding') setView('search');
           return;
         }
         if (chord === TITLEBAR_HOTKEYS.close) {
@@ -359,6 +372,10 @@ export default function App() {
         // back to search itself when the query is empty.
         if (view === 'settings') return;
         event.preventDefault();
+        if (view === 'about') {
+          leaveAbout();
+          return;
+        }
         if (view === 'onboarding') {
           void finishOnboarding();
           return;
@@ -393,7 +410,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [view, finishOnboarding, shortcutsOpen]);
+  }, [view, finishOnboarding, shortcutsOpen, leaveAbout]);
 
   // -- actions -----------------------------------------------------------
   const copyTerm = useCallback(
@@ -444,6 +461,7 @@ export default function App() {
     if (view === 'settings') return t('settings.title');
     if (view === 'history') return t('history.title');
     if (view === 'update') return t('update.title');
+    if (view === 'about') return t('about.title');
     if (view === 'onboarding') return t('common.appName');
     if (view === 'lookup' && entry) return entry.query;
     return t('panel.searchTitle');
@@ -462,7 +480,10 @@ export default function App() {
               <button
                 type="button"
                 className="icon-button"
-                onClick={() => setView('search')}
+                onClick={() => {
+                  if (view === 'about') leaveAbout();
+                  else setView('search');
+                }}
                 aria-label={t('common.back')}
               >
                 <ArrowLeft size={13} />
@@ -545,6 +566,17 @@ export default function App() {
                   onOpenShortcuts={openShortcuts}
                   onShowOnboarding={replayOnboarding}
                   onShowTrayPin={showTrayPinTip}
+                  onShowAbout={() => {
+                    if (view === 'about') return;
+                    openAbout(
+                      view === 'lookup' ||
+                        view === 'history' ||
+                        view === 'settings' ||
+                        view === 'update'
+                        ? view
+                        : 'search'
+                    );
+                  }}
                 />
               </>
             )}
@@ -678,12 +710,24 @@ export default function App() {
 
       {view === 'update' && <UpdateView onClose={() => setView('search')} />}
 
+      {view === 'about' && (
+        <AboutView
+          settings={settings}
+          onShowOnboarding={replayOnboarding}
+          onOpenUpdate={() => setView('update')}
+        />
+      )}
+
       {view === 'tray-menu' && (
         <TrayMenuView
           pinned={pinned}
           onTogglePin={() => void togglePin()}
           onOpenShortcuts={openShortcuts}
           onShowTrayPin={showTrayPinTip}
+          onShowAbout={() => {
+            openAbout('search');
+            void invoke('close_tray_menu', { hide: false }).catch(() => {});
+          }}
           onShowOnboarding={() => {
             replayOnboarding();
             void invoke('close_tray_menu', { hide: false }).catch(() => {});
@@ -715,6 +759,7 @@ export default function App() {
           onChange={(next) => void persistSettings(next)}
           onCheckUpdates={() => setView('update')}
           onShowOnboarding={replayOnboarding}
+          onShowAbout={() => openAbout('settings')}
           onClose={() => setView('search')}
         />
       )}

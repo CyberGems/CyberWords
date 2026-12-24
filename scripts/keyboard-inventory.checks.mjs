@@ -118,6 +118,44 @@ test('keyboard shortcuts sheet wiring stays pinned', () => {
   }
 });
 
+test('About view and welcome-guide placement stay wired', () => {
+  const aboutView = read('frontend/src/components/AboutView.tsx');
+  const suiteApps = read('frontend/src/data/suiteApps.ts');
+  const anchors = [
+    ['About view mount', app, ['import { AboutView }', "view === 'about' &&", '<AboutView', "onOpenUpdate={() => setView('update')}"]],
+    ['About back returns to the opener view', app, ["if (view === 'about') leaveAbout();", 'setAboutReturnView(returnTo)']],
+    ['Help menu About entry', helpMenu, ["t('about.title')", 'onShowAbout()']],
+    ['Tray Help About entry', trayMenuView, ["t('about.title')", 'onShowAbout()']],
+    ['Settings About entry', settingsView, ['onShowAbout', 'data-settings-search-unit="about.open"']],
+    ['Settings General welcome guide row', settingsView, ['data-settings-search-unit="general.showOnboarding"']],
+    ['About view uses adaptive branding and allowlisted links', aboutView, [
+      '<BrandIcon',
+      '<BrandWordmark',
+      "invoke('open_about_link'",
+      "'star_repository'",
+      "'is_portable_build'",
+      "invoke('copy_to_clipboard'",
+    ]],
+    ['suite catalog keeps the published apps', suiteApps, [
+      "slug: 'cyberclock'",
+      "slug: 'cyberfeeds'",
+      "slug: 'cyberlauncher'",
+      "slug: 'cybermanager'",
+      "slug: 'cybernotes'",
+      "slug: 'cyberpaste'",
+      "slug: 'cybersnap'",
+      "slug: 'cybertray'",
+      "slug: 'cyberviewer'",
+      "slug: 'cyberwall'",
+    ]],
+  ];
+  for (const [label, source, needles] of anchors) {
+    for (const needle of needles) {
+      assert.ok(source.includes(needle), `${label} missing anchor "${needle}"`);
+    }
+  }
+});
+
 test('shortcuts sheet labels exist in every shipped catalog', () => {
   const registry = JSON.parse(read('frontend/src/i18n/languages.json'));
   const codes = (registry.languages ?? registry).map((language) => language.code);

@@ -10,6 +10,7 @@ import {
   Download,
   HelpCircle,
   History,
+  Info,
   Keyboard,
   Pin,
   PinOff,
@@ -36,6 +37,8 @@ interface TrayMenuViewProps {
   onShowOnboarding: () => void;
   /** Opens the tray pin hint as a standalone window. */
   onShowTrayPin: () => void;
+  /** Opens the About view from the Help submenu. */
+  onShowAbout: () => void;
   onClose: () => void;
   /** Reports the rendered height so the window wraps the menu exactly. */
   onResize?: (height: number) => void;
@@ -61,6 +64,7 @@ export function TrayMenuView({
   onOpenShortcuts,
   onShowOnboarding,
   onShowTrayPin,
+  onShowAbout,
   onClose,
   onResize,
 }: TrayMenuViewProps) {
@@ -219,6 +223,14 @@ export function TrayMenuView({
             onClick={run(() => {
               setHelpOpen(false);
               onShowOnboarding();
+            })}
+          />
+          <MenuRow
+            icon={<Info size={14} />}
+            label={t('about.title')}
+            onClick={run(() => {
+              setHelpOpen(false);
+              onShowAbout();
             })}
           />
           <MenuRow

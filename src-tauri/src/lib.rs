@@ -6,10 +6,13 @@
 //! under the pointer, the other opens a search field for typing a word.
 //! Everything is local except the provider requests the user triggers.
 
+pub mod about;
 pub mod capture;
 pub mod click_capture;
 pub mod database;
 pub mod error;
+mod github_star;
+mod github_star_cli;
 pub mod languages;
 pub mod lookup;
 pub mod pronounce;
@@ -1275,6 +1278,9 @@ pub fn run_app() {
             updater::skip_update,
             updater::open_update_notice,
             updater::open_release_page,
+            about::open_about_link,
+            about::is_portable_build,
+            github_star::star_repository,
         ])
         .run(context)
         .expect("error while running CyberWords");

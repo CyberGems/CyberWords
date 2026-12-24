@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BookOpen, Check, Copy, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, Info, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import type { Settings } from '../types';
@@ -25,6 +25,7 @@ interface SettingsViewProps {
   onChange: (next: Settings) => void;
   onCheckUpdates: () => void;
   onShowOnboarding: () => void;
+  onShowAbout: () => void;
   onClose: () => void;
 }
 
@@ -155,6 +156,7 @@ export function SettingsView({
   onChange,
   onCheckUpdates,
   onShowOnboarding,
+  onShowAbout,
   onClose,
 }: SettingsViewProps) {
   const { t } = useTranslation();
@@ -479,6 +481,22 @@ export function SettingsView({
                 </div>
               )}
             </div>
+
+            {visible('general.showOnboarding') && (
+              <div
+                className="flex flex-wrap gap-1.5"
+                data-settings-search-unit="general.showOnboarding"
+              >
+                <button
+                  type="button"
+                  onClick={onShowOnboarding}
+                  className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[12.5px] transition-colors hover:bg-accent/60"
+                >
+                  <BookOpen size={11} />
+                  {t('settings.showOnboarding')}
+                </button>
+              </div>
+            )}
           </Section>
         )}
 
@@ -778,15 +796,15 @@ export function SettingsView({
                   {t('settings.checkNow')}
                 </button>
               )}
-              {visible('about.showOnboarding') && (
+              {visible('about.open') && (
                 <button
                   type="button"
-                  data-settings-search-unit="about.showOnboarding"
-                  onClick={onShowOnboarding}
+                  data-settings-search-unit="about.open"
+                  onClick={onShowAbout}
                   className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-[12.5px] transition-colors hover:bg-accent/60"
                 >
-                  <BookOpen size={11} />
-                  {t('settings.showOnboarding')}
+                  <Info size={11} />
+                  {t('about.open')}
                 </button>
               )}
             </div>

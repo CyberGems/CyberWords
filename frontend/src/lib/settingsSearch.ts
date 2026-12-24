@@ -76,6 +76,11 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     ],
   },
   {
+    id: 'general.showOnboarding',
+    section: 'general',
+    texts: (t) => [t('settings.showOnboarding')],
+  },
+  {
     id: 'shortcuts.lookup',
     section: 'shortcuts',
     texts: (t) => [t('settings.lookupShortcut'), t('settings.shortcutHint')],
@@ -173,9 +178,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     texts: (t) => [t('settings.checkNow')],
   },
   {
-    id: 'about.showOnboarding',
+    id: 'about.open',
     section: 'about',
-    texts: (t) => [t('settings.showOnboarding')],
+    texts: (t) => [t('about.open'), t('about.title')],
   },
 ];
 
