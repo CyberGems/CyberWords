@@ -100,6 +100,7 @@ struct SettingsUpdate {
     has_seen_tray_pin_tip: Option<bool>,
     onboarding_done: Option<bool>,
     hide_on_blur: Option<bool>,
+    show_suite_recommendations: Option<bool>,
     pinned: Option<bool>,
 }
 
@@ -174,6 +175,9 @@ impl SettingsUpdate {
         if let Some(value) = self.hide_on_blur {
             settings.hide_on_blur = value;
         }
+        if let Some(value) = self.show_suite_recommendations {
+            settings.show_suite_recommendations = value;
+        }
         if let Some(value) = self.pinned {
             settings.pinned = Some(value);
         }
@@ -198,6 +202,9 @@ pub struct TrayMenuState {
     /// Version waiting to be installed, if any; the row only shows when set.
     pub update_version: Option<String>,
     pub pinned: bool,
+    /// Whether the tray menu offers the CyberGems suite recommendations.
+    /// Defaults to on; the suite row and its submenu hide when off.
+    pub show_suite_recommendations: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -465,6 +472,7 @@ async fn tray_menu_state(
         version: app.package_info().version.to_string(),
         update_version: updater::tray_update_version(&app),
         pinned: *state.pinned.lock(),
+        show_suite_recommendations: state.settings_snapshot().show_suite_recommendations,
     })
 }
 

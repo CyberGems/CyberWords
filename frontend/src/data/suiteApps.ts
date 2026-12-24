@@ -1,3 +1,25 @@
+import suiteManifest from './suite.json';
+
+/**
+ * The other published CyberGems apps shown in the About view and the tray
+ * menu.
+ *
+ * Identity only: the one-line description is a user-facing string and lives in
+ * every shipped catalog as `suiteAppShort.<slug>`. The manifest is the
+ * canonical suite catalog, copied verbatim from CyberLauncher's
+ * `public/assets/suite/suite.json`; only slug, name and site are taken from
+ * it. The icons are local copies of the official cyan/teal PNGs in
+ * `public/suite/`, refreshed from the app repositories by the About icon
+ * workflow.
+ */
+interface ManifestApp {
+  slug: string;
+  name: string;
+  site: string;
+}
+
+const APPS: readonly ManifestApp[] = suiteManifest.apps;
+
 export interface SuiteApp {
   slug: string;
   name: string;
@@ -5,73 +27,9 @@ export interface SuiteApp {
   icon: string;
 }
 
-/**
- * The other published CyberGems apps shown in the About view.
- *
- * Identity only: the one-line description is a user-facing string and lives in
- * every shipped catalog as `suiteAppShort.<slug>`. The icons are local copies
- * of the official cyan/teal PNGs in `public/suite/`, refreshed from the app
- * repositories by the About icon workflow.
- */
-export const SUITE_APPS: SuiteApp[] = [
-  {
-    slug: 'cyberclock',
-    name: 'CyberClock',
-    site: 'https://cybergems.org/apps/cyberclock/',
-    icon: '/suite/cyberclock.png',
-  },
-  {
-    slug: 'cyberfeeds',
-    name: 'CyberFeeds',
-    site: 'https://cybergems.org/apps/cyberfeeds/',
-    icon: '/suite/cyberfeeds.png',
-  },
-  {
-    slug: 'cyberlauncher',
-    name: 'CyberLauncher',
-    site: 'https://cybergems.org/apps/cyberlauncher/',
-    icon: '/suite/cyberlauncher.png',
-  },
-  {
-    slug: 'cybermanager',
-    name: 'CyberManager',
-    site: 'https://cybergems.org/apps/cybermanager/',
-    icon: '/suite/cybermanager.png',
-  },
-  {
-    slug: 'cybernotes',
-    name: 'CyberNotes',
-    site: 'https://cybergems.org/apps/cybernotes/',
-    icon: '/suite/cybernotes.png',
-  },
-  {
-    slug: 'cyberpaste',
-    name: 'CyberPaste',
-    site: 'https://cybergems.org/apps/cyberpaste/',
-    icon: '/suite/cyberpaste.png',
-  },
-  {
-    slug: 'cybersnap',
-    name: 'CyberSnap',
-    site: 'https://cybergems.org/apps/cybersnap/',
-    icon: '/suite/cybersnap.png',
-  },
-  {
-    slug: 'cybertray',
-    name: 'CyberTray',
-    site: 'https://cybergems.org/apps/cybertray/',
-    icon: '/suite/cybertray.png',
-  },
-  {
-    slug: 'cyberviewer',
-    name: 'CyberViewer',
-    site: 'https://cybergems.org/apps/cyberviewer/',
-    icon: '/suite/cyberviewer.png',
-  },
-  {
-    slug: 'cyberwall',
-    name: 'CyberWall',
-    site: 'https://cybergems.org/apps/cyberwall/',
-    icon: '/suite/cyberwall.png',
-  },
-];
+export const SUITE_APPS: SuiteApp[] = APPS.map((app) => ({
+  slug: app.slug,
+  name: app.name,
+  site: app.site,
+  icon: `/suite/${app.slug}.png`,
+}));

@@ -173,6 +173,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     texts: (t) => [t('settings.autoUpdate'), t('settings.autoUpdateHint')],
   },
   {
+    id: 'about.showSuiteRecommendations',
+    section: 'about',
+    texts: (t) => [
+      t('settings.showSuiteRecommendations'),
+      t('settings.showSuiteRecommendationsHint'),
+    ],
+  },
+  {
     id: 'about.checkUpdates',
     section: 'about',
     texts: (t) => [t('settings.checkNow')],

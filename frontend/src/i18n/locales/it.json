@@ -116,6 +116,8 @@
     "version": "Versione {{version}}",
     "autoUpdate": "Cerca aggiornamenti automaticamente",
     "autoUpdateHint": "Cerca una nuova versione pochi secondi dopo l'avvio e la mostra nel menu dell'area di notifica. Nulla viene scaricato finché non lo chiedi.",
+    "showSuiteRecommendations": "Mostra le raccomandazioni della suite CyberGems",
+    "showSuiteRecommendationsHint": "Propone le altre app CyberGems nel menu dell'area di notifica. Disattivala per nascondere la voce della suite e la sua lista.",
     "checkNow": "Cerca aggiornamenti",
     "license": "Con licenza GPL-3.0-only",
     "madeBy": "Parte della suite CyberGems",
@@ -222,7 +224,7 @@
     "close": "Chiudi il menu",
     "suite": {
       "title": "Altro da CyberGems",
-      "website": "Sito web di CyberGems"
+      "viewAll": "Più dettagli online..."
     }
   },
   "shortcutsSheet": {
