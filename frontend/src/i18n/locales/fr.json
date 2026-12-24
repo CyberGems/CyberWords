@@ -74,11 +74,11 @@
       "about": "À propos"
     },
     "sectionDescriptions": {
-      "general": "Langue de l’interface, thème, teinte et langues de traduction.",
+      "general": "Langue de l’interface, thème, teinte, langues de traduction et guide de bienvenue.",
       "shortcuts": "Raccourcis pour rechercher des mots et ouvrir la recherche.",
       "capture": "Capture par Maj+clic, comportement du panneau et options du presse-papiers.",
       "data": "Limite de l’historique, nettoyage du cache et emplacement de votre profil.",
-      "about": "Version, vérification des mises à jour et guide de bienvenue."
+      "about": "Version, vérification des mises à jour et page À propos."
     },
     "theme": "Thème de l'interface",
     "themeDescription": "Basculez entre CyberWords, Gris, Clair et Système",
@@ -259,5 +259,65 @@
       "escapeTrayPin": "Ignorer le rappel de l'icône de la zone de notification",
       "escapeOnboarding": "Fermer le guide de bienvenue"
     }
+  },
+  "about": {
+    "title": "À propos de CyberWords",
+    "open": "À propos de CyberWords…",
+    "description": "Dictionnaire et traducteur instantanés du mot sous le curseur. Léger, privé et conçu pour Windows.",
+    "version": "Version {{version}}",
+    "portableBadge": "Portable",
+    "updates": "Mises à jour",
+    "updateHint": "Vérifie le canal des versions à la recherche d’une version plus récente. Rien n’est téléchargé tant que vous ne le demandez pas.",
+    "checkUpdates": "Rechercher des mises à jour",
+    "checking": "Recherche de mises à jour…",
+    "upToDate": "CyberWords est à jour sur la version {{version}}.",
+    "available": "La version {{version}} est disponible.",
+    "checkFailed": "Impossible de rechercher des mises à jour.",
+    "reviewUpdate": "Voir la mise à jour",
+    "portableNote": "Cette version portable ne vérifie ni n’installe les mises à jour dans l’application. Téléchargez le nouveau ZIP depuis la page des versions.",
+    "openReleases": "Ouvrir les versions",
+    "suiteTitle": "Plus de CyberGems",
+    "suiteMore": "Tout voir →",
+    "copyright": "© CyberGems • {{year}}",
+    "websiteTooltip": "Site web de CyberGems",
+    "docsTooltip": "Documentation et wiki",
+    "githubTooltip": "Dépôt du projet",
+    "issuesTooltip": "Problèmes et suggestions",
+    "releasesTooltip": "Versions et installateurs",
+    "donateTooltip": "Faire un don à CyberGems",
+    "copyDiagnostics": "Copier les diagnostics",
+    "diagnosticsCopied": "Diagnostics copiés",
+    "copyFailed": "Les diagnostics n’ont pas pu être copiés.",
+    "linkFailed": "Le lien n’a pas pu être ouvert.",
+    "diagnostics": {
+      "app": "CyberWords {{version}}",
+      "tauri": "Tauri {{version}}",
+      "webview": "WebView : Chromium {{version}}",
+      "os": "Système : {{os}}",
+      "locale": "Langue : {{locale}}",
+      "theme": "Thème : {{theme}} / {{tint}}",
+      "portable": "Portable : {{value}}",
+      "yes": "Oui",
+      "no": "Non"
+    }
+  },
+  "githubStar": {
+    "idle": "Ajouter une étoile sur GitHub",
+    "busy": "Envoi de l’étoile…",
+    "starred": "Étoile ajoutée, merci",
+    "opened": "Terminez votre étoile sur GitHub",
+    "error": "Impossible d’ouvrir GitHub. Réessayer"
+  },
+  "suiteAppShort": {
+    "cyberclock": "Horloge de bureau",
+    "cyberfeeds": "Lecteur RSS",
+    "cyberlauncher": "Lanceur d’applications",
+    "cybermanager": "Gestionnaire de tâches",
+    "cybernotes": "Notes",
+    "cyberpaste": "Presse-papiers",
+    "cybersnap": "Capture et enregistrement",
+    "cybertray": "Zone de notification",
+    "cyberviewer": "Visionneuse d’images",
+    "cyberwall": "Pare-feu applicatif"
   }
 }

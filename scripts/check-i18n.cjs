@@ -45,6 +45,8 @@ const DYNAMIC_PREFIXES = [
   'onboarding.themeDesc.',
   'shortcutsSheet.items.',
   'shortcutsSheet.groups.',
+  'suiteAppShort.',
+  'githubStar.',
 ];
 
 /**

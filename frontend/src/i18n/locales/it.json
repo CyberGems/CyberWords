@@ -74,11 +74,11 @@
       "about": "Informazioni"
     },
     "sectionDescriptions": {
-      "general": "Lingua dell’interfaccia, tema, tinta e lingue di traduzione.",
+      "general": "Lingua dell’interfaccia, tema, tinta, lingue di traduzione e guida di benvenuto.",
       "shortcuts": "Scorciatoie per cercare parole e aprire la ricerca.",
       "capture": "Acquisizione con Maiusc+clic, comportamento del pannello e opzioni degli appunti.",
       "data": "Limite della cronologia, pulizia della cache e posizione del profilo.",
-      "about": "Versione, controllo aggiornamenti e guida di benvenuto."
+      "about": "Versione, controllo aggiornamenti e pagina Informazioni."
     },
     "theme": "Tema dell'interfaccia",
     "themeDescription": "Passa tra CyberWords, Grigio, Chiaro e Sistema",
@@ -259,5 +259,65 @@
       "escapeTrayPin": "Ignora l'avviso dell'icona nell'area di notifica",
       "escapeOnboarding": "Chiudi la guida di benvenuto"
     }
+  },
+  "about": {
+    "title": "Informazioni su CyberWords",
+    "open": "Informazioni su CyberWords…",
+    "description": "Dizionario e traduttore istantaneo per la parola sotto il cursore. Leggero, privato e creato per Windows.",
+    "version": "Versione {{version}}",
+    "portableBadge": "Portatile",
+    "updates": "Aggiornamenti",
+    "updateHint": "Controlla il canale delle versioni per una versione più recente. Nulla viene scaricato finché non lo chiedi.",
+    "checkUpdates": "Controlla gli aggiornamenti",
+    "checking": "Controllo aggiornamenti…",
+    "upToDate": "CyberWords è aggiornato alla versione {{version}}.",
+    "available": "La versione {{version}} è disponibile.",
+    "checkFailed": "Impossibile controllare gli aggiornamenti.",
+    "reviewUpdate": "Vedi aggiornamento",
+    "portableNote": "Questa versione portabile non controlla né installa aggiornamenti nell’app. Scarica il nuovo ZIP dalla pagina delle versioni.",
+    "openReleases": "Apri le versioni",
+    "suiteTitle": "Altro da CyberGems",
+    "suiteMore": "Vedi tutte →",
+    "copyright": "© CyberGems • {{year}}",
+    "websiteTooltip": "Sito web di CyberGems",
+    "docsTooltip": "Documentazione e wiki",
+    "githubTooltip": "Repository progetto",
+    "issuesTooltip": "Questioni e suggerimenti",
+    "releasesTooltip": "Rilasci e installatori",
+    "donateTooltip": "Dona a CyberGems",
+    "copyDiagnostics": "Copia diagnostica",
+    "diagnosticsCopied": "Diagnostica copiata",
+    "copyFailed": "La diagnostica non può essere copiata.",
+    "linkFailed": "Impossibile aprire il collegamento.",
+    "diagnostics": {
+      "app": "CyberWords {{version}}",
+      "tauri": "Tauri {{version}}",
+      "webview": "WebView: Chromium {{version}}",
+      "os": "Sistema: {{os}}",
+      "locale": "Lingua: {{locale}}",
+      "theme": "Tema: {{theme}} / {{tint}}",
+      "portable": "Portatile: {{value}}",
+      "yes": "Sì",
+      "no": "No"
+    }
+  },
+  "githubStar": {
+    "idle": "Aggiungi una stella su GitHub",
+    "busy": "Invio della stella…",
+    "starred": "Stella aggiunta, grazie",
+    "opened": "Completa la stella su GitHub",
+    "error": "Impossibile aprire GitHub. Riprova"
+  },
+  "suiteAppShort": {
+    "cyberclock": "Orologio da scrivania",
+    "cyberfeeds": "Lettore RSS",
+    "cyberlauncher": "Launcher di app",
+    "cybermanager": "Gestore attività",
+    "cybernotes": "Note",
+    "cyberpaste": "Appunti",
+    "cybersnap": "Cattura e registrazione",
+    "cybertray": "Area di notifica",
+    "cyberviewer": "Visualizzatore immagini",
+    "cyberwall": "Firewall applicazioni"
   }
 }

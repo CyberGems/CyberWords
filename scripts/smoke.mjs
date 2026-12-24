@@ -1349,6 +1349,64 @@ check('settings search is wired into the settings view', () => {
   assert(app.includes('[data-shortcut-recorder]'), 'App does not yield keys to the shortcut recorder');
 });
 
+// -- About view ---------------------------------------------------------
+check('About view is wired with adaptive branding and allowlisted links', () => {
+  const aboutView = fs.readFileSync(
+    path.join(root, 'frontend/src/components/AboutView.tsx'),
+    'utf8'
+  );
+  const aboutRs = fs.readFileSync(path.join(root, 'src-tauri/src/about.rs'), 'utf8');
+  const suiteData = fs.readFileSync(path.join(root, 'frontend/src/data/suiteApps.ts'), 'utf8');
+  const settingsView = fs.readFileSync(
+    path.join(root, 'frontend/src/components/SettingsView.tsx'),
+    'utf8'
+  );
+  const helpMenu = fs.readFileSync(
+    path.join(root, 'frontend/src/components/HelpMenu.tsx'),
+    'utf8'
+  );
+  const trayMenu = fs.readFileSync(
+    path.join(root, 'frontend/src/components/TrayMenuView.tsx'),
+    'utf8'
+  );
+  assert(aboutView.includes('<BrandIcon') && aboutView.includes('<BrandWordmark'), 'About view does not use adaptive branding');
+  assert(!aboutView.includes('/icon.png'), 'About view uses the fixed OS icon instead of BrandIcon');
+  assert(aboutView.includes("invoke('open_about_link'"), 'About view does not route links through the Rust allowlist');
+  assert(aboutView.includes("t('settings.license')"), 'About view does not show the GPL license');
+  assert(aboutView.includes("'star_repository'"), 'About view star button is not wired');
+  assert(aboutView.includes("'is_portable_build'"), 'About view does not read the portable build flag');
+  assert(settingsView.includes('data-settings-search-unit="general.showOnboarding"'), 'General lacks the welcome guide row');
+  assert(settingsView.includes('data-settings-search-unit="about.open"'), 'Settings About lacks the About view entry');
+  assert(helpMenu.includes("t('about.title')") && helpMenu.includes('onShowAbout()'), 'Help menu lacks the About entry');
+  assert(trayMenu.includes("t('about.title')") && trayMenu.includes('onShowAbout()'), 'Tray Help lacks the About entry');
+  assert(aboutRs.includes('pub fn open_about_link') && aboutRs.includes('pub fn is_portable_build'), 'Rust About commands are missing');
+  assert(aboutRs.includes('pub fn resolve_link'), 'Rust About link allowlist is missing');
+  const slugs = [...suiteData.matchAll(/slug:\s*'([^']+)'/g)].map((match) => match[1]);
+  assert(slugs.length === 10, `expected 10 suite apps, found ${slugs.length}`);
+  for (const slug of slugs) {
+    assert(aboutRs.includes(`"app:${slug}"`), `Rust link allowlist is missing app:${slug}`);
+    const icon = path.join(root, 'frontend/public/suite', `${slug}.png`);
+    assert(fs.existsSync(icon), `missing local suite icon for ${slug}`);
+  }
+  assert(!/"app:cyberwords"\s*=>/.test(aboutRs), 'About link allowlist lists CyberWords itself');
+  const aboutIcons = JSON.parse(
+    fs.readFileSync(path.join(root, '.github/about-icons.json'), 'utf8')
+  );
+  assert(aboutIcons.destinations?.includes('frontend/public/suite'), 'about-icons.json has no frontend suite destination');
+  assert(
+    aboutIcons.catalogs?.some((catalog) => catalog.path === 'frontend/src/data/suiteApps.ts'),
+    'about-icons.json does not read the suite catalog'
+  );
+  for (const excluded of aboutIcons.exclude ?? []) {
+    assert(slugs.includes(excluded), `about-icons.json excludes an app missing from the catalog: ${excluded}`);
+  }
+  const releaseWorkflow = fs.readFileSync(
+    path.join(root, '.github/workflows/release.yml'),
+    'utf8'
+  );
+  assert(releaseWorkflow.includes('sync-suite-icons'), 'release workflow does not refresh About icons');
+});
+
 // Renderer isolation: the CSP must stay set and the opener must stay scoped.
 // `csp: null` and `opener:default` both meant any compromised renderer could
 // open any URL, so a regression back to either fails here instead of at the

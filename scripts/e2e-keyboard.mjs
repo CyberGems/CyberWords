@@ -519,15 +519,45 @@ async function main() {
               && input.value === ''
               && document.activeElement === input
               && Boolean(document.querySelector('[data-settings-search-unit="general.language"]'))
-              && Boolean(document.querySelector('[data-settings-search-unit="about.info"]'));
+              && Boolean(document.querySelector('[data-settings-search-unit="general.showOnboarding"]'))
+              && Boolean(document.querySelector('[data-settings-search-unit="about.info"]'))
+              && Boolean(document.querySelector('[data-settings-search-unit="about.open"]'));
           })()
         `).catch(() => false),
         'the clear button to restore the full settings view',
       );
+
+      // The About entry moves to the dedicated view and Escape returns to the
+      // Settings view that opened it, then a second Escape closes Settings.
+      await focusByPredicate(
+        session,
+        `(b) => b.textContent.trim() === 'About CyberWords…'`,
+        'About CyberWords button',
+      );
+      await press(session, KEY.Enter);
+      await waitFor(
+        async () => session.evaluate(`
+          (() => {
+            const footer = document.querySelector('.about-footer');
+            return Boolean(footer)
+              && document.querySelectorAll('.about-suite-app').length === 5
+              && Boolean(document.querySelector('.about-description'));
+          })()
+        `).catch(() => false),
+        'About view with its suite app strip to render',
+      );
+      await press(session, KEY.Escape);
+      await waitFor(
+        async () => session.evaluate(`
+          Boolean(document.querySelector('${settingsSearch}'))
+            && document.activeElement === document.querySelector('${settingsSearch}')
+        `).catch(() => false),
+        'Escape to return from About to the Settings view',
+      );
       await press(session, KEY.Escape);
       await session.waitFor("!!document.querySelector('.search-input') && !document.querySelector('input[type=\"search\"]')");
       console.log(
-        '[keyboard-e2e] Alt+S opened settings, Ctrl+F focused search, cross-section filter and layered Escape verified',
+        '[keyboard-e2e] Alt+S opened settings, Ctrl+F focused search, cross-section filter, layered Escape and the About view verified',
       );
 
       // Confirm dialog layering: open History, ask to clear, Escape cancels
