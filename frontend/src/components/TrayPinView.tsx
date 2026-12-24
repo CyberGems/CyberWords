@@ -7,6 +7,42 @@ import { TrayPinAnimation } from './TrayPinAnimation';
 import { Tooltip } from './Tooltip';
 import { trayPinDontShow } from '../state/trayPinState';
 
+const DEFAULT_PRIMARY_FILL = '#0e7490';
+
+function withReadableWhiteText(r: number, g: number, b: number): string {
+  const linearize = (value: number): number => {
+    const v = value / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const toHex = (value: number): string => value.toString(16).padStart(2, '0');
+
+  for (let step = 100; step >= 0; step -= 1) {
+    const cr = Math.round((r * step) / 100);
+    const cg = Math.round((g * step) / 100);
+    const cb = Math.round((b * step) / 100);
+    const luminance = 0.2126 * linearize(cr) + 0.7152 * linearize(cg) + 0.0722 * linearize(cb);
+    if (1.05 / (luminance + 0.05) >= 4.5) {
+      return `#${toHex(cr)}${toHex(cg)}${toHex(cb)}`;
+    }
+  }
+
+  return '#000000';
+}
+
+function readPrimaryFill(): string {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return DEFAULT_PRIMARY_FILL;
+  }
+  const raw = window
+    .getComputedStyle(document.documentElement)
+    .getPropertyValue('--primary-rgb')
+    .trim();
+  const match = raw.match(/(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)/);
+  if (!match) return DEFAULT_PRIMARY_FILL;
+  const clamp = (value: string) => Math.min(255, Math.max(0, Math.round(Number(value))));
+  return withReadableWhiteText(clamp(match[1]), clamp(match[2]), clamp(match[3]));
+}
+
 interface TrayPinViewProps {
   automatic: boolean;
   onDismiss: (dontShow: boolean) => void;
@@ -17,8 +53,32 @@ interface TrayPinViewProps {
 export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: TrayPinViewProps) {
   const { t, i18n } = useTranslation();
   const [dontShow, setDontShow] = useState(automatic);
+  const [primaryFill, setPrimaryFill] = useState<string>(readPrimaryFill);
   const contentRef = useRef<HTMLDivElement>(null);
   const lastHeightRef = useRef<number>(0);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    let rafId: number | null = null;
+
+    const scheduleSync = () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        const next = readPrimaryFill();
+        setPrimaryFill((prev) => (prev === next ? prev : next));
+      });
+    };
+
+    scheduleSync();
+    const observer = new MutationObserver(scheduleSync);
+    observer.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+
+    return () => {
+      observer.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   // The checkbox follows the prop until the user changes it: adjusting the
   // state during render is the documented alternative to a syncing effect.
@@ -97,9 +157,14 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
           <span
             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background ${
               dontShow
-                ? 'border-primary bg-primary text-primary-foreground'
+                ? ''
                 : 'border-border bg-input text-transparent group-hover:border-primary/70'
             }`}
+            style={
+              dontShow
+                ? { backgroundColor: primaryFill, borderColor: primaryFill, color: '#ffffff' }
+                : undefined
+            }
             aria-hidden="true"
           >
             <Check
@@ -128,6 +193,7 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
           type="button"
           onClick={() => onOpenSettings(automatic && dontShow)}
           className="update-primary"
+          style={{ backgroundColor: primaryFill, borderColor: primaryFill, color: '#ffffff' }}
         >
           {t('trayPin.openSettings')}
         </button>
