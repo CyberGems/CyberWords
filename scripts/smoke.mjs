@@ -1381,7 +1381,7 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   assert(trayMenu.includes("t('about.title')") && trayMenu.includes('onShowAbout()'), 'Tray Help lacks the About entry');
   assert(aboutRs.includes('pub fn open_about_link') && aboutRs.includes('pub fn is_portable_build'), 'Rust About commands are missing');
   assert(aboutRs.includes('pub fn resolve_link'), 'Rust About link allowlist is missing');
-  const slugs = [...suiteData.matchAll(/slug:s*'([^']+)'/g)].map((match) => match[1]);
+  const slugs = [...suiteData.matchAll(/slug:\s*'([^']+)'/g)].map((match) => match[1]);
   assert(slugs.length === 10, `expected 10 suite apps, found ${slugs.length}`);
   for (const slug of slugs) {
     assert(aboutRs.includes(`"app:${slug}"`), `Rust link allowlist is missing app:${slug}`);
