@@ -26,3 +26,12 @@ jobs:
         uses: CyberGems/CyberSnap/.github/actions/sync-suite-icons@80266c5b4ad7fa4c5768e2543a4c7c7a461fc8f7
         with:
           config: .github/about-icons.json
+
+      - name: Verify About icons match the official repositories
+        shell: pwsh
+        run: |
+          $changes = @(git status --porcelain -- frontend/public/suite)
+          if ($changes.Count -gt 0) {
+            $changes | ForEach-Object { Write-Output "Outdated About icon: $_" }
+            throw 'Outdated About icons: the files above differ from the official app repositories. Sync them and commit the PNG files.'
+          }

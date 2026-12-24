@@ -1405,6 +1405,16 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
     'utf8'
   );
   assert(releaseWorkflow.includes('sync-suite-icons'), 'release workflow does not refresh About icons');
+  const verifyWorkflow = fs.readFileSync(
+    path.join(root, '.github/workflows/verify-suite-icons.yml'),
+    'utf8'
+  );
+  assert(verifyWorkflow.includes('sync-suite-icons'), 'verify workflow does not refresh About icons');
+  assert(
+    verifyWorkflow.includes('git status --porcelain -- frontend/public/suite') &&
+      verifyWorkflow.includes('Outdated About icons'),
+    'verify workflow does not fail when About icons drift from the official repositories'
+  );
 });
 
 // Renderer isolation: the CSP must stay set and the opener must stay scoped.
