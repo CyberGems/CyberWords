@@ -1457,6 +1457,72 @@ check('CSP is set and the opener is scoped to this app', () => {
   assert(updater.includes('is_ascii_digit()'), 'open_release_page no longer validates the version before building the URL');
 });
 
+// -- backend-owned settings stay authoritative --------------------------
+// The renderer sends the whole settings object on every change. The pin,
+// skipped update and tray-pin acknowledgement are owned by Rust commands, so
+// they must be preserved on save and pushed back to the panel.
+check('backend-owned settings survive a stale renderer save and sync back', () => {
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const updater = fs.readFileSync(path.join(root, 'src-tauri/src/updater.rs'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  assert(
+    /struct SettingsUpdate[\s\S]{0,4000}fn apply\(/.test(lib) &&
+      /fn save_settings[\s\S]{0,600}settings\.apply\(&mut next\);/.test(lib),
+    'save_settings no longer merges a partial settings update',
+  );
+  assert(
+    /fn set_panel_pinned[\s\S]{0,1200}settings-changed/.test(lib),
+    'set_panel_pinned does not notify the panel of the canonical settings',
+  );
+  assert(
+    /pub fn skip_update[\s\S]{0,1500}settings-changed/.test(updater),
+    'skip_update does not notify the panel of the skipped version',
+  );
+  assert(
+    app.includes("listen<Settings>('settings-changed'") &&
+      app.includes('mergeBackendOwnedSettings') &&
+      app.includes('toSettingsUpdate(next)'),
+    'the panel does not send a partial update or merge backend-owned settings',
+  );
+});
+
+// -- incomplete lookups never enter the cache ---------------------------
+check('only complete lookups are cached', () => {
+  const lookup = fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8');
+  assert(
+    /fn cacheable\(entry: &WordEntry\) -> bool \{\s*!entry\.translation_missing && entry\.notices\.is_empty\(\)\s*\}/.test(
+      lookup,
+    ),
+    'the cache guard accepts a missing translation or a provider notice',
+  );
+  assert(
+    /if cacheable\(&entry\) \{\s*let _ = self\.db\.cache_put/.test(lookup),
+    'the finish path still caches every answered lookup unconditionally',
+  );
+});
+
+// -- window creation waits for shared state -----------------------------
+// Tauri creates configured windows before the setup hook. Those windows can
+// invoke `get_settings` before `.manage(AppState)` and fail with "state not
+// managed", dropping the stored settings on startup.
+check('configured windows are built only after the shared state exists', () => {
+  const config = JSON.parse(
+    fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'),
+  );
+  assert(
+    config.app.windows.length > 0 &&
+      config.app.windows.every((window) => window.create === false),
+    'tauri.conf.json still lets Tauri create a window before setup manages AppState',
+  );
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const managed = lib.indexOf('app.manage(AppState');
+  const created = lib.indexOf('WebviewWindowBuilder::from_config');
+  assert(
+    managed !== -1 && created !== -1 && managed < created,
+    'setup builds a window before AppState is managed',
+  );
+});
+
 // Release gate: the release workflow must land as a draft and re-assert
 // that state, and the updater manifest must wait for the release's
 // `published` event. A `draft: false` here would ship every tag unreviewed,
@@ -1515,6 +1581,7 @@ check('releases land as drafts and the updater manifest waits for the published 
 
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['--test', 'tests/settings-ownership.checks.mjs'], { stdio: 'inherit' });
 
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);

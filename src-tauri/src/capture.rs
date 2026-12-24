@@ -241,6 +241,17 @@ mod win {
         None
     }
 
+    /// Decode the line copied by `EM_GETLINE`.
+    ///
+    /// Before the message, the first word of the buffer carries the capacity.
+    /// `EM_GETLINE` overwrites that word with the first copied character and
+    /// returns how many characters it copied, so the text starts at index 0 and
+    /// must never skip the first element.
+    pub(super) fn getline_text(buffer: &[u16], copied: usize) -> String {
+        let length = copied.min(buffer.len());
+        String::from_utf16_lossy(&buffer[..length])
+    }
+
     /// The classic edit control under `x,y` plus the global character range of
     /// the word there. Capture and re-selection share it so both agree on the
     /// word and on where it sits.
@@ -289,7 +300,8 @@ mod win {
                 SendMessageW(hwnd, EM_LINEINDEX, Some(WPARAM(line_index as usize)), None).0;
 
             // EM_GETLINE wants the buffer capacity in its first element and
-            // does not count that element in the returned length.
+            // overwrites it with the copied text; the copied line starts at
+            // index 0 and has no terminating null character.
             let mut buffer = vec![0u16; 8192];
             buffer[0] = 8192;
             let copied = SendMessageW(
@@ -302,7 +314,7 @@ mod win {
             if copied == 0 {
                 return None;
             }
-            let line = String::from_utf16_lossy(&buffer[1..copied.min(buffer.len())]);
+            let line = getline_text(&buffer, copied);
 
             let offset = (index - line_start).max(0) as usize;
             let (start, end) = word_span_at_offset(&line, offset)?;
@@ -570,5 +582,20 @@ mod tests {
     fn word_at_offset_handles_empty_and_out_of_range() {
         assert_eq!(word_at_offset("", 0), "");
         assert_eq!(word_at_offset("hello", 999), "hello");
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn getline_text_keeps_the_first_character_and_stops_at_copied() {
+        // EM_GETLINE overwrites the capacity word with the first copied
+        // character, so the line starts at buffer[0].
+        let units: Vec<u16> = "ñandú".encode_utf16().collect();
+        assert_eq!(win::getline_text(&units, units.len()), "ñandú");
+        assert_eq!(win::getline_text(&units, 1), "ñ");
+        assert_eq!(win::getline_text(&units, 0), "");
+        assert_eq!(
+            win::getline_text(&[b'T' as u16, b'h' as u16, b'e' as u16], 3),
+            "The"
+        );
     }
 }

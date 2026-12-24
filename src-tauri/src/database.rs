@@ -33,7 +33,9 @@ const CACHE_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 /// letting the provider detect the language, a word cached under the previous
 /// build was still answered from the stale row. Version 3 added the provider
 /// mask and replaced the English notice stored in an entry with a flag.
-pub const CACHE_SCHEMA_VERSION: i64 = 3;
+/// Version 4 stops serving entries that stored an incomplete lookup or a
+/// provider failure notice from the previous cache policy.
+pub const CACHE_SCHEMA_VERSION: i64 = 4;
 
 /// Cache key for one lookup.
 ///

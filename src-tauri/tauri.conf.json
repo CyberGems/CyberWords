@@ -26,6 +26,7 @@
         "visible": false,
         "center": false,
         "skipTaskbar": true,
+        "create": false,
         "label": "main"
       },
       {
@@ -43,7 +44,8 @@
         "visible": false,
         "center": false,
         "alwaysOnTop": true,
-        "skipTaskbar": true
+        "skipTaskbar": true,
+        "create": false
       }
     ],
     "security": {

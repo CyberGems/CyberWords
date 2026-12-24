@@ -297,11 +297,23 @@ impl LookupService {
         }
 
         // Cache only successful, complete lookups so a provider blip does not
-        // get frozen for a month.
-        let _ = self.db.cache_put(&cache_key, &entry);
+        // get frozen for a month. A card with a missing translation or a
+        // provider failure notice must be retried on the next lookup.
+        if cacheable(&entry) {
+            let _ = self.db.cache_put(&cache_key, &entry);
+        }
         let _ = self.db.record_lookup(&entry, settings.history_limit);
         Ok(entry)
     }
+}
+
+/// Whether a finished lookup may be stored in the cache.
+///
+/// A provider outage is transient: caching a card with a missing translation
+/// or a failure notice would freeze that blip for the whole cache TTL because
+/// the cached entry is returned without asking any provider again.
+fn cacheable(entry: &WordEntry) -> bool {
+    !entry.translation_missing && entry.notices.is_empty()
 }
 
 /// Very small language guesser: enough to pick a provider and a language
@@ -447,5 +459,35 @@ mod tests {
         let result: Option<std::result::Result<u8, AppError>> =
             budgeted(false, "Unused", async { Ok(1_u8) }).await;
         assert!(result.is_none());
+    }
+
+    /// An incomplete card must stay out of the cache: storing a missing
+    /// translation or a provider notice would hide the failure for 30 days.
+    #[test]
+    fn incomplete_results_are_not_cacheable() {
+        let complete = WordEntry {
+            query: "brief".into(),
+            translation: "breve".into(),
+            ..Default::default()
+        };
+        assert!(cacheable(&complete));
+
+        let missing_translation = WordEntry {
+            translation_missing: true,
+            ..complete.clone()
+        };
+        assert!(
+            !cacheable(&missing_translation),
+            "a card without its headline translation was marked cacheable"
+        );
+
+        let mut with_notice = complete.clone();
+        with_notice
+            .notices
+            .push("Google Translate: timed out".into());
+        assert!(
+            !cacheable(&with_notice),
+            "a card carrying a provider failure was marked cacheable"
+        );
     }
 }
