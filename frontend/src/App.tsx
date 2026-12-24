@@ -18,6 +18,7 @@ import {
 import { useTheme } from './hooks/useTheme';
 import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
 import { createLookupTickets } from './lib/lookupTickets';
+import { mergeBackendOwnedSettings } from './lib/settingsOwnership';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { AboutView } from './components/AboutView';
 import { BrandIcon, BrandWordmark } from './components/BrandIcon';
@@ -134,10 +135,25 @@ export default function App() {
   const persistSettings = useCallback(async (next: Settings) => {
     setSettings(next);
     try {
-      await invoke('save_settings', { settings: next });
+      const saved = await invoke<Settings>('save_settings', { settings: next });
+      // The backend owns a few fields (pin, skipped update, tray-pin tip)
+      // and returns the canonical copy after merging incoming changes.
+      setSettings((current) => mergeBackendOwnedSettings(current, saved));
     } catch {
       /* the UI keeps the new value; the next save retries */
     }
+  }, []);
+
+  // Backend commands such as skipping an update or acknowledging the tray-pin
+  // tip change settings without going through the renderer's save path.
+  useEffect(() => {
+    const unlisten = listen<Settings>('settings-changed', (event) => {
+      if (!event.payload) return;
+      setSettings((current) => mergeBackendOwnedSettings(current, event.payload));
+    });
+    return () => {
+      void unlisten.then((off) => off());
+    };
   }, []);
 
   // -- lookup ------------------------------------------------------------
@@ -365,9 +381,9 @@ export default function App() {
         // A dialog owns Escape while it is open: it closes itself in its own
         // capture handler. Both listeners sit on `window`, so the one that was
         // registered first runs first, and the panel was mounted long before
-        // any dialog; without this check the panel closed the whole view and
-        // the dialog never got the key.
-        if (document.querySelector('.confirm-backdrop')) return;
+        // any dialog or context menu; without this check the panel closed the
+        // whole view and the dialog or menu never got the key.
+        if (document.querySelector('.confirm-backdrop, .context-menu')) return;
         // SettingsView owns layered Escape for its search field and closes
         // back to search itself when the query is empty.
         if (view === 'settings') return;
@@ -431,11 +447,13 @@ export default function App() {
   const togglePin = useCallback(async () => {
     const next = !pinned;
     setPinned(next);
+    setSettings((current) => ({ ...current, pinned: next }));
     try {
       await invoke('set_panel_pinned', { pinned: next });
     } catch {
       // The window refused the change; keep the button honest about it.
       setPinned(!next);
+      setSettings((current) => ({ ...current, pinned: !next }));
     }
   }, [pinned]);
 

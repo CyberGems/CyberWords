@@ -25,7 +25,7 @@ const libRs = read('src-tauri/src/lib.rs');
 const INVENTORY = [
   { chord: 'Alt+P/H/S/B/W', scope: 'titlebar chords (pin/history/settings/back/close)', source: hotkeys, anchors: ["pin: 'Alt+P'", "history: 'Alt+H'", "settings: 'Alt+S'", "back: 'Alt+B'", "close: 'Alt+W'"] },
   { chord: 'Alt+<key>', scope: 'chord builder requires Alt alone', source: hotkeys, anchors: ["if (!event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return null;"] },
-  { chord: 'Escape', scope: 'panel layered Escape (dialog owns it first)', source: app, anchors: ["if (document.querySelector('.confirm-backdrop')) return;", "setView('search')"] },
+  { chord: 'Escape', scope: 'panel layered Escape (dialog or context menu owns it first)', source: app, anchors: ["if (document.querySelector('.confirm-backdrop, .context-menu')) return;", "setView('search')"] },
   { chord: 'Printable', scope: 'bare key in search mode focuses the field', source: app, anchors: ["event.key.length === 1", "setFocusSignal((current) => current + 1)"] },
   { chord: 'Enter', scope: 'search input runs the lookup', source: app, anchors: ["if (event.key === 'Enter') void runLookup(query);"] },
   { chord: 'Escape', scope: 'confirmation dialog cancels in capture phase', source: confirmDialog, anchors: ["window.addEventListener('keydown', onKeyDown, true)", "event.stopPropagation();"] },

@@ -68,6 +68,16 @@ impl AppState {
     }
 }
 
+/// Fields that Rust commands own. The renderer mirrors them so the UI can show
+/// them, but it never edits them directly: a stale copy arriving in a full
+/// `save_settings` payload must not undo a pin toggle, a skipped update or the
+/// tray-pin acknowledgement the backend already persisted.
+fn preserve_backend_owned_settings(incoming: &mut Settings, current: &Settings) {
+    incoming.pinned = current.pinned;
+    incoming.skipped_update_version = current.skipped_update_version.clone();
+    incoming.has_seen_tray_pin_tip = current.has_seen_tray_pin_tip;
+}
+
 const MAIN_WINDOW: &str = "main";
 const TRAY_PIN_TIP_WINDOW: &str = "tray_pin_tip";
 const TRAY_PIN_TIP_WIDTH: f64 = 392.0;
@@ -101,12 +111,13 @@ async fn get_settings(state: tauri::State<'_, AppState>) -> Result<Settings> {
 async fn save_settings(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
-    settings: Settings,
+    mut settings: Settings,
 ) -> Result<Settings> {
-    state.db.save_settings(&settings)?;
     let previous = {
         let mut guard = state.settings.lock();
+        preserve_backend_owned_settings(&mut settings, &guard);
         let previous = guard.clone();
+        state.db.save_settings(&settings)?;
         *guard = settings.clone();
         previous
     };
@@ -307,18 +318,26 @@ async fn hide_panel(app: AppHandle, state: tauri::State<'_, AppState>) -> Result
 /// different field from `pin_by_default`: that one says how a fresh panel
 /// starts, this one records what the user last chose.
 #[tauri::command]
-async fn set_panel_pinned(state: tauri::State<'_, AppState>, pinned: bool) -> Result<()> {
+async fn set_panel_pinned(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    pinned: bool,
+) -> Result<()> {
     *state.pinned.lock() = pinned;
-    let mut settings = state.settings.lock();
-    if settings.pinned != Some(pinned) {
-        settings.pinned = Some(pinned);
-        // A save failure must not make the button look broken: the pin already
-        // took effect in this session and only the restart persistence would be
-        // lost, which the log records.
-        if let Err(error) = state.db.save_settings(&settings) {
-            log::warn!("pin: could not persist: {error}");
+    let snapshot = {
+        let mut settings = state.settings.lock();
+        if settings.pinned != Some(pinned) {
+            settings.pinned = Some(pinned);
+            // A save failure must not make the button look broken: the pin already
+            // took effect in this session and only the restart persistence would be
+            // lost, which the log records.
+            if let Err(error) = state.db.save_settings(&settings) {
+                log::warn!("pin: could not persist: {error}");
+            }
         }
-    }
+        settings.clone()
+    };
+    let _ = app.emit("settings-changed", &snapshot);
     Ok(())
 }
 
@@ -1288,7 +1307,8 @@ pub fn run_app() {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_tray_tooltip, languages};
+    use super::{format_tray_tooltip, languages, preserve_backend_owned_settings};
+    use crate::database::Settings;
 
     /// A language that reached the picker but not the generated list would
     /// never be selected for its own system locale.
@@ -1342,6 +1362,34 @@ mod tests {
         let long = format_tray_tooltip(Some("Ctrl+Alt+Shift+Super+Meta+Win+Hyper+Command+Option+Shift+KeyX"));
         assert!(long.chars().count() <= 63, "tooltip exceeds 63 chars: {long}");
         assert!(long.ends_with('…'), "long tooltip must end with an ellipsis: {long}");
+    }
+
+    /// A renderer's full-object save can carry stale mirrors of the fields
+    /// Rust commands own. Those fields must keep the backend's value while the
+    /// settings the renderer actually edits still change.
+    #[test]
+    fn a_stale_renderer_save_cannot_undo_backend_owned_fields() {
+        let current = Settings {
+            pinned: Some(true),
+            skipped_update_version: "0.4.0".into(),
+            has_seen_tray_pin_tip: true,
+            theme: "gray".into(),
+            ..Default::default()
+        };
+        let mut incoming = Settings {
+            pinned: Some(false),
+            skipped_update_version: String::new(),
+            has_seen_tray_pin_tip: false,
+            theme: "light".into(),
+            ..Default::default()
+        };
+
+        preserve_backend_owned_settings(&mut incoming, &current);
+
+        assert_eq!(incoming.pinned, Some(true));
+        assert_eq!(incoming.skipped_update_version, "0.4.0");
+        assert!(incoming.has_seen_tray_pin_tip);
+        assert_eq!(incoming.theme, "light");
     }
 }
 

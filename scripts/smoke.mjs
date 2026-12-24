@@ -1457,6 +1457,49 @@ check('CSP is set and the opener is scoped to this app', () => {
   assert(updater.includes('is_ascii_digit()'), 'open_release_page no longer validates the version before building the URL');
 });
 
+// -- backend-owned settings stay authoritative --------------------------
+// The renderer sends the whole settings object on every change. The pin,
+// skipped update and tray-pin acknowledgement are owned by Rust commands, so
+// they must be preserved on save and pushed back to the panel.
+check('backend-owned settings survive a stale renderer save and sync back', () => {
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const updater = fs.readFileSync(path.join(root, 'src-tauri/src/updater.rs'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  assert(
+    /fn preserve_backend_owned_settings\(/.test(lib) &&
+      lib.includes('preserve_backend_owned_settings(&mut settings, &guard);'),
+    'save_settings no longer preserves the fields Rust commands own',
+  );
+  assert(
+    /fn set_panel_pinned[\s\S]{0,1200}settings-changed/.test(lib),
+    'set_panel_pinned does not notify the panel of the canonical settings',
+  );
+  assert(
+    /pub fn skip_update[\s\S]{0,1500}settings-changed/.test(updater),
+    'skip_update does not notify the panel of the skipped version',
+  );
+  assert(
+    app.includes("listen<Settings>('settings-changed'") &&
+      app.includes('mergeBackendOwnedSettings'),
+    'the panel does not merge backend-owned settings from the settings-changed event',
+  );
+});
+
+// -- incomplete lookups never enter the cache ---------------------------
+check('only complete lookups are cached', () => {
+  const lookup = fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8');
+  assert(
+    /fn cacheable\(entry: &WordEntry\) -> bool \{\s*!entry\.translation_missing && entry\.notices\.is_empty\(\)\s*\}/.test(
+      lookup,
+    ),
+    'the cache guard accepts a missing translation or a provider notice',
+  );
+  assert(
+    /if cacheable\(&entry\) \{\s*let _ = self\.db\.cache_put/.test(lookup),
+    'the finish path still caches every answered lookup unconditionally',
+  );
+});
+
 // Release gate: the release workflow must land as a draft and re-assert
 // that state, and the updater manifest must wait for the release's
 // `published` event. A `draft: false` here would ship every tag unreviewed,
@@ -1515,6 +1558,7 @@ check('releases land as drafts and the updater manifest waits for the published 
 
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['--test', 'tests/settings-ownership.checks.mjs'], { stdio: 'inherit' });
 
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);

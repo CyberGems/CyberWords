@@ -179,14 +179,16 @@ pub async fn run_background_check(app: AppHandle) {
 #[tauri::command]
 pub fn skip_update(app: AppHandle, version: String) -> Result<(), String> {
     let state = app.state::<AppState>();
-    {
+    let snapshot = {
         let mut settings = state.settings.lock();
         settings.skipped_update_version = version.clone();
         state
             .db
             .save_settings(&settings)
             .map_err(|error| error.to_string())?;
-    }
+        settings.clone()
+    };
+    let _ = app.emit("settings-changed", &snapshot);
 
     let updater = app.state::<UpdaterState>();
     let mut pending = lock_or_recover(&updater.pending);
