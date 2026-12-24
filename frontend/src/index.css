@@ -445,6 +445,17 @@
     color: hsl(var(--foreground));
   }
 
+  /* Suite brand header: logo + wordmark aligned to the right edge of the
+     flyout, in neutral foreground-muted, not the accent. */
+  .tray-menu-row-brand {
+    @apply justify-end;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .tray-menu-row-brand .tray-menu-row-icon {
+    color: hsl(var(--muted-foreground));
+  }
+
   .tray-menu-row:hover,
   .tray-menu-row:focus-visible {
     @apply outline-none;

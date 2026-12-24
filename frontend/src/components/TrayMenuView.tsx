@@ -317,7 +317,7 @@ export function TrayMenuView({
                   void invoke('open_about_link', { target: 'website' }).catch(() => {});
                 })}
                 aria-label={t('trayMenu.suite.title')}
-                className="tray-menu-row"
+                className="tray-menu-row tray-menu-row-brand"
               >
                 <span className="tray-menu-row-icon">
                   <img
@@ -327,8 +327,8 @@ export function TrayMenuView({
                     draggable={false}
                   />
                 </span>
-                <span className="flex min-w-0 flex-1 items-baseline">
-                  <span className="truncate text-[13px] font-medium">CyberGems</span>
+                <span className="flex min-w-0 items-baseline justify-end">
+                  <span className="truncate text-[13px] font-medium text-muted-foreground">CyberGems</span>
                 </span>
               </button>
               {SUITE_APPS.map((app) => (
