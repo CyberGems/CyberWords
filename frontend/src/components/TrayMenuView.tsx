@@ -156,11 +156,24 @@ export function TrayMenuView({
       role="menu"
       aria-label={t('trayMenu.title')}
     >
-      {/* Header: identity and version, the same top strip CyberPaste uses. */}
-      <div className="flex items-center gap-2 px-2 pb-1.5 pt-1">
-        <BrandIcon className="h-4 w-4 shrink-0 select-none" />
-        <BrandWordmark className="text-[13px]" />
-        <span className="text-[12px] text-muted-foreground">v{state?.version ?? '…'}</span>
+      {/* Header: identity and version; opens About, like the reference header. */}
+      <div className="flex items-center px-3.5 pb-2 pt-3">
+        <Tooltip label={t('about.title')} placement="bottom">
+          <button
+            type="button"
+            onClick={run(onShowAbout)}
+            aria-label={t('about.title')}
+            className="group flex flex-1 select-none items-center justify-center gap-[7px] rounded-xl px-1 py-1 text-[12px] font-medium tracking-wide transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary dark:hover:bg-white/[0.03]"
+          >
+            <span className="inline-flex items-baseline gap-[5px] opacity-60 transition-opacity duration-200 group-hover:opacity-100">
+              <BrandIcon className="pointer-events-none h-4 w-4 shrink-0 select-none self-center opacity-85 transition duration-200 group-hover:scale-110 group-hover:opacity-100" />
+              <BrandWordmark className="text-[12px]" />
+              <span className="pointer-events-none text-[11px] font-medium text-muted-foreground">
+                v{state?.version ?? '…'}
+              </span>
+            </span>
+          </button>
+        </Tooltip>
         {state?.update_version && (
           // The suite notice control, not a dot: the same arrow as the titlebars,
           // one action, and the version in the tooltip and the accessible name.
