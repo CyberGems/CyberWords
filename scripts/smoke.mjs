@@ -1223,8 +1223,25 @@ check('the tray menu is the panel view, not a native menu', () => {
     'the tray chevron cannot point the side the flyout opens on',
   );
   assert(
-    lib.includes('fn tray_anchor') && lib.includes('TrayEdge'),
+    lib.includes('fn read_tray_anchor') && lib.includes('tray_menu_anchor'),
     'the tray menu is not anchored to the monitor the tray icon lives on',
+  );
+  // The anchor is read once, at open. Asking the shell again on every resize
+  // pass is what teleported the menu to the primary monitor when a submenu
+  // opened on a secondary screen.
+  assert(
+    !/fn position_panel_tray_corner[\s\S]{0,1200}tray_by_id/.test(lib),
+    'the tray placement re-reads the tray rectangle on every pass',
+  );
+  // The card is placed first and the window built around it, so a flyout cannot
+  // slide it; and the size and position reach the shell in one call.
+  assert(
+    lib.includes('card_width') && lib.includes('SetWindowPos'),
+    'the tray window grows over the card instead of around it',
+  );
+  assert(
+    view.includes('FLYOUT_OPEN_DELAY_MS') && view.includes('scheduleFlyoutClose'),
+    'the tray submenus open on hover without a dwell',
   );
   assert(
     /\.tray-card,\s*\.tray-menu-submenu\s*\{[\s\S]{0,700}backdrop-filter/.test(trayCss),

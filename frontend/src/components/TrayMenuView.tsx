@@ -9,7 +9,6 @@ import {
   BookOpen,
   Bug,
   Check,
-  ChevronLeft,
   ChevronRight,
   ClipboardCopy,
   Download,
@@ -84,6 +83,18 @@ const DONATE_HEART = '#F43F5E';
 /** Transparent frame around the card, counted twice: the window is this much
   bigger than the stage so the shadow and the rounded corners have room. */
 const TRAY_FRAME = 24;
+/** The card's own visible width. The placement needs it separately from the
+  canvas because the card is put on screen first and the window is built around
+  it, so opening a flyout grows the window without moving the card. The visible
+  box, not the padded one: the placement adds the padding itself. */
+const TRAY_CARD_WIDTH = 252;
+/** Hover dwell before a flyout opens or folds, as in the sibling trays. Moving
+  straight across the rows must not churn the window open and shut, and the
+  shorter reopen delay is what lets a pointer travel from a row to its own
+  flyout without the menu collapsing underneath it. */
+const FLYOUT_OPEN_DELAY_MS = 120;
+const FLYOUT_SWAP_DELAY_MS = 60;
+const FLYOUT_CLOSE_DELAY_MS = 220;
 const TRAY_MIN_WIDTH = 276;
 /* Wide enough that the longest localized Help label still grows the flyout
    instead of being clipped by the clamp: no Help row may be trimmed. */
@@ -117,7 +128,52 @@ export function TrayMenuView({
   const [opensRight, setOpensRight] = useState(false);
   const windowRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const lastSizeRef = useRef({ width: 0, height: 0 });
+  /* The hover timers, kept in a ref so a row that is entered and left inside
+     one frame cancels its own pending open instead of racing it. */
+  const flyoutRef = useRef<FlyoutId | null>(null);
+  const timersRef = useRef<{ open: number | null; close: number | null }>({
+    open: null,
+    close: null,
+  });
+
+  // Mirrors the state for the timers, which outlive the render that scheduled
+  // them. Written in an effect, not during the render: a ref assigned in the
+  // body is invisible to a render that never commits.
+  useEffect(() => {
+    flyoutRef.current = flyout;
+  }, [flyout]);
+
+  const cancelFlyoutTimers = useCallback(() => {
+    if (timersRef.current.open !== null) window.clearTimeout(timersRef.current.open);
+    if (timersRef.current.close !== null) window.clearTimeout(timersRef.current.close);
+    timersRef.current = { open: null, close: null };
+  }, []);
+
+  const scheduleFlyoutOpen = useCallback(
+    (target: FlyoutId) => {
+      cancelFlyoutTimers();
+      if (flyoutRef.current === target) return;
+      const delay = flyoutRef.current === null ? FLYOUT_OPEN_DELAY_MS : FLYOUT_SWAP_DELAY_MS;
+      timersRef.current.open = window.setTimeout(() => {
+        timersRef.current.open = null;
+        setFlyout(target);
+      }, delay);
+    },
+    [cancelFlyoutTimers]
+  );
+
+  const scheduleFlyoutClose = useCallback(() => {
+    cancelFlyoutTimers();
+    if (flyoutRef.current === null) return;
+    timersRef.current.close = window.setTimeout(() => {
+      timersRef.current.close = null;
+      setFlyout(null);
+    }, FLYOUT_CLOSE_DELAY_MS);
+  }, [cancelFlyoutTimers]);
+
+  useEffect(() => cancelFlyoutTimers, [cancelFlyoutTimers]);
 
   const loadState = useCallback(() => {
     invoke<TrayMenuState>('tray_menu_state')
@@ -180,14 +236,15 @@ export function TrayMenuView({
     };
   }, [onClose, flyout]);
 
-  // The stage's own box is not the measurement. It is as wide as the window, so
-  // an open flyout overflows it instead of growing it, and reporting that rect
-  // kept the window at the card's width forever: the submenu was rendered
-  // outside the surface and never seen. The union of the children is what the
-  // window has to wrap, whichever side the flyout opens on.
+  // Two measurements go to the placement: the canvas the window has to wrap and
+  // the card inside it. The card is what gets put on screen, and the window is
+  // then built around it, so opening a flyout grows the window without moving
+  // the card. Reporting only the union left the placement clamping a window
+  // that had grown, which slid the card sideways on every hover.
   useEffect(() => {
     const node = stageRef.current;
-    if (!node || !onResize) return;
+    const card = cardRef.current;
+    if (!node || !card || !onResize) return;
     let cancelled = false;
 
     const measure = () => {
@@ -199,13 +256,20 @@ export function TrayMenuView({
       const right = Math.max(...boxes.map((rect) => rect.right));
       const top = Math.min(...boxes.map((rect) => rect.top));
       const bottom = Math.max(...boxes.map((rect) => rect.bottom));
+      const cardRect = card.getBoundingClientRect();
       const next = {
         width: clamp(Math.ceil(right - left) + TRAY_FRAME, TRAY_MIN_WIDTH, TRAY_MAX_WIDTH),
         height: clamp(Math.ceil(bottom - top) + TRAY_FRAME, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
+        cardWidth: TRAY_CARD_WIDTH,
+        cardHeight: clamp(
+          Math.ceil(cardRect.height) + TRAY_FRAME,
+          TRAY_MIN_HEIGHT,
+          TRAY_MAX_HEIGHT
+        ),
       };
       const prev = lastSizeRef.current;
       if (next.width === prev.width && next.height === prev.height) return;
-      lastSizeRef.current = next;
+      lastSizeRef.current = { width: next.width, height: next.height };
       void Promise.resolve(onResize(next)).then((opens) => {
         if (!cancelled && typeof opens === 'boolean') setOpensRight(opens);
       });
@@ -222,7 +286,10 @@ export function TrayMenuView({
     };
   }, [onResize, state, flyout]);
 
-  const toggleFlyout = (id: FlyoutId) => setFlyout((current) => (current === id ? null : id));
+  const toggleFlyout = (id: FlyoutId) => {
+    cancelFlyoutTimers();
+    setFlyout((current) => (current === id ? null : id));
+  };
 
   const openHelpDestination = (target: HelpLinkTarget) => {
     setFlyout(null);
@@ -254,7 +321,15 @@ export function TrayMenuView({
 
   return (
     <div ref={windowRef} className="tray-stage-window select-none">
-      <div ref={stageRef} className={clsx('tray-stage', opensRight && 'is-right')}>
+      <div
+        ref={stageRef}
+        className={clsx('tray-stage', opensRight && 'is-right')}
+        /* The flyout is not inside the card body, so the pointer crosses bare
+           stage to reach it. Holding the close timer while over either keeps it
+           open for the trip, the way the sibling trays do. */
+        onMouseEnter={cancelFlyoutTimers}
+        onMouseLeave={scheduleFlyoutClose}
+      >
         {flyout === 'help' && (
           <div className="tray-menu-submenu" role="menu" aria-label={t('help.title')}>
             <div className="tray-flyout-header">
@@ -422,7 +497,7 @@ export function TrayMenuView({
           </div>
         )}
 
-        <div className="tray-card" role="menu" aria-label={t('trayMenu.title')}>
+        <div ref={cardRef} className="tray-card" role="menu" aria-label={t('trayMenu.title')}>
           {/* Header: identity and version; opens About, like the suite trays.
             The hint is a native title rather than the glass Tooltip because
             that wrapper is `display: contents`, which would drop the header
@@ -454,20 +529,20 @@ export function TrayMenuView({
           )}
 
           <div className="tray-card-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-            {/* Submenus open on hover, the way every Windows menu does: the row
-              under the pointer decides, and a row without a submenu folds the
-              one that was open. Delegated because the flyout is not inside this
-              container, so the pointer can cross the gap to it without closing
-              anything. */}
+            {/* Submenus open on hover, debounced: sweeping the pointer down the
+              rows must not churn the window open and shut, and a row without a
+              submenu only folds what is open once the dwell expires. Delegated
+              because the flyout lives outside this container. */}
             <div
               className="tray-card-body"
               onMouseOver={(event) => {
                 const row =
                   event.target instanceof Element ? event.target.closest('.tray-menu-row') : null;
-                if (!row) return;
-                const id = row.getAttribute('data-flyout');
-                setFlyout(id === 'help' || id === 'suite' ? id : null);
+                const id = row?.getAttribute('data-flyout');
+                if (id === 'help' || id === 'suite') scheduleFlyoutOpen(id);
+                else scheduleFlyoutClose();
               }}
+              onMouseLeave={scheduleFlyoutClose}
             >
               <MenuRow
                 icon={<Search size={14} />}
@@ -491,7 +566,6 @@ export function TrayMenuView({
                 label={t('help.title')}
                 open={flyout === 'help'}
                 flyoutId="help"
-                chevronRight={opensRight}
                 onClick={() => toggleFlyout('help')}
               />
 
@@ -533,7 +607,6 @@ export function TrayMenuView({
                   label={t('trayMenu.suite.title')}
                   open={flyout === 'suite'}
                   flyoutId="suite"
-                  chevronRight={opensRight}
                   onClick={() => toggleFlyout('suite')}
                 />
               )}
@@ -581,7 +654,6 @@ function MenuRow({
   danger,
   open,
   flyoutId,
-  chevronRight,
   noTruncate,
   mark,
   hotkey,
@@ -596,8 +668,6 @@ function MenuRow({
   open?: boolean;
   /** Marks the row as owning a flyout, for the hover rule on the card body. */
   flyoutId?: FlyoutId;
-  /** Points the indicator the way the flyout actually opens. */
-  chevronRight?: boolean;
   noTruncate?: boolean;
   mark?: boolean;
   hotkey?: string;
@@ -631,13 +701,12 @@ function MenuRow({
           <Check size={13} strokeWidth={2.6} aria-hidden="true" />
         </span>
       )}
+      {/* Always rightward, as every Windows menu does it: the mark says "this
+        row has a submenu", not which way it will go. The flyout still flips to
+        the side with room, and the chevron does not follow it. */}
       {flyoutId && (
-        <span className={clsx('tray-menu-row-chevron', chevronRight && 'is-right')}>
-          {chevronRight ? (
-            <ChevronRight size={12} aria-hidden="true" />
-          ) : (
-            <ChevronLeft size={12} aria-hidden="true" />
-          )}
+        <span className="tray-menu-row-chevron">
+          <ChevronRight size={12} aria-hidden="true" />
         </span>
       )}
     </button>
