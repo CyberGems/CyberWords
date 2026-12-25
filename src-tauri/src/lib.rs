@@ -671,7 +671,7 @@ enum TrayEdge {
 /// right, which the frontend needs for the submenu chevrons.
 fn position_panel_tray_corner(window: &WebviewWindow, width: f64, height: f64) -> bool {
     let app = window.app_handle();
-    let (monitor, edge) = match tray_anchor(&app) {
+    let (monitor, edge) = match tray_anchor(app) {
         Some((monitor, edge)) => (Some(monitor), edge),
         // No tray rectangle to read (a shell that does not report one): fall
         // back to the primary monitor and a bottom bar, the default shape.
