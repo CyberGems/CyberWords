@@ -38,6 +38,9 @@
     --ring: 187 95% 26%;
     --primary-rgb: 3, 115, 129;
     --surface-shadow: 0 18px 48px -16px rgba(60, 48, 30, 0.28);
+    /* Top edge highlight of the tray glass card. On the warm off-white face a
+       white line is nearly invisible, so it leans on the surface instead. */
+    --tray-inset-highlight: rgba(255, 255, 255, 0.9);
   }
 
   /* ── Gray: sober neutral graphite surface ─────────────────────────── */
@@ -73,6 +76,7 @@
     --ring: 187 95% 46%;
     --primary-rgb: 6, 203, 229;
     --surface-shadow: 0 20px 48px -18px rgba(0, 0, 0, 0.62);
+    --tray-inset-highlight: rgba(255, 255, 255, 0.07);
   }
 
   /* ── CyberWords: the app's own dark identity (default) ────────────── */
@@ -110,6 +114,7 @@
     --ring: 187 95% 37%;
     --primary-rgb: 5, 163, 184;
     --surface-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.78);
+    --tray-inset-highlight: rgba(255, 255, 255, 0.08);
   }
 
   * {
@@ -437,60 +442,556 @@
   }
 
   /* Tray menu ----------------------------------------------------------- */
-  /* Rows of the tray menu card. Everything is tokenized: the menu opened from
-     the tray must match the panel in all three themes, and the active row is
-     tinted from the accent so a pinned panel reads at a glance. */
+  /* The tray menu is a suite glass card, not a list inside the panel. It sits
+     on a transparent stage so the rounded corners and the shadow have room to
+     bleed, and Help and Suite open as flyouts beside it instead of accordion
+     rows. Every colour comes from a theme token or from the adaptive tint, so
+     the card matches the panel in all three themes and follows the chosen
+     accent the same way the rest of the interface does. */
+  .tray-stage-window {
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 12px;
+    background: transparent;
+  }
+
+  .tray-stage {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  /* Card and flyouts share one glass recipe, the treatment the tooltips
+     already use: a near-opaque popover, a hairline of the active tint, a
+     layered drop with a soft accent glow, and a lit top edge. */
+  .tray-card,
+  .tray-menu-submenu {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid rgba(var(--primary-rgb), 0.16);
+    border-radius: 16px;
+    background-color: hsl(var(--popover) / 0.97);
+    backdrop-filter: blur(16px) saturate(1.6);
+    -webkit-backdrop-filter: blur(16px) saturate(1.6);
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.38),
+      0 2px 6px rgba(0, 0, 0, 0.22),
+      0 0 12px rgba(var(--primary-rgb), 0.1),
+      inset 0 1px 0 var(--tray-inset-highlight);
+  }
+
+  .tray-card {
+    width: 252px;
+    flex: 0 0 252px;
+    max-height: calc(100vh - 24px);
+  }
+
+  /* A flyout grows to fit its longest localized label and never caps: no Help
+     row may be trimmed, in any of the six shipped languages. The Suite flyout
+     is the one exception, because its rows carry a second description line. */
+  .tray-menu-submenu {
+    width: max-content;
+    min-width: 252px;
+    max-height: calc(100vh - 24px);
+    padding: 6px;
+    gap: 2px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    animation: tray-flyout-in 0.13s ease-out both;
+  }
+
+  .tray-menu-submenu-suite {
+    max-width: 300px;
+  }
+
+  @keyframes tray-flyout-in {
+    from {
+      opacity: 0;
+      transform: translateX(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  /* Header: identity and version, centered, opens About. The update notice
+     rides in the corner with the same row metrics and no label of its own;
+     the version lives in the tooltip. */
+  .tray-card-header {
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 12px 14px 8px;
+    border: none;
+    border-radius: 15px 15px 0 0;
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.025em;
+    cursor: pointer;
+    outline: none;
+    transition:
+      background-color 0.15s ease,
+      color 0.12s ease;
+  }
+
+  .tray-card-header:hover,
+  .tray-card-header:focus-visible {
+    background-color: hsl(var(--foreground) / 0.04);
+    color: hsl(var(--foreground));
+    outline: none;
+  }
+
+  .tray-card-header-icon {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    opacity: 0.85;
+    pointer-events: none;
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .tray-card-header:hover .tray-card-header-icon {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+
+  .tray-card-header-name {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    opacity: 0.85;
+    transition: opacity 0.18s ease;
+  }
+
+  .tray-card-header:hover .tray-card-header-name {
+    opacity: 1;
+  }
+
+  .tray-card-header-version {
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+    pointer-events: none;
+  }
+
+  .tray-card-update {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    width: 26px;
+    height: 26px;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 8px;
+    background-color: rgba(var(--primary-rgb), 0.14);
+    color: hsl(var(--primary));
+    cursor: pointer;
+    outline: none;
+    transition: background-color 0.12s ease;
+  }
+
+  .tray-card-update:hover,
+  .tray-card-update:focus-visible {
+    background-color: rgba(var(--primary-rgb), 0.26);
+    outline: none;
+  }
+
+  /* Body and scroll ---------------------------------------------------- */
+  .tray-card-scroll {
+    position: relative;
+    scrollbar-gutter: stable;
+  }
+
+  .tray-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px 6px;
+  }
+
+  /* Rows --------------------------------------------------------------- */
   .tray-menu-row {
-    @apply flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors;
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    min-height: 30px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    transition:
+      background-color 0.12s ease,
+      color 0.12s ease,
+      transform 0.12s ease;
+  }
+
+  /* The suite hover language: the row slides toward the content it opens and
+     its icon lifts. */
+  .tray-menu-row:hover,
+  .tray-menu-row:focus-visible {
+    background-color: rgba(var(--primary-rgb), 0.12);
+    transform: translateX(2px);
+  }
+
+  .tray-menu-row:focus-visible {
+    box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb), 0.45);
+  }
+
+  .tray-menu-row:active {
+    background-color: rgba(var(--primary-rgb), 0.2);
+    transform: scale(0.98);
+  }
+
+  /* The row that opened a flyout stays lit while the flyout is up. */
+  .tray-menu-row.is-open,
+  .tray-menu-row.is-active {
+    background-color: rgba(var(--primary-rgb), 0.14);
     color: hsl(var(--foreground));
   }
 
-  /* Suite brand header: logo + wordmark aligned to the right edge of the
-     flyout, in neutral foreground-muted, not the accent. */
-  .tray-menu-row-brand {
-    @apply justify-end;
+  .tray-menu-row.is-danger:hover,
+  .tray-menu-row.is-danger:focus-visible,
+  .tray-menu-row.is-danger:active {
+    background-color: hsl(var(--destructive) / 0.14);
+    color: hsl(var(--destructive));
+  }
+
+  .tray-menu-row-icon {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    align-items: center;
+    justify-content: center;
     color: hsl(var(--muted-foreground));
+    transition:
+      color 0.12s ease,
+      transform 0.15s ease;
+  }
+
+  .tray-menu-row:hover .tray-menu-row-icon,
+  .tray-menu-row:focus-visible .tray-menu-row-icon,
+  .tray-menu-row.is-open .tray-menu-row-icon {
+    color: hsl(var(--primary));
+    transform: scale(1.08);
+  }
+
+  .tray-menu-row.is-danger .tray-menu-row-icon {
+    color: hsl(var(--destructive));
+  }
+
+  .tray-menu-row.is-danger:hover .tray-menu-row-icon,
+  .tray-menu-row.is-danger:focus-visible .tray-menu-row-icon {
+    color: hsl(var(--destructive));
+    filter: drop-shadow(0 0 5px hsl(var(--destructive) / 0.5));
+    transform: scale(1.08);
+  }
+
+  .tray-menu-row-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .tray-menu-row-text {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A flyout row grows the flyout instead of trimming itself. */
+  .tray-menu-row-text.is-full {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .tray-menu-row-desc {
+    max-width: 100%;
+    overflow: hidden;
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Keycap hint, the same chip the tooltips use. Only rows whose chord really
+     fires while the menu is open carry one. */
+  .tray-row-key {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border: 1px solid hsl(var(--muted-foreground) / 0.34);
+    border-radius: 4px;
+    background-color: hsl(var(--muted-foreground) / 0.12);
+    color: hsl(var(--muted-foreground));
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    line-height: 1.35;
+  }
+
+  .tray-menu-row:hover .tray-row-key,
+  .tray-menu-row:focus-visible .tray-row-key {
+    border-color: rgba(var(--primary-rgb), 0.5);
+    color: hsl(var(--primary));
+  }
+
+  /* Trailing state mark: the pin row shows it while the panel is pinned, so a
+     pinned panel never looks stuck. */
+  .tray-row-mark {
+    display: inline-flex;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    align-items: center;
+    justify-content: center;
+    color: hsl(var(--primary));
+  }
+
+  /* Submenu indicator. It points the way the flyout opens: to the left, away
+     from the taskbar corner. */
+  .tray-menu-row-chevron {
+    display: inline-flex;
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    align-items: center;
+    justify-content: center;
+    color: hsl(var(--muted-foreground));
+    transition:
+      color 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  .tray-menu-row:hover .tray-menu-row-chevron,
+  .tray-menu-row.is-open .tray-menu-row-chevron {
+    color: hsl(var(--primary));
+    transform: translateX(-2px);
+  }
+
+  /* Flyout header ------------------------------------------------------ */
+  .tray-flyout-header {
+    box-sizing: border-box;
+    display: flex;
+    min-height: 30px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px 2px;
+  }
+
+  .tray-flyout-header-icon {
+    color: hsl(var(--primary));
+    filter: drop-shadow(0 0 4px rgba(var(--primary-rgb), 0.45));
+  }
+
+  .tray-sub-title {
+    min-width: 0;
+    flex: 1;
+    color: hsl(var(--foreground));
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  /* Suite brand header: logo then wordmark, neutral foreground, not the
+     accent. It opens the official website. */
+  .tray-menu-row-brand {
+    justify-content: flex-start;
+    color: hsl(var(--foreground));
+    font-weight: 600;
+    letter-spacing: 0.03em;
   }
 
   .tray-menu-row-brand .tray-menu-row-icon {
     color: hsl(var(--muted-foreground));
   }
 
-  .tray-menu-row:hover,
-  .tray-menu-row:focus-visible {
-    @apply outline-none;
-    background-color: hsl(var(--secondary));
+  .tray-menu-row-brand .tray-sub-title {
+    flex: 0 1 auto;
   }
 
-  .tray-menu-row.is-active {
-    background-color: hsl(var(--primary) / 0.12);
-    color: hsl(var(--foreground));
+  .tray-brand-mark {
+    display: block;
+    width: 16px;
+    height: 16px;
+    filter: drop-shadow(0 0 3px rgba(var(--primary-rgb), 0.28));
+    transition: transform 0.18s ease;
   }
 
-  .tray-menu-row.is-danger:hover,
-  .tray-menu-row.is-danger:focus-visible {
-    background-color: hsl(var(--destructive) / 0.16);
-    color: hsl(var(--destructive));
+  .tray-menu-row-brand:hover .tray-brand-mark {
+    transform: scale(1.08);
   }
 
-  .tray-menu-row-icon {
-    @apply flex h-5 w-5 shrink-0 items-center justify-center;
-    color: hsl(var(--muted-foreground));
+  /* Suite app rows: a lit halo behind each icon so the borrowed artwork reads
+     as part of the card instead of pasted onto it. */
+  .tray-suite-icon {
+    position: relative;
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
   }
 
-  .tray-menu-row:hover .tray-menu-row-icon,
-  .tray-menu-row:focus-visible .tray-menu-row-icon {
+  .tray-suite-icon::before {
+    position: absolute;
+    inset: -3px;
+    z-index: 0;
+    border-radius: 6px;
+    background: rgba(var(--primary-rgb), 0.22);
+    filter: blur(3.5px);
+    content: '';
+  }
+
+  .tray-suite-icon img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+  }
+
+  .tray-suite-item {
+    min-height: 38px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tray-suite-item .tray-menu-row-text {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+
+  .tray-suite-item .tray-menu-row-desc {
+    font-size: 9.5px;
+    line-height: 1.15;
+  }
+
+  .tray-suite-all {
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid rgba(var(--primary-rgb), 0.15);
+    background-color: rgba(var(--primary-rgb), 0.04);
     color: hsl(var(--primary));
+    font-size: 11px;
   }
 
-  .tray-menu-row.is-danger:hover .tray-menu-row-icon,
-  .tray-menu-row.is-danger:focus-visible .tray-menu-row-icon {
-    color: hsl(var(--destructive));
+  .tray-suite-all .tray-menu-row-copy {
+    flex: 0 1 auto;
   }
 
-  .tray-menu-submenu {
-    @apply ml-2 flex flex-col gap-0.5 pl-2;
-    border-left: 1px solid hsl(var(--border) / 0.6);
+  .tray-suite-all:hover,
+  .tray-suite-all:focus-visible {
+    border-color: hsl(var(--primary));
+    background-color: rgba(var(--primary-rgb), 0.14);
+    transform: none;
+  }
+
+  /* Dividers, scoped so the panel's own `.divider` keeps its flat hairline. */
+  .tray-card .divider,
+  .tray-menu-submenu .divider {
+    height: 1px;
+    flex: 0 0 auto;
+    margin: 3px 4px;
+    background: linear-gradient(90deg, transparent, hsl(var(--border)), transparent);
+  }
+
+  /* Thin accent scrollbar inside the card and the flyouts. */
+  .tray-card-scroll::-webkit-scrollbar,
+  .tray-menu-submenu::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .tray-card-scroll::-webkit-scrollbar-button,
+  .tray-menu-submenu::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .tray-card-scroll::-webkit-scrollbar-track,
+  .tray-menu-submenu::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .tray-card-scroll::-webkit-scrollbar-thumb,
+  .tray-menu-submenu::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: rgba(var(--primary-rgb), 0.3);
+  }
+
+  .tray-card-scroll::-webkit-scrollbar-thumb:hover,
+  .tray-menu-submenu::-webkit-scrollbar-thumb:hover {
+    background: rgba(var(--primary-rgb), 0.55);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tray-menu-row:hover,
+    .tray-menu-row:focus-visible,
+    .tray-menu-row:active,
+    .tray-suite-all:hover,
+    .tray-suite-all:focus-visible {
+      transform: none;
+    }
+
+    .tray-menu-row:hover .tray-menu-row-icon,
+    .tray-menu-row:focus-visible .tray-menu-row-icon,
+    .tray-menu-row.is-open .tray-menu-row-icon,
+    .tray-menu-row.is-danger:hover .tray-menu-row-icon,
+    .tray-menu-row.is-danger:focus-visible .tray-menu-row-icon,
+    .tray-menu-row:hover .tray-menu-row-chevron,
+    .tray-menu-row.is-open .tray-menu-row-chevron,
+    .tray-card-header:hover .tray-card-header-icon,
+    .tray-menu-row-brand:hover .tray-brand-mark {
+      transform: none;
+    }
+
+    .tray-menu-submenu {
+      animation: none;
+    }
   }
 
   /* Context menu -------------------------------------------------------- */
