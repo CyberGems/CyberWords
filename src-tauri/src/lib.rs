@@ -516,12 +516,11 @@ async fn place_panel(app: AppHandle, width: f64, height: f64) -> Result<()> {
 }
 
 #[tauri::command]
-async fn place_panel_tray_corner(app: AppHandle, width: f64, height: f64) -> Result<()> {
+async fn place_panel_tray_corner(app: AppHandle, width: f64, height: f64) -> Result<bool> {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
-        return Ok(());
+        return Ok(false);
     };
-    position_panel_tray_corner(&window, width, height);
-    Ok(())
+    Ok(position_panel_tray_corner(&window, width, height))
 }
 
 #[tauri::command]
@@ -612,13 +611,78 @@ fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
 }
 
-fn position_panel_tray_corner(window: &WebviewWindow, width: f64, height: f64) {
-    let monitor = window
-        .app_handle()
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .or_else(|| window.current_monitor().ok().flatten());
+/// Which edge of its work area the taskbar hugs, together with the monitor the
+/// tray icon actually lives on.
+///
+/// Both matter. Resolving the monitor from the tray rectangle is what puts the
+/// menu on the screen the tray is on, instead of the primary one; the edge is
+/// what decides which way the flyouts open, so a bar docked to the left of the
+/// screen gets a card pinned to that side and a submenu that grows rightward.
+fn tray_anchor(app: &AppHandle) -> Option<(tauri::Monitor, TrayEdge)> {
+    use tauri::{Position, Size};
+    let rect = app.tray_by_id("main").and_then(|tray| tray.rect().ok().flatten())?;
+    let (x, y, w, h) = match (rect.position, rect.size) {
+        (Position::Physical(p), Size::Physical(s)) => (
+            p.x as f64,
+            p.y as f64,
+            s.width as f64,
+            s.height as f64,
+        ),
+        (Position::Logical(p), Size::Logical(s)) => (p.x, p.y, s.width, s.height),
+        _ => return None,
+    };
+    let cx = x + w / 2.0;
+    let cy = y + h / 2.0;
+    let monitor = app.monitor_from_point(cx, cy).ok().flatten()?;
+    let area = monitor.work_area();
+    // A wide, short rectangle is a horizontal bar and the reverse a vertical
+    // one. The bar sits outside the work area, so the nearer of the two edges
+    // on the relevant axis is the one it hugs; comparing distances also holds
+    // when an auto-hidden bar leaves the work area at the full monitor size.
+    let edge = if w >= h {
+        let to_top = cy - area.position.y as f64;
+        let to_bottom = (area.position.y as f64 + area.size.height as f64) - cy;
+        if to_top < to_bottom {
+            TrayEdge::Top
+        } else {
+            TrayEdge::Bottom
+        }
+    } else {
+        let to_left = cx - area.position.x as f64;
+        let to_right = (area.position.x as f64 + area.size.width as f64) - cx;
+        if to_left < to_right {
+            TrayEdge::Left
+        } else {
+            TrayEdge::Right
+        }
+    };
+    Some((monitor, edge))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TrayEdge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+/// Places the menu against the tray and reports whether its flyouts open to the
+/// right, which the frontend needs for the submenu chevrons.
+fn position_panel_tray_corner(window: &WebviewWindow, width: f64, height: f64) -> bool {
+    let app = window.app_handle();
+    let (monitor, edge) = match tray_anchor(app) {
+        Some((monitor, edge)) => (Some(monitor), edge),
+        // No tray rectangle to read (a shell that does not report one): fall
+        // back to the primary monitor and a bottom bar, the default shape.
+        None => (
+            app.primary_monitor()
+                .ok()
+                .flatten()
+                .or_else(|| window.current_monitor().ok().flatten()),
+            TrayEdge::Bottom,
+        ),
+    };
 
     let (area_x, area_y, area_w, area_h, scale) = match monitor {
         Some(monitor) => {
@@ -637,11 +701,31 @@ fn position_panel_tray_corner(window: &WebviewWindow, width: f64, height: f64) {
     let physical_width = width * scale;
     let physical_height = height * scale;
     let margin = 12.0 * scale;
-    let x = (area_x + area_w - physical_width - margin).max(area_x);
-    let y = (area_y + area_h - physical_height - margin).max(area_y);
+    // The card hugs the edge the tray sits on and its flyouts open away from it,
+    // so the submenu never tries to grow off the screen the bar occupies.
+    let opens_right = matches!(edge, TrayEdge::Left);
+    let x = if opens_right {
+        area_x + margin
+    } else {
+        area_x + area_w - physical_width - margin
+    };
+    let y = if matches!(edge, TrayEdge::Top) {
+        area_y + margin
+    } else {
+        area_y + area_h - physical_height - margin
+    };
+    // A work area too narrow for the window keeps the card on screen by
+    // pinning it to the area edge rather than letting it hang off.
+    let x = x
+        .max(area_x)
+        .min((area_x + area_w - physical_width).max(area_x));
+    let y = y
+        .max(area_y)
+        .min((area_y + area_h - physical_height).max(area_y));
 
     let _ = window.set_size(tauri::LogicalSize::new(width, height));
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    opens_right
 }
 
 fn position_panel_center(window: &WebviewWindow, width: f64, height: f64) {
@@ -1042,7 +1126,7 @@ pub(crate) fn open_tray_menu_window(app: &AppHandle) -> tauri::Result<()> {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return Err(tauri::Error::WindowNotFound);
     };
-    position_panel_tray_corner(&window, 276.0, 430.0);
+    let _ = position_panel_tray_corner(&window, 276.0, 430.0);
     reveal_panel(&window);
     let _ = window.set_focus();
     let _ = window.emit("panel-mode", "tray-menu");

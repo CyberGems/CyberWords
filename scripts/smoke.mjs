@@ -1189,7 +1189,7 @@ check('the tray menu is the panel view, not a native menu', () => {
   // beside it. The stage is what the resize reports, so a flyout widens the
   // window to the left and the card never moves off the tray corner.
   assert(
-    view.includes('tray-stage-window') && view.includes('className="tray-stage"'),
+    view.includes('tray-stage-window') && view.includes("'tray-stage'"),
     'the tray menu is not a card on a transparent stage',
   );
   assert(
@@ -1197,6 +1197,35 @@ check('the tray menu is the panel view, not a native menu', () => {
     'the tray menu card is not measured as part of a stage',
   );
   const trayCss = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
+  // The flyout must not shrink into the space the card already took, and the
+  // measurement must cover the union of the children rather than the stage's
+  // own box, which is as wide as the window. Both were why a submenu opened
+  // invisibly outside the surface.
+  assert(
+    view.includes('Math.min(...boxes.map((rect) => rect.left))'),
+    'the tray menu measures the stage box instead of the union of its children',
+  );
+  assert(
+    /\.tray-menu-submenu\s*\{[\s\S]{0,900}flex:\s*0\s+0\s+auto/.test(trayCss),
+    'the tray flyouts can shrink to fit the card and vanish',
+  );
+  assert(
+    !/\.tray-(?:card|menu-submenu)\s*\{[\s\S]{0,900}max-height:\s*calc\(100vh/.test(trayCss),
+    'the tray card or flyout caps its height against the viewport it sizes',
+  );
+  // Submenus open on hover, and the chevron points the way the flyout opens.
+  assert(
+    view.includes('data-flyout') && view.includes('onMouseOver'),
+    'the tray submenus do not open on hover',
+  );
+  assert(
+    view.includes('ChevronRight') && view.includes('opensRight'),
+    'the tray chevron cannot point the side the flyout opens on',
+  );
+  assert(
+    lib.includes('fn tray_anchor') && lib.includes('TrayEdge'),
+    'the tray menu is not anchored to the monitor the tray icon lives on',
+  );
   assert(
     /\.tray-card,\s*\.tray-menu-submenu\s*\{[\s\S]{0,700}backdrop-filter/.test(trayCss),
     'the tray card and its flyouts are not the suite glass treatment',

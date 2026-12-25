@@ -304,9 +304,15 @@ export default function App() {
   // more lines and the window has to grow with it. The measurement covers the
   // stage, not just the card, so an open flyout widens the window to the left
   // and the card stays put against the tray corner.
-  const handleTrayMenuResize = useCallback((size: { width: number; height: number }) => {
-    void invoke('place_panel_tray_corner', size).catch(() => {});
-  }, []);
+  /* Resizing is also how the view learns which way its flyouts must open: the
+     placement resolves the tray rectangle and answers with the side away from
+     the taskbar, so a bar docked left gets a card pinned left and submenus that
+     grow right. A failed call reports the default side rather than throwing. */
+  const handleTrayMenuResize = useCallback(
+    (size: { width: number; height: number }): Promise<boolean> =>
+      invoke<boolean>('place_panel_tray_corner', size).catch(() => false),
+    []
+  );
 
   const closeTrayMenu = useCallback(() => {
     setView('search');

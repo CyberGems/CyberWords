@@ -494,7 +494,13 @@
   .tray-card {
     width: 252px;
     flex: 0 0 252px;
-    max-height: calc(100vh - 24px);
+    /* A fixed ceiling, not `100vh`. The window is sized from the measurement of
+       these boxes, so a height expressed through the viewport reads back the
+       window's own current size: the card could never grow past the size it
+       opened at, and a flyout was clipped to nothing. This constant is
+       TRAY_MAX_HEIGHT minus TRAY_FRAME in TrayMenuView.tsx, the point where the
+       measurement is clamped; the two bound the same thing from each side. */
+    max-height: 736px;
   }
 
   /* A flyout grows to fit its longest localized label and never caps: no Help
@@ -503,7 +509,14 @@
   .tray-menu-submenu {
     width: max-content;
     min-width: 252px;
-    max-height: calc(100vh - 24px);
+    max-height: 736px;
+    /* `flex: 0 0 auto`, not the default shrinkable item. The stage is as wide
+       as the window, so a shrinking flyout folded itself to fit the space the
+       card had already taken and reported that shrunken width back: the window
+       never grew and the submenu stayed invisible. Fixed sizing keeps its
+       max-content width, overflows the stage to the side it opens on, and the
+       window grows over it on the next measurement. */
+    flex: 0 0 auto;
     padding: 6px;
     gap: 2px;
     overflow-y: auto;
@@ -515,10 +528,40 @@
     max-width: 300px;
   }
 
+  /* The flyout opens on the side away from the taskbar, which the placement
+     reports. Reversing the visual order puts the submenu to the right of the
+     card, and the stage starts packing from the left edge so the card stays
+     where the window is anchored. */
+  .tray-stage.is-right {
+    justify-content: flex-start;
+  }
+
+  .tray-stage.is-right .tray-card {
+    order: 0;
+  }
+
+  .tray-stage.is-right .tray-menu-submenu {
+    order: 1;
+    animation-name: tray-flyout-in-right;
+  }
+
   @keyframes tray-flyout-in {
     from {
       opacity: 0;
       transform: translateX(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  /* The mirrored entrance: a submenu opening rightward slides in from the
+     left, off the card, not from the screen edge it is heading for. */
+  @keyframes tray-flyout-in-right {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
     }
     to {
       opacity: 1;
@@ -683,11 +726,13 @@
     color: hsl(var(--foreground));
   }
 
+  /* Quit reads as a warning through its icon and its hover wash only. The label
+     stays in the foreground token like every other row: turning the words red
+     made the last row shout while saying nothing the icon did not. */
   .tray-menu-row.is-danger:hover,
   .tray-menu-row.is-danger:focus-visible,
   .tray-menu-row.is-danger:active {
     background-color: hsl(var(--destructive) / 0.14);
-    color: hsl(var(--destructive));
   }
 
   .tray-menu-row-icon {
@@ -807,6 +852,17 @@
   .tray-menu-row.is-open .tray-menu-row-chevron {
     color: hsl(var(--primary));
     transform: translateX(-2px);
+  }
+
+  /* The nudge follows the side the flyout opens on, which is the side away
+     from the taskbar, decided by Rust from the tray rectangle. */
+  .tray-menu-row-chevron.is-right {
+    transform: translateX(2px);
+  }
+
+  .tray-menu-row:hover .tray-menu-row-chevron.is-right,
+  .tray-menu-row.is-open .tray-menu-row-chevron.is-right {
+    transform: translateX(2px);
   }
 
   /* Flyout header ------------------------------------------------------ */

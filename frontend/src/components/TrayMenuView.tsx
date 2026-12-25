@@ -10,9 +10,11 @@ import {
   Bug,
   Check,
   ChevronLeft,
+  ChevronRight,
   ClipboardCopy,
   Download,
   Gem,
+  LayoutGrid,
   Heart,
   HelpCircle,
   History,
@@ -55,8 +57,8 @@ interface TrayMenuViewProps {
   onCopyDiagnostics: () => Promise<void>;
   onClose: () => void;
   /** Reports the rendered stage size so the window wraps the card and any
-    open flyout exactly. */
-  onResize?: (size: { width: number; height: number }) => void;
+    open flyout exactly, and answers with the side the flyouts must open on. */
+  onResize?: (size: { width: number; height: number }) => Promise<boolean> | void;
 }
 
 /**
@@ -109,6 +111,10 @@ export function TrayMenuView({
   // One open flyout at a time, so Help and Suite cannot stack.
   const [flyout, setFlyout] = useState<FlyoutId | null>(null);
   const [state, setState] = useState<TrayMenuState | null>(null);
+  /* Which way the flyouts open, reported by the placement: the side away from
+     the taskbar, so a bar docked to the left of the screen gets a card pinned
+     to that edge and submenus that grow rightward instead of off-screen. */
+  const [opensRight, setOpensRight] = useState(false);
   const windowRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const lastSizeRef = useRef({ width: 0, height: 0 });
@@ -174,27 +180,43 @@ export function TrayMenuView({
     };
   }, [onClose, flyout]);
 
-  // The stage, not the card, is what gets measured: when a flyout opens the
-  // union is wider, and the window has to grow with it.
+  // The stage's own box is not the measurement. It is as wide as the window, so
+  // an open flyout overflows it instead of growing it, and reporting that rect
+  // kept the window at the card's width forever: the submenu was rendered
+  // outside the surface and never seen. The union of the children is what the
+  // window has to wrap, whichever side the flyout opens on.
   useEffect(() => {
     const node = stageRef.current;
     if (!node || !onResize) return;
+    let cancelled = false;
+
     const measure = () => {
-      const rect = node.getBoundingClientRect();
+      const boxes = Array.from(node.children)
+        .map((child) => child.getBoundingClientRect())
+        .filter((rect) => rect.width > 0 && rect.height > 0);
+      if (boxes.length === 0) return;
+      const left = Math.min(...boxes.map((rect) => rect.left));
+      const right = Math.max(...boxes.map((rect) => rect.right));
+      const top = Math.min(...boxes.map((rect) => rect.top));
+      const bottom = Math.max(...boxes.map((rect) => rect.bottom));
       const next = {
-        width: clamp(Math.ceil(rect.width) + TRAY_FRAME, TRAY_MIN_WIDTH, TRAY_MAX_WIDTH),
-        height: clamp(Math.ceil(rect.height) + TRAY_FRAME, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
+        width: clamp(Math.ceil(right - left) + TRAY_FRAME, TRAY_MIN_WIDTH, TRAY_MAX_WIDTH),
+        height: clamp(Math.ceil(bottom - top) + TRAY_FRAME, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
       };
       const prev = lastSizeRef.current;
-      if (next.width !== prev.width || next.height !== prev.height) {
-        lastSizeRef.current = next;
-        onResize(next);
-      }
+      if (next.width === prev.width && next.height === prev.height) return;
+      lastSizeRef.current = next;
+      void Promise.resolve(onResize(next)).then((opens) => {
+        if (!cancelled && typeof opens === 'boolean') setOpensRight(opens);
+      });
     };
+
     const raf = window.requestAnimationFrame(measure);
     const observer = new ResizeObserver(measure);
     observer.observe(node);
+    for (const child of Array.from(node.children)) observer.observe(child);
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(raf);
       observer.disconnect();
     };
@@ -232,7 +254,7 @@ export function TrayMenuView({
 
   return (
     <div ref={windowRef} className="tray-stage-window select-none">
-      <div ref={stageRef} className="tray-stage">
+      <div ref={stageRef} className={clsx('tray-stage', opensRight && 'is-right')}>
         {flyout === 'help' && (
           <div className="tray-menu-submenu" role="menu" aria-label={t('help.title')}>
             <div className="tray-flyout-header">
@@ -432,7 +454,21 @@ export function TrayMenuView({
           )}
 
           <div className="tray-card-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-            <div className="tray-card-body">
+            {/* Submenus open on hover, the way every Windows menu does: the row
+              under the pointer decides, and a row without a submenu folds the
+              one that was open. Delegated because the flyout is not inside this
+              container, so the pointer can cross the gap to it without closing
+              anything. */}
+            <div
+              className="tray-card-body"
+              onMouseOver={(event) => {
+                const row =
+                  event.target instanceof Element ? event.target.closest('.tray-menu-row') : null;
+                if (!row) return;
+                const id = row.getAttribute('data-flyout');
+                setFlyout(id === 'help' || id === 'suite' ? id : null);
+              }}
+            >
               <MenuRow
                 icon={<Search size={14} />}
                 label={t('trayMenu.search')}
@@ -454,7 +490,8 @@ export function TrayMenuView({
                 icon={<HelpCircle size={14} />}
                 label={t('help.title')}
                 open={flyout === 'help'}
-                hasPopup
+                flyoutId="help"
+                chevronRight={opensRight}
                 onClick={() => toggleFlyout('help')}
               />
 
@@ -488,18 +525,15 @@ export function TrayMenuView({
               )}
 
               {state?.show_suite_recommendations !== false && (
+                /* The CyberGems mark belongs to the flyout header, where it
+                  brands the list of sibling apps. In the card it was a second
+                  copy of the same artwork two rows apart from its own. */
                 <MenuRow
-                  icon={
-                    <img
-                      src="/cybergems-logo.png"
-                      alt=""
-                      className="tray-brand-mark"
-                      draggable={false}
-                    />
-                  }
+                  icon={<LayoutGrid size={14} />}
                   label={t('trayMenu.suite.title')}
                   open={flyout === 'suite'}
-                  hasPopup
+                  flyoutId="suite"
+                  chevronRight={opensRight}
                   onClick={() => toggleFlyout('suite')}
                 />
               )}
@@ -546,7 +580,8 @@ function MenuRow({
   active,
   danger,
   open,
-  hasPopup,
+  flyoutId,
+  chevronRight,
   noTruncate,
   mark,
   hotkey,
@@ -559,7 +594,10 @@ function MenuRow({
   active?: boolean;
   danger?: boolean;
   open?: boolean;
-  hasPopup?: boolean;
+  /** Marks the row as owning a flyout, for the hover rule on the card body. */
+  flyoutId?: FlyoutId;
+  /** Points the indicator the way the flyout actually opens. */
+  chevronRight?: boolean;
   noTruncate?: boolean;
   mark?: boolean;
   hotkey?: string;
@@ -570,8 +608,9 @@ function MenuRow({
     <button
       type="button"
       role="menuitem"
-      aria-haspopup={hasPopup ? 'menu' : undefined}
-      aria-expanded={hasPopup ? Boolean(open) : undefined}
+      data-flyout={flyoutId}
+      aria-haspopup={flyoutId ? 'menu' : undefined}
+      aria-expanded={flyoutId ? Boolean(open) : undefined}
       onClick={onClick}
       className={clsx(
         'tray-menu-row',
@@ -592,9 +631,13 @@ function MenuRow({
           <Check size={13} strokeWidth={2.6} aria-hidden="true" />
         </span>
       )}
-      {hasPopup && (
-        <span className="tray-menu-row-chevron">
-          <ChevronLeft size={12} aria-hidden="true" />
+      {flyoutId && (
+        <span className={clsx('tray-menu-row-chevron', chevronRight && 'is-right')}>
+          {chevronRight ? (
+            <ChevronRight size={12} aria-hidden="true" />
+          ) : (
+            <ChevronLeft size={12} aria-hidden="true" />
+          )}
         </span>
       )}
     </button>
