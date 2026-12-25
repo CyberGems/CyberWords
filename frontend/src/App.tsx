@@ -42,7 +42,7 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   history: { width: 430, height: 520 },
   settings: { width: 430, height: 620 },
   update: { width: 430, height: 480 },
-  'tray-menu': { width: 392, height: 430 },
+  'tray-menu': { width: 276, height: 430 },
   onboarding: { width: 460, height: 540 },
   about: { width: 430, height: 560 },
 };
@@ -301,9 +301,11 @@ export default function App() {
   }, [t, drainPendingCapture]);
 
   // The tray menu measures itself too: a language with longer labels wraps to
-  // more lines and the window has to grow with it.
-  const handleTrayMenuResize = useCallback((height: number) => {
-    void invoke('place_panel_tray_corner', { width: 392, height }).catch(() => {});
+  // more lines and the window has to grow with it. The measurement covers the
+  // stage, not just the card, so an open flyout widens the window to the left
+  // and the card stays put against the tray corner.
+  const handleTrayMenuResize = useCallback((size: { width: number; height: number }) => {
+    void invoke('place_panel_tray_corner', size).catch(() => {});
   }, []);
 
   const closeTrayMenu = useCallback(() => {
@@ -503,7 +505,7 @@ export default function App() {
   const showBack = view !== 'search' && !isTraySurface && view !== 'onboarding';
 
   return (
-    <div className="panel-surface select-none">
+    <div className={isTraySurface ? 'tray-stage-window select-none' : 'panel-surface select-none'}>
       {/* Header ------------------------------------------------------- */}
       {!isTraySurface && (
         <header className="panel-header" data-tauri-drag-region="deep">

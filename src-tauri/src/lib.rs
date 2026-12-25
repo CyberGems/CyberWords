@@ -1042,7 +1042,7 @@ pub(crate) fn open_tray_menu_window(app: &AppHandle) -> tauri::Result<()> {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return Err(tauri::Error::WindowNotFound);
     };
-    position_panel_tray_corner(&window, 392.0, 430.0);
+    position_panel_tray_corner(&window, 276.0, 430.0);
     reveal_panel(&window);
     let _ = window.set_focus();
     let _ = window.emit("panel-mode", "tray-menu");
