@@ -96,11 +96,6 @@ const DONATE_HEART = '#F43F5E';
 /** Transparent frame around the card, counted twice: the window is this much
   bigger than the stage so the shadow and the rounded corners have room. */
 const TRAY_FRAME = 24;
-/** The card's own visible width. The placement needs it separately from the
-  canvas because the card is put on screen first and the window is built around
-  it, so opening a flyout grows the window without moving the card. The visible
-  box, not the padded one: the placement adds the padding itself. */
-const TRAY_CARD_WIDTH = 252;
 /** Hover dwell before a flyout opens or folds, as in the sibling trays. Moving
   straight across the rows must not churn the window open and shut, and the
   shorter reopen delay is what lets a pointer travel from a row to its own
@@ -273,12 +268,22 @@ export function TrayMenuView({
       const next = {
         width: clamp(Math.ceil(right - left) + TRAY_FRAME, TRAY_MIN_WIDTH, TRAY_MAX_WIDTH),
         height: clamp(Math.ceil(bottom - top) + TRAY_FRAME, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
-        cardWidth: TRAY_CARD_WIDTH,
-        cardHeight: clamp(
-          Math.ceil(cardRect.height) + TRAY_FRAME,
-          TRAY_MIN_HEIGHT,
-          TRAY_MAX_HEIGHT
-        ),
+        /* The card's own visible box, reported apart from the canvas so the
+           placement can put the card on screen and then build the window around
+           it. Neither figure carries the frame: the window adds the 12px of
+           padding on each side itself, so a card handed over as height+24 would
+           be seated 12px high and would reserve 24px it does not use at the
+           bottom of the work area.
+
+           Width is rounded rather than ceiled, and not clamped. The stylesheet
+           fixes the card at 252px with `flex: 0 0 252px`, so it cannot be
+           anything else and reading it here keeps the number owned by one file
+           instead of two; a ceil would turn a fractional 252.0000001 into a card
+           displaced by a pixel, and clamping to TRAY_MIN_WIDTH would displace it
+           by 24. Height is read for the same reason it is measured everywhere
+           else: the card is content-sized, so only the DOM knows it. */
+        cardWidth: Math.round(cardRect.width),
+        cardHeight: clamp(Math.ceil(cardRect.height), TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
       };
       const prev = lastSizeRef.current;
       if (next.width === prev.width && next.height === prev.height) return;
