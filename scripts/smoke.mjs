@@ -1246,6 +1246,20 @@ check('the tray menu is the panel view, not a native menu', () => {
     lib.includes('card_width') && lib.includes('SetWindowPos'),
     'the tray window grows over the card instead of around it',
   );
+  // The seat is pinned at the card's bottom edge. The stage bottom-aligns its
+  // children, so a top-pinned window pushed the card down whenever a flyout
+  // taller than the card opened: the trigger slid out from under the pointer,
+  // the flyout folded, the card rose, and the menu oscillated until the cursor
+  // was withdrawn. No hover delay can fix that, because the row under the
+  // pointer genuinely changes.
+  assert(
+    /card_y \+ card_h_px \+ frame - canvas_h_px/.test(lib),
+    'the tray window is pinned by its top edge, so a tall flyout shoves the card down',
+  );
+  assert(
+    /\.tray-stage\s*\{[\s\S]{0,300}align-items:\s*flex-end/.test(trayCss),
+    'the tray stage no longer bottom-aligns the card its seat is pinned to',
+  );
   assert(
     view.includes('FLYOUT_OPEN_DELAY_MS') && view.includes('scheduleFlyoutClose'),
     'the tray submenus open on hover without a dwell',

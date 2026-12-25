@@ -756,7 +756,22 @@ fn position_panel_tray_corner(
     let gap = 4.0 * scale;
     let card_w_px = card_w * scale;
     let card_h_px = card_h * scale;
-    let flyout_w_px = ((canvas_w - 2.0 * PAD) * scale - card_w_px).max(0.0);
+    // The canvas is rounded the way it reaches the shell, and the flyout's share
+    // comes off that rounded figure. Deriving it from an unrounded product left
+    // the seat a fraction of a pixel off, which is the same class of error as
+    // moving the card at all.
+    let canvas_w_px = (canvas_w * scale).round().max(1.0);
+    /* The floor is the card plus the padding on both ends. The open call passes a
+    guessed height before the page has measured anything, and a canvas shorter
+    than that would seat the card's bottom below the window's; the shortfall
+    becomes transparent padding above the card, and the next measurement
+    shrinks it back. Without the floor the bottom-pinned seat below would push
+    the card down out of the clamp on the very first frame. */
+    let canvas_h_px = (canvas_h * scale)
+        .round()
+        .max(1.0)
+        .max(card_h_px + 2.0 * frame);
+    let flyout_w_px = (canvas_w_px - 2.0 * frame - card_w_px).max(0.0);
 
     // No anchor to work from (a shell that never reports a rectangle): the card
     // goes to the bottom-right of the work area, the shape this menu had before
@@ -792,13 +807,14 @@ fn position_panel_tray_corner(
     // room on both, or on neither, the wider flank wins, which is the same tie
     // the sibling trays break. No flyout at all (the card alone) keeps the
     // default of opening left.
-    let opens_right = if flyout_w_px <= 0.0 || (space_left >= flyout_w_px && space_right < flyout_w_px) {
-        false
-    } else if space_right >= flyout_w_px && space_left < flyout_w_px {
-        true
-    } else {
-        space_right > space_left
-    };
+    let opens_right =
+        if flyout_w_px <= 0.0 || (space_left >= flyout_w_px && space_right < flyout_w_px) {
+            false
+        } else if space_right >= flyout_w_px && space_left < flyout_w_px {
+            true
+        } else {
+            space_right > space_left
+        };
 
     // The card is the right-hand child when the flyout opens left, so the window
     // starts one flyout earlier; otherwise it starts at the card.
@@ -807,14 +823,25 @@ fn position_panel_tray_corner(
     } else {
         card_x - frame - flyout_w_px
     };
-    let y = card_y - frame;
+    /* The window is pinned to the card by its bottom edge, not its top. The
+    stage bottom-aligns its children, so the card's bottom is always the
+    content's bottom: a flyout taller than the card has to grow the content
+    upward and leave the card in the seat the clamp gave it. Pinning the top
+    instead pushed the card down by the height difference, part of it off the
+    bottom of the screen, which slid the trigger out from under the pointer.
+    The flyout folded, the content shrank back, the card rose, and the menu
+    oscillated until the cursor was withdrawn; no hover delay can fix that,
+    because the row under the pointer genuinely changes. With no flyout the
+    canvas is exactly the card plus the padding on both ends, and this
+    reduces to `card_y - frame`, the seat it had before. */
+    let y = card_y + card_h_px + frame - canvas_h_px;
 
     apply_panel_window_rect(
         window,
         x.round() as i32,
         y.round() as i32,
-        (canvas_w * scale).round().max(1.0) as u32,
-        (canvas_h * scale).round().max(1.0) as u32,
+        canvas_w_px as u32,
+        canvas_h_px as u32,
     );
     opens_right
 }

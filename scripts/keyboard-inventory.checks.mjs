@@ -99,6 +99,13 @@ test('keyboard shortcuts sheet wiring stays pinned', () => {
       'onOpenShortcuts()',
     ]],
     ['tray menu entry', trayMenuView, ["t('shortcutsSheet.title')", 'onOpenShortcuts()']],
+    ['tray keycap chips', trayMenuView, [
+      'hotkey={TITLEBAR_HOTKEYS.history}',
+      'hotkey={TITLEBAR_HOTKEYS.settings}',
+      'hotkey={TITLEBAR_HOTKEYS.pin}',
+      'hotkey={TITLEBAR_HOTKEYS.close}',
+      'tray-row-key',
+    ]],
     ['modal semantics and shared trap', shortcutsModal, [
       'role="dialog"',
       'aria-modal="true"',
