@@ -1378,7 +1378,7 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   assert(diagnostics.includes("'is_portable_build'"), 'Diagnostics do not read the portable build flag');
   assert(aboutView.includes('copyDiagnosticInfo'), 'About view does not use the shared diagnostics helper');
   assert(diagnostics.includes("invoke('copy_to_clipboard'"), 'Diagnostics do not copy through the clipboard command');
-  assert(settingsView.includes('data-settings-search-unit="general.showOnboarding"'), 'General lacks the welcome guide row');
+  assert(settingsView.includes('data-settings-search-unit="general.showOnboarding"'), 'General lacks the quick setup row');
   assert(settingsView.includes('data-settings-search-unit="about.open"'), 'Settings About lacks the About view entry');
   assert(helpMenu.includes("t('help.about')") && helpMenu.includes('onShowAbout()'), 'Help menu lacks the About entry');
   assert(trayMenu.includes("t('help.about')") && trayMenu.includes('onShowAbout()'), 'Tray Help lacks the About entry');

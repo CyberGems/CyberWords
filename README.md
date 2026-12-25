@@ -113,13 +113,13 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 - Settings search that filters every section in place with `Ctrl+F`, and a searchable keyboard shortcuts sheet opened with `Alt+K` or from the **Help** menu.
 - Interface in six languages (English, Spanish, German, French, Italian and Brazilian Portuguese), with 3 themes (CyberWords, Gray and Light) plus System.
 - Ten accent tints (cyan, blue, violet, pink, rose, red, coral, amber, green and silver) across all themes, including Gray, chosen from theme cards that preview each face with the live tint.
-- A three-step first-run guide for the interface language, theme, tint, languages, shortcuts and click capture, reopenable from About.
+- A three-step quick setup for the interface language, theme, tint, languages, shortcuts and click capture, reopenable from About.
 
 ### About
 
 Open **About** from the panel's **Help** menu, the tray menu's **Help** submenu or **Settings → About**. It shows the adaptive brand, the installed version, the GPL-3.0-only license and, in the portable build, a portable badge.
 
-The view checks for updates, links five featured CyberGems apps, reopens the welcome guide and offers a footer with the website, wiki, repository, issues, releases, GitHub star, donate and copy diagnostics. Diagnostics report the app and Tauri versions, WebView engine, Windows version, locale, theme and portable status.
+The view checks for updates, links five featured CyberGems apps, reopens the quick setup and offers a footer with the website, wiki, repository, issues, releases, GitHub star, donate and copy diagnostics. Diagnostics report the app and Tauri versions, WebView engine, Windows version, locale, theme and portable status.
 
 ### Sources
 
@@ -151,7 +151,7 @@ Download `CyberWords_{version}_x64-setup.exe` from the [release list](https://gi
 
 1. Download and run the installer.
 2. Start CyberWords from the Start menu; it stays in the system tray.
-3. Complete the three-step first-run guide, or reopen it later from About.
+3. Complete the three-step quick setup, or reopen it later from About.
 4. Point at a word in any application and press `Alt+Shift+D`.
 
 This release targets **Windows 10 and Windows 11, 64-bit**, with the WebView2 runtime (included in both by default).
