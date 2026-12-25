@@ -60,6 +60,14 @@ pub struct AppState {
     /// the tray click bounces for a moment; a blur in those first instants
     /// must not close the menu the user just asked for.
     pub tray_menu_opened_at: parking_lot::Mutex<Option<std::time::Instant>>,
+    /// Where the tray icon sat, in physical pixels, when the menu opened.
+    ///
+    /// Captured once, the way the sibling trays do it. Reading `tray.rect()`
+    /// again on every resize pass is what made the menu jump screens: the shell
+    /// answers that query lazily, and a pass that found nothing fell through to
+    /// the primary monitor, so hovering a submenu on a secondary screen moved
+    /// the whole card. The placement is a pure function of this point.
+    pub tray_menu_anchor: parking_lot::Mutex<Option<(i32, i32)>>,
 }
 
 impl AppState {
@@ -516,11 +524,23 @@ async fn place_panel(app: AppHandle, width: f64, height: f64) -> Result<()> {
 }
 
 #[tauri::command]
-async fn place_panel_tray_corner(app: AppHandle, width: f64, height: f64) -> Result<bool> {
+async fn place_panel_tray_corner(
+    app: AppHandle,
+    width: f64,
+    height: f64,
+    card_width: f64,
+    card_height: f64,
+) -> Result<bool> {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return Ok(false);
     };
-    Ok(position_panel_tray_corner(&window, width, height))
+    Ok(position_panel_tray_corner(
+        &window,
+        width,
+        height,
+        card_width,
+        card_height,
+    ))
 }
 
 #[tauri::command]
@@ -611,120 +631,191 @@ fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
 }
 
-/// Which edge of its work area the taskbar hugs, together with the monitor the
-/// tray icon actually lives on.
+/// The centre of the tray icon, in physical pixels, read once as the menu opens.
 ///
-/// Both matter. Resolving the monitor from the tray rectangle is what puts the
-/// menu on the screen the tray is on, instead of the primary one; the edge is
-/// what decides which way the flyouts open, so a bar docked to the left of the
-/// screen gets a card pinned to that side and a submenu that grows rightward.
-fn tray_anchor(app: &AppHandle) -> Option<(tauri::Monitor, TrayEdge)> {
+/// This is the only moment the shell is asked for the rectangle. Everything the
+/// placement needs afterwards comes from the stored anchor.
+fn read_tray_anchor(app: &AppHandle) -> Option<(i32, i32)> {
     use tauri::{Position, Size};
     let rect = app.tray_by_id("main").and_then(|tray| tray.rect().ok().flatten())?;
-    let (x, y, w, h) = match (rect.position, rect.size) {
-        (Position::Physical(p), Size::Physical(s)) => (
-            p.x as f64,
-            p.y as f64,
-            s.width as f64,
-            s.height as f64,
-        ),
-        (Position::Logical(p), Size::Logical(s)) => (p.x, p.y, s.width, s.height),
-        _ => return None,
-    };
-    let cx = x + w / 2.0;
-    let cy = y + h / 2.0;
-    let monitor = app.monitor_from_point(cx, cy).ok().flatten()?;
-    let area = monitor.work_area();
-    // A wide, short rectangle is a horizontal bar and the reverse a vertical
-    // one. The bar sits outside the work area, so the nearer of the two edges
-    // on the relevant axis is the one it hugs; comparing distances also holds
-    // when an auto-hidden bar leaves the work area at the full monitor size.
-    let edge = if w >= h {
-        let to_top = cy - area.position.y as f64;
-        let to_bottom = (area.position.y as f64 + area.size.height as f64) - cy;
-        if to_top < to_bottom {
-            TrayEdge::Top
-        } else {
-            TrayEdge::Bottom
+    match (rect.position, rect.size) {
+        (Position::Physical(p), Size::Physical(s)) => {
+            Some((p.x + s.width as i32 / 2, p.y + s.height as i32 / 2))
         }
-    } else {
-        let to_left = cx - area.position.x as f64;
-        let to_right = (area.position.x as f64 + area.size.width as f64) - cx;
-        if to_left < to_right {
-            TrayEdge::Left
-        } else {
-            TrayEdge::Right
-        }
-    };
-    Some((monitor, edge))
+        (Position::Logical(p), Size::Logical(s)) => Some((
+            (p.x + s.width / 2.0).round() as i32,
+            (p.y + s.height / 2.0).round() as i32,
+        )),
+        _ => None,
+    }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum TrayEdge {
-    Top,
-    Bottom,
-    Left,
-    Right,
+/// Turns off the shell's open/close animation for this window.
+///
+/// A tray menu that animates while it is being resized looks like it is
+/// twitching; the sibling trays suppress it for exactly this reason.
+fn suppress_window_transitions(window: &WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED,
+        };
+        if let Ok(hwnd) = window.hwnd() {
+            let disabled: i32 = 1;
+            let _ = unsafe {
+                DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_TRANSITIONS_FORCEDISABLED,
+                    &disabled as *const i32 as *const std::ffi::c_void,
+                    std::mem::size_of::<i32>() as u32,
+                )
+            };
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = window;
 }
 
-/// Places the menu against the tray and reports whether its flyouts open to the
-/// right, which the frontend needs for the submenu chevrons.
-fn position_panel_tray_corner(window: &WebviewWindow, width: f64, height: f64) -> bool {
+/// Sizes and moves the window in a single shell call.
+///
+/// `set_size` then `set_position` is two updates with a repaint between them,
+/// and the card sits in different places in each: that gap is the jump the menu
+/// made every time a flyout opened. `SetWindowPos` carries both in one message.
+fn apply_panel_window_rect(window: &WebviewWindow, x: i32, y: i32, width_px: u32, height_px: u32) {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER,
+        };
+        if let Ok(hwnd) = window.hwnd() {
+            let _ = unsafe {
+                SetWindowPos(
+                    hwnd,
+                    None,
+                    x,
+                    y,
+                    width_px as i32,
+                    height_px as i32,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                )
+            };
+            return;
+        }
+    }
+    let _ = window.set_size(PhysicalSize::new(width_px, height_px));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Places the menu against the tray and reports which side its flyouts open on.
+///
+/// The card is placed first and the window is then put around it, so the card
+/// keeps the same screen position whether or not a flyout is open. Ordering it
+/// the other way — sizing the window to the content and clamping the result —
+/// moved the card every time the content grew, which is the flicker the suite
+/// trays do not have. The side comes from the space that is really left on each
+/// flank of the card, not from which edge the bar occupies, so a card parked
+/// against the right of the screen gets its submenu to the left and one beside
+/// a left-docked bar gets it to the right.
+fn position_panel_tray_corner(
+    window: &WebviewWindow,
+    canvas_w: f64,
+    canvas_h: f64,
+    card_w: f64,
+    card_h: f64,
+) -> bool {
     let app = window.app_handle();
-    let (monitor, edge) = match tray_anchor(app) {
-        Some((monitor, edge)) => (Some(monitor), edge),
-        // No tray rectangle to read (a shell that does not report one): fall
-        // back to the primary monitor and a bottom bar, the default shape.
-        None => (
-            app.primary_monitor()
-                .ok()
-                .flatten()
-                .or_else(|| window.current_monitor().ok().flatten()),
-            TrayEdge::Bottom,
-        ),
-    };
+    let anchor = app
+        .try_state::<AppState>()
+        .and_then(|state| *state.tray_menu_anchor.lock());
 
-    let (area_x, area_y, area_w, area_h, scale) = match monitor {
+    let monitor = anchor
+        .and_then(|(x, y)| app.monitor_from_point(x as f64, y as f64).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .or_else(|| window.current_monitor().ok().flatten());
+
+    let (min_x, min_y, max_x, max_y, scale) = match monitor {
         Some(monitor) => {
             let area = monitor.work_area();
             (
                 area.position.x as f64,
                 area.position.y as f64,
-                area.size.width as f64,
-                area.size.height as f64,
+                area.position.x as f64 + area.size.width as f64,
+                area.position.y as f64 + area.size.height as f64,
                 monitor.scale_factor(),
             )
         }
         None => (0.0, 0.0, 1920.0, 1080.0, 1.0),
     };
 
-    let physical_width = width * scale;
-    let physical_height = height * scale;
-    let margin = 12.0 * scale;
-    // The card hugs the edge the tray sits on and its flyouts open away from it,
-    // so the submenu never tries to grow off the screen the bar occupies.
-    let opens_right = matches!(edge, TrayEdge::Left);
-    let x = if opens_right {
-        area_x + margin
-    } else {
-        area_x + area_w - physical_width - margin
-    };
-    let y = if matches!(edge, TrayEdge::Top) {
-        area_y + margin
-    } else {
-        area_y + area_h - physical_height - margin
-    };
-    // A work area too narrow for the window keeps the card on screen by
-    // pinning it to the area edge rather than letting it hang off.
-    let x = x
-        .max(area_x)
-        .min((area_x + area_w - physical_width).max(area_x));
-    let y = y
-        .max(area_y)
-        .min((area_y + area_h - physical_height).max(area_y));
+    // The window carries this much transparent padding on every side, so the
+    // flyout's share is what the canvas has left once the card and the padding
+    // are taken out. Reading the canvas as card-plus-flyout would put the card
+    // two paddings off where it belongs each time a flyout opened.
+    const PAD: f64 = 12.0;
+    let frame = PAD * scale;
+    let gap = 4.0 * scale;
+    let card_w_px = card_w * scale;
+    let card_h_px = card_h * scale;
+    let flyout_w_px = ((canvas_w - 2.0 * PAD) * scale - card_w_px).max(0.0);
 
-    let _ = window.set_size(tauri::LogicalSize::new(width, height));
-    let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    // No anchor to work from (a shell that never reports a rectangle): the card
+    // goes to the bottom-right of the work area, the shape this menu had before
+    // it learned about monitors at all.
+    let (ax, ay) = anchor.unwrap_or(((max_x - 1.0).round() as i32, (max_y - 1.0).round() as i32));
+    let axf = ax as f64;
+    let ayf = ay as f64;
+
+    // A vertical bar leaves the icon outside the work area horizontally, so the
+    // card goes beside the bar and centres on the icon vertically. A horizontal
+    // bar is the reverse. Comparing the icon against the area bounds reads both
+    // shapes without asking the shell which one it is running.
+    let clamp_x = |value: f64| value.clamp(min_x, (max_x - card_w_px).max(min_x));
+    let clamp_y = |value: f64| value.clamp(min_y, (max_y - card_h_px).max(min_y));
+    let card_x = clamp_x(if axf < min_x {
+        axf + gap
+    } else if axf >= max_x {
+        axf - card_w_px - gap
+    } else {
+        axf - card_w_px / 2.0
+    });
+    let card_y = clamp_y(if ayf < min_y {
+        min_y + gap
+    } else if ayf >= max_y {
+        ayf - card_h_px - gap
+    } else {
+        ayf - card_h_px / 2.0
+    });
+
+    let space_left = card_x - min_x;
+    let space_right = max_x - (card_x + card_w_px);
+    // One side has room and the other does not: take the one that does. With
+    // room on both, or on neither, the wider flank wins, which is the same tie
+    // the sibling trays break. No flyout at all (the card alone) keeps the
+    // default of opening left.
+    let opens_right = if flyout_w_px <= 0.0 || (space_left >= flyout_w_px && space_right < flyout_w_px) {
+        false
+    } else if space_right >= flyout_w_px && space_left < flyout_w_px {
+        true
+    } else {
+        space_right > space_left
+    };
+
+    // The card is the right-hand child when the flyout opens left, so the window
+    // starts one flyout earlier; otherwise it starts at the card.
+    let x = if opens_right {
+        card_x - frame
+    } else {
+        card_x - frame - flyout_w_px
+    };
+    let y = card_y - frame;
+
+    apply_panel_window_rect(
+        window,
+        x.round() as i32,
+        y.round() as i32,
+        (canvas_w * scale).round().max(1.0) as u32,
+        (canvas_h * scale).round().max(1.0) as u32,
+    );
     opens_right
 }
 
@@ -1122,11 +1213,15 @@ pub(crate) fn open_tray_menu_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(state) = app.try_state::<AppState>() {
         *state.tray_menu_open.lock() = true;
         *state.tray_menu_opened_at.lock() = Some(std::time::Instant::now());
+        // Read the rectangle once, here, while the click that opened the menu is
+        // the freshest thing in the shell. Every later pass reuses this point.
+        *state.tray_menu_anchor.lock() = read_tray_anchor(app);
     }
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return Err(tauri::Error::WindowNotFound);
     };
-    let _ = position_panel_tray_corner(&window, 276.0, 430.0);
+    suppress_window_transitions(&window);
+    let _ = position_panel_tray_corner(&window, 276.0, 430.0, 276.0, 430.0);
     reveal_panel(&window);
     let _ = window.set_focus();
     let _ = window.emit("panel-mode", "tray-menu");
@@ -1323,8 +1418,9 @@ pub fn run_app() {
                 pending_capture: parking_lot::Mutex::new(None),
                 pending_onboarding: parking_lot::Mutex::new(!settings.onboarding_done),
                 pinned: parking_lot::Mutex::new(pinned_by_default),
-                tray_menu_open: parking_lot::Mutex::new(false),
-                tray_menu_opened_at: parking_lot::Mutex::new(None),
+            tray_menu_open: parking_lot::Mutex::new(false),
+            tray_menu_opened_at: parking_lot::Mutex::new(None),
+            tray_menu_anchor: parking_lot::Mutex::new(None),
             });
 
             // Tauri creates the configured windows before this hook runs, so a

@@ -1213,18 +1213,42 @@ check('the tray menu is the panel view, not a native menu', () => {
     !/\.tray-(?:card|menu-submenu)\s*\{[\s\S]{0,900}max-height:\s*calc\(100vh/.test(trayCss),
     'the tray card or flyout caps its height against the viewport it sizes',
   );
-  // Submenus open on hover, and the chevron points the way the flyout opens.
+  // Submenus open on hover, and the chevron is unconditional: it marks the row
+  // as having a submenu, the way every Windows menu does, and never mirrors the
+  // side the flyout ends up on. The previous guard asked for `opensRight`
+  // alongside it, which is how the mirrored chevron got in.
   assert(
     view.includes('data-flyout') && view.includes('onMouseOver'),
     'the tray submenus do not open on hover',
   );
   assert(
-    view.includes('ChevronRight') && view.includes('opensRight'),
-    'the tray chevron cannot point the side the flyout opens on',
+    view.includes('ChevronRight') && !view.includes('ChevronLeft'),
+    'the tray chevron flips with the flyout side instead of marking a submenu',
   );
   assert(
-    lib.includes('fn tray_anchor') && lib.includes('TrayEdge'),
+    /\.tray-menu-row-brand\s*\{[\s\S]{0,400}justify-content:\s*flex-end/.test(trayCss),
+    'the Suite brand header is not at the trailing edge',
+  );
+  assert(
+    lib.includes('fn read_tray_anchor') && lib.includes('tray_menu_anchor'),
     'the tray menu is not anchored to the monitor the tray icon lives on',
+  );
+  // The anchor is read once, at open. Asking the shell again on every resize
+  // pass is what teleported the menu to the primary monitor when a submenu
+  // opened on a secondary screen.
+  assert(
+    !/fn position_panel_tray_corner[\s\S]{0,1200}tray_by_id/.test(lib),
+    'the tray placement re-reads the tray rectangle on every pass',
+  );
+  // The card is placed first and the window built around it, so a flyout cannot
+  // slide it; and the size and position reach the shell in one call.
+  assert(
+    lib.includes('card_width') && lib.includes('SetWindowPos'),
+    'the tray window grows over the card instead of around it',
+  );
+  assert(
+    view.includes('FLYOUT_OPEN_DELAY_MS') && view.includes('scheduleFlyoutClose'),
+    'the tray submenus open on hover without a dwell',
   );
   assert(
     /\.tray-card,\s*\.tray-menu-submenu\s*\{[\s\S]{0,700}backdrop-filter/.test(trayCss),

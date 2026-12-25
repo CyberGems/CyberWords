@@ -848,20 +848,11 @@
       transform 0.15s ease;
   }
 
+  /* The nudge goes the way the chevron points. The mark always says "this row
+     has a submenu", whichever side it ends up opening on. */
   .tray-menu-row:hover .tray-menu-row-chevron,
   .tray-menu-row.is-open .tray-menu-row-chevron {
     color: hsl(var(--primary));
-    transform: translateX(-2px);
-  }
-
-  /* The nudge follows the side the flyout opens on, which is the side away
-     from the taskbar, decided by Rust from the tray rectangle. */
-  .tray-menu-row-chevron.is-right {
-    transform: translateX(2px);
-  }
-
-  .tray-menu-row:hover .tray-menu-row-chevron.is-right,
-  .tray-menu-row.is-open .tray-menu-row-chevron.is-right {
     transform: translateX(2px);
   }
 
@@ -890,10 +881,11 @@
     letter-spacing: 0.3px;
   }
 
-  /* Suite brand header: logo then wordmark, neutral foreground, not the
-     accent. It opens the official website. */
+  /* Suite brand header: logo then wordmark, pushed to the trailing edge like the
+     sibling trays, neutral foreground rather than the accent. It opens the
+     official website. */
   .tray-menu-row-brand {
-    justify-content: flex-start;
+    justify-content: flex-end;
     color: hsl(var(--foreground));
     font-weight: 600;
     letter-spacing: 0.03em;
