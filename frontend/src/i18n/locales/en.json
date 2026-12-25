@@ -81,7 +81,7 @@
       "about": "About"
     },
     "sectionDescriptions": {
-      "general": "Interface language, theme, tint, translation languages, and the welcome guide.",
+      "general": "Interface language, theme, tint, translation languages, and the quick setup.",
       "shortcuts": "Shortcuts to look up words and open search.",
       "capture": "Shift-click capture, panel behavior, and clipboard options.",
       "data": "History limit, cache cleanup, and your profile location.",
@@ -128,7 +128,7 @@
     "checkNow": "Check for updates",
     "license": "Licensed under GPL-3.0-only",
     "madeBy": "Part of the CyberGems suite",
-    "showOnboarding": "Show welcome guide",
+    "showOnboarding": "Show quick setup",
     "shiftClickUnavailable": "This gesture works on Windows only.",
     "clickButton": "Mouse button",
     "clickButtonLeft": "Left",
@@ -270,7 +270,7 @@
       "escapeContextMenu": "Close a context menu",
       "escapeTrayMenu": "Close the tray menu and hide the panel",
       "escapeTrayPin": "Dismiss the tray icon reminder",
-      "escapeOnboarding": "Close the welcome guide"
+      "escapeOnboarding": "Close the quick setup"
     }
   },
   "about": {

@@ -82,7 +82,7 @@
       "about": "Acerca de"
     },
     "sectionDescriptions": {
-      "general": "Idioma de la interfaz, tema, tinte, idiomas de traducción y guía de bienvenida.",
+      "general": "Idioma de la interfaz, tema, tinte, idiomas de traducción y la configuración rápida.",
       "shortcuts": "Atajos para consultar palabras y abrir la búsqueda.",
       "capture": "Captura con Mayús+clic, comportamiento del panel y opciones del portapapeles.",
       "data": "Límite del historial, limpieza de caché y ubicación de tu perfil.",
@@ -129,7 +129,7 @@
     "checkNow": "Buscar actualizaciones",
     "license": "Bajo licencia GPL-3.0-only",
     "madeBy": "Parte del suite CyberGems",
-    "showOnboarding": "Mostrar guía de bienvenida",
+    "showOnboarding": "Mostrar configuración rápida",
     "shiftClickUnavailable": "Este gesto solo funciona en Windows.",
     "clickButton": "Botón del ratón",
     "clickButtonLeft": "Izquierdo",
@@ -271,7 +271,7 @@
       "escapeContextMenu": "Cerrar un menú contextual",
       "escapeTrayMenu": "Cerrar el menú de la bandeja y ocultar el panel",
       "escapeTrayPin": "Descartar el aviso del icono de la bandeja",
-      "escapeOnboarding": "Cerrar la guía de bienvenida"
+      "escapeOnboarding": "Cerrar la configuración rápida"
     }
   },
   "about": {

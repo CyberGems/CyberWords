@@ -113,13 +113,13 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 - Búsqueda en Ajustes que filtra todas las secciones en el sitio con `Ctrl+F`, y una hoja de atajos de teclado buscable que se abre con `Alt+K` o desde el menú **Ayuda**.
 - Interfaz en seis idiomas (inglés, español, alemán, francés, italiano y portugués de Brasil), con 3 temas (CyberWords, Gris y Claro) más Sistema.
 - Diez tintes de acento (cian, azul, violeta, fucsia, rosa, rojo, coral, ámbar, verde y plata) en todos los temas, incluido Gris, elegidos desde tarjetas de tema que previsualizan cada aspecto con el tinte activo.
-- Guía de primer arranque en tres pasos para el idioma de interfaz, el tema, el tinte, los idiomas, los atajos y la captura con clic, reabrible desde Acerca de.
+- Configuración rápida en tres pasos para el idioma de interfaz, el tema, el tinte, los idiomas, los atajos y la captura con clic, reabrible desde Acerca de.
 
 ### Acerca de
 
 Abre **Acerca de** desde el menú **Ayuda** del panel, el submenú **Ayuda** del menú de bandeja o **Ajustes → Acerca de**. Muestra la marca adaptativa, la versión instalada, la licencia GPL-3.0-only y, en la edición portable, un distintivo de portable.
 
-La vista comprueba si hay actualizaciones, enlaza cinco aplicaciones destacadas de CyberGems, permite reabrir la guía de bienvenida y ofrece un pie con la web, la wiki, el repositorio, las incidencias, las versiones, la estrella en GitHub, la donación y la copia del diagnóstico. El diagnóstico incluye las versiones de la app y de Tauri, el motor WebView, la versión de Windows, el idioma, el tema y el estado de portable.
+La vista comprueba si hay actualizaciones, enlaza cinco aplicaciones destacadas de CyberGems, permite reabrir la configuración rápida y ofrece un pie con la web, la wiki, el repositorio, las incidencias, las versiones, la estrella en GitHub, la donación y la copia del diagnóstico. El diagnóstico incluye las versiones de la app y de Tauri, el motor WebView, la versión de Windows, el idioma, el tema y el estado de portable.
 
 ### Fuentes
 
@@ -151,7 +151,7 @@ Descarga `CyberWords_{version}_x64-setup.exe` desde la [lista de versiones](http
 
 1. Descarga y ejecuta el instalador.
 2. Inicia CyberWords desde el menú Inicio; se queda en la bandeja del sistema.
-3. Completa la guía de primer arranque en tres pasos, o reábrela después desde Acerca de.
+3. Completa la configuración rápida en tres pasos, o reábrela después desde Acerca de.
 4. Apunta a una palabra en cualquier aplicación y pulsa `Alt+Shift+D`.
 
 Esta versión es para **Windows 10 y Windows 11 de 64 bits**, con el runtime WebView2 (incluido en ambos por defecto).

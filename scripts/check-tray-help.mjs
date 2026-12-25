@@ -315,7 +315,7 @@ if (!/overflow-y-auto/.test(helpRule)) {
 // ── Six shipped languages ──────────────────────────────────────────────
 const EXPECTED_LABELS = {
   en: {
-    'settings.showOnboarding': 'Show welcome guide',
+    'settings.showOnboarding': 'Show quick setup',
     'shortcutsSheet.title': 'Keyboard shortcuts',
     'help.docs': 'Online documentation',
     'help.faq': 'FAQ',
@@ -330,7 +330,7 @@ const EXPECTED_LABELS = {
     'help.about': 'About CyberWords...',
   },
   es: {
-    'settings.showOnboarding': 'Mostrar guía de bienvenida',
+    'settings.showOnboarding': 'Mostrar configuración rápida',
     'shortcutsSheet.title': 'Atajos de teclado',
     'help.docs': 'Documentación online',
     'help.faq': 'Preguntas frecuentes',
@@ -345,7 +345,7 @@ const EXPECTED_LABELS = {
     'help.about': 'Acerca de CyberWords...',
   },
   de: {
-    'settings.showOnboarding': 'Willkommenshilfe anzeigen',
+    'settings.showOnboarding': 'Schnelleinrichtung anzeigen',
     'shortcutsSheet.title': 'Tastenkürzel',
     'help.docs': 'Online-Dokumentation',
     'help.faq': 'Häufige Fragen',
@@ -360,7 +360,7 @@ const EXPECTED_LABELS = {
     'help.about': 'Über CyberWords...',
   },
   fr: {
-    'settings.showOnboarding': 'Afficher le guide de bienvenue',
+    'settings.showOnboarding': 'Afficher la configuration rapide',
     'shortcutsSheet.title': 'Raccourcis clavier',
     'help.docs': 'Documentation en ligne',
     'help.faq': 'FAQ',
@@ -375,7 +375,7 @@ const EXPECTED_LABELS = {
     'help.about': 'À propos de CyberWords...',
   },
   it: {
-    'settings.showOnboarding': 'Mostra la guida di benvenuto',
+    'settings.showOnboarding': 'Mostra configurazione rapida',
     'shortcutsSheet.title': 'Scorciatoie da tastiera',
     'help.docs': 'Documentazione online',
     'help.faq': 'FAQ',
@@ -390,7 +390,7 @@ const EXPECTED_LABELS = {
     'help.about': 'Informazioni su CyberWords...',
   },
   pt: {
-    'settings.showOnboarding': 'Mostrar o guia de boas-vindas',
+    'settings.showOnboarding': 'Mostrar configuração rápida',
     'shortcutsSheet.title': 'Atalhos de teclado',
     'help.docs': 'Documentação online',
     'help.faq': 'Perguntas frequentes',

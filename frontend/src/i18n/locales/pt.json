@@ -82,7 +82,7 @@
       "about": "Sobre"
     },
     "sectionDescriptions": {
-      "general": "Idioma da interface, tema, tom, idiomas de tradução e guia de boas-vindas.",
+      "general": "Idioma da interface, tema, tom, idiomas de tradução e a configuração rápida.",
       "shortcuts": "Atalhos para consultar palavras e abrir a pesquisa.",
       "capture": "Captura com Shift+clique, comportamento do painel e opções da área de transferência.",
       "data": "Limite do histórico, limpeza de cache e local do seu perfil.",
@@ -129,7 +129,7 @@
     "checkNow": "Verificar atualizações",
     "license": "Sob a licença GPL-3.0-only",
     "madeBy": "Parte da suíte CyberGems",
-    "showOnboarding": "Mostrar o guia de boas-vindas",
+    "showOnboarding": "Mostrar configuração rápida",
     "shiftClickUnavailable": "Este gesto funciona apenas no Windows.",
     "clickButton": "Botão do mouse",
     "clickButtonLeft": "Esquerdo",
@@ -271,7 +271,7 @@
       "escapeContextMenu": "Fechar um menu de contexto",
       "escapeTrayMenu": "Fechar o menu da área de notificação e ocultar o painel",
       "escapeTrayPin": "Dispensar o lembrete do ícone da área de notificação",
-      "escapeOnboarding": "Fechar o guia de boas-vindas"
+      "escapeOnboarding": "Fechar configuração rápida"
     }
   },
   "about": {

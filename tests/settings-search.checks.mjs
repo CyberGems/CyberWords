@@ -101,10 +101,10 @@ test('matches shortcuts by label and hint', () => {
   assert.deepEqual(ids('open search'), ['shortcuts.search']);
 });
 
-test('the welcome guide lives in General and the About page is discoverable', () => {
-  const guide = ids('guide');
-  assert.ok(guide.includes('general.showOnboarding'), 'the welcome guide row is not in General');
-  assert.ok(!guide.includes('about.showOnboarding'), 'the old About guide row is still indexed');
+test('the quick setup lives in General and the About page is discoverable', () => {
+  const setup = ids('quick setup');
+  assert.ok(setup.includes('general.showOnboarding'), 'the quick setup row is not in General');
+  assert.ok(!setup.includes('about.showOnboarding'), 'the old About guide row is still indexed');
   const aboutIds = ids('about');
   for (const id of ['about.info', 'about.autoUpdate', 'about.checkUpdates', 'about.open']) {
     assert.ok(aboutIds.includes(id), `about query should match ${id}`);

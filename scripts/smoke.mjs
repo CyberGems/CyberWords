@@ -1184,6 +1184,32 @@ check('the tray menu is the panel view, not a native menu', () => {
     'the panel does not render the tray menu view',
   );
 
+  // The view carries the suite tray look without becoming a second window: a
+  // glass card on a transparent stage, with Help and Suite opening as flyouts
+  // beside it. The stage is what the resize reports, so a flyout widens the
+  // window to the left and the card never moves off the tray corner.
+  assert(
+    view.includes('tray-stage-window') && view.includes('className="tray-stage"'),
+    'the tray menu is not a card on a transparent stage',
+  );
+  assert(
+    view.includes('ref={stageRef}') && view.includes('className="tray-card"'),
+    'the tray menu card is not measured as part of a stage',
+  );
+  const trayCss = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
+  assert(
+    /\.tray-card,\s*\.tray-menu-submenu\s*\{[\s\S]{0,700}backdrop-filter/.test(trayCss),
+    'the tray card and its flyouts are not the suite glass treatment',
+  );
+  assert(
+    !/\.tray-menu-submenu\s*\{[^}]*border-left/.test(trayCss),
+    'the tray submenus are inline accordions again',
+  );
+  assert(
+    (trayCss.match(/--tray-inset-highlight/g) ?? []).length >= 4,
+    '--tray-inset-highlight is not a per-theme token used by the tray glass',
+  );
+
   // The menu is HTML, so its labels must come from the catalog. The generated
   // Rust artifact carries only language codes; a tray string reappearing there
   // would mean a second, untranslated copy of the menu is back.
@@ -1378,7 +1404,7 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   assert(diagnostics.includes("'is_portable_build'"), 'Diagnostics do not read the portable build flag');
   assert(aboutView.includes('copyDiagnosticInfo'), 'About view does not use the shared diagnostics helper');
   assert(diagnostics.includes("invoke('copy_to_clipboard'"), 'Diagnostics do not copy through the clipboard command');
-  assert(settingsView.includes('data-settings-search-unit="general.showOnboarding"'), 'General lacks the welcome guide row');
+  assert(settingsView.includes('data-settings-search-unit="general.showOnboarding"'), 'General lacks the quick setup row');
   assert(settingsView.includes('data-settings-search-unit="about.open"'), 'Settings About lacks the About view entry');
   assert(helpMenu.includes("t('help.about')") && helpMenu.includes('onShowAbout()'), 'Help menu lacks the About entry');
   assert(trayMenu.includes("t('help.about')") && trayMenu.includes('onShowAbout()'), 'Tray Help lacks the About entry');

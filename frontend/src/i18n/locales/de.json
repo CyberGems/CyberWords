@@ -81,7 +81,7 @@
       "about": "Über"
     },
     "sectionDescriptions": {
-      "general": "Sprache der Oberfläche, Design, Farbton, Übersetzungssprachen und Willkommensanleitung.",
+      "general": "Sprache der Oberfläche, Design, Farbton, Übersetzungssprachen und die Schnelleinrichtung.",
       "shortcuts": "Tastenkürzel zum Nachschlagen von Wörtern und Öffnen der Suche.",
       "capture": "Erfassung per Umschalt+Klick, Panel-Verhalten und Zwischenablageoptionen.",
       "data": "Verlaufslimit, Cache-Bereinigung und Speicherort deines Profils.",
@@ -128,7 +128,7 @@
     "checkNow": "Nach Updates suchen",
     "license": "Unter GPL-3.0-only lizenziert",
     "madeBy": "Teil der CyberGems-Suite",
-    "showOnboarding": "Willkommenshilfe anzeigen",
+    "showOnboarding": "Schnelleinrichtung anzeigen",
     "shiftClickUnavailable": "Diese Geste funktioniert nur unter Windows.",
     "clickButton": "Maustaste",
     "clickButtonLeft": "Links",
@@ -270,7 +270,7 @@
       "escapeContextMenu": "Kontextmenü schließen",
       "escapeTrayMenu": "Menü des Infobereichs schließen und Panel ausblenden",
       "escapeTrayPin": "Hinweis zum Infobereich-Symbol ausblenden",
-      "escapeOnboarding": "Willkommensanleitung schließen"
+      "escapeOnboarding": "Schnelleinrichtung schließen"
     }
   },
   "about": {

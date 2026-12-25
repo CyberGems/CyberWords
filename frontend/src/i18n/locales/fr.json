@@ -82,7 +82,7 @@
       "about": "À propos"
     },
     "sectionDescriptions": {
-      "general": "Langue de l’interface, thème, teinte, langues de traduction et guide de bienvenue.",
+      "general": "Langue de l’interface, thème, teinte, langues de traduction et la configuration rapide.",
       "shortcuts": "Raccourcis pour rechercher des mots et ouvrir la recherche.",
       "capture": "Capture par Maj+clic, comportement du panneau et options du presse-papiers.",
       "data": "Limite de l’historique, nettoyage du cache et emplacement de votre profil.",
@@ -129,7 +129,7 @@
     "checkNow": "Rechercher des mises à jour",
     "license": "Sous licence GPL-3.0-only",
     "madeBy": "Fait partie de la suite CyberGems",
-    "showOnboarding": "Afficher le guide de bienvenue",
+    "showOnboarding": "Afficher la configuration rapide",
     "shiftClickUnavailable": "Ce geste ne fonctionne que sous Windows.",
     "clickButton": "Bouton de la souris",
     "clickButtonLeft": "Gauche",
@@ -271,7 +271,7 @@
       "escapeContextMenu": "Fermer un menu contextuel",
       "escapeTrayMenu": "Fermer le menu de la zone de notification et masquer le panneau",
       "escapeTrayPin": "Ignorer le rappel de l'icône de la zone de notification",
-      "escapeOnboarding": "Fermer le guide de bienvenue"
+      "escapeOnboarding": "Fermer la configuration rapide"
     }
   },
   "about": {
