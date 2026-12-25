@@ -301,16 +301,21 @@ export default function App() {
   }, [t, drainPendingCapture]);
 
   // The tray menu measures itself too: a language with longer labels wraps to
-  // more lines and the window has to grow with it. The measurement covers the
-  // stage, not just the card, so an open flyout widens the window to the left
-  // and the card stays put against the tray corner.
+  // more lines and the window has to grow with it. The report carries the canvas
+  // and the card apart, so the placement can put the card where the tray is and
+  // then size the window around it; an open flyout grows the window and leaves
+  // the card on the same pixel.
   /* Resizing is also how the view learns which way its flyouts must open: the
-     placement resolves the tray rectangle and answers with the side away from
-     the taskbar, so a bar docked left gets a card pinned left and submenus that
-     grow right. A failed call reports the default side rather than throwing. */
+     placement reads the stored anchor for the monitor, measures the room on each
+     flank of the card, and answers with the side that has it. A failed call
+     reports the default side rather than throwing. */
   const handleTrayMenuResize = useCallback(
-    (size: { width: number; height: number }): Promise<boolean> =>
-      invoke<boolean>('place_panel_tray_corner', size).catch(() => false),
+    (size: {
+      width: number;
+      height: number;
+      cardWidth: number;
+      cardHeight: number;
+    }): Promise<boolean> => invoke<boolean>('place_panel_tray_corner', size).catch(() => false),
     []
   );
 

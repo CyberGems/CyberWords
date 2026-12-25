@@ -57,7 +57,20 @@ interface TrayMenuViewProps {
   onClose: () => void;
   /** Reports the rendered stage size so the window wraps the card and any
     open flyout exactly, and answers with the side the flyouts must open on. */
-  onResize?: (size: { width: number; height: number }) => Promise<boolean> | void;
+  /**
+   * Reports what the menu measures, and receives the side its flyouts open on.
+   *
+   * The canvas is the whole content, card and any open flyout; the card is sent
+   * apart from it because the placement puts the card on screen first and builds
+   * the window around it, so growing the window for a flyout cannot move the
+   * card. The promise resolves to `true` when the flyouts open rightward.
+   */
+  onResize?: (size: {
+    width: number;
+    height: number;
+    cardWidth: number;
+    cardHeight: number;
+  }) => Promise<boolean> | void;
 }
 
 /**
@@ -71,8 +84,8 @@ interface TrayMenuViewProps {
  *
  * What it borrows from the sibling tray menus is the look, not the architecture:
  * a glass card on a transparent stage, with Help and Suite opening as flyouts
- * beside it. The stage is what the resize report measures, so the window widens
- * to the left when a flyout opens and the card itself never moves.
+ * beside it. The resize report carries the canvas and the card separately, so
+ * the window grows around the card when a flyout opens instead of pushing it.
  *
  * Every row is a real command: nothing here is decorative. The two rows that
  * show state (pin, update) report it in their description or their mark, so a
