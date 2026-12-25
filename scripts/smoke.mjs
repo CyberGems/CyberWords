@@ -1213,14 +1213,21 @@ check('the tray menu is the panel view, not a native menu', () => {
     !/\.tray-(?:card|menu-submenu)\s*\{[\s\S]{0,900}max-height:\s*calc\(100vh/.test(trayCss),
     'the tray card or flyout caps its height against the viewport it sizes',
   );
-  // Submenus open on hover, and the chevron points the way the flyout opens.
+  // Submenus open on hover, and the chevron is unconditional: it marks the row
+  // as having a submenu, the way every Windows menu does, and never mirrors the
+  // side the flyout ends up on. The previous guard asked for `opensRight`
+  // alongside it, which is how the mirrored chevron got in.
   assert(
     view.includes('data-flyout') && view.includes('onMouseOver'),
     'the tray submenus do not open on hover',
   );
   assert(
-    view.includes('ChevronRight') && view.includes('opensRight'),
-    'the tray chevron cannot point the side the flyout opens on',
+    view.includes('ChevronRight') && !view.includes('ChevronLeft'),
+    'the tray chevron flips with the flyout side instead of marking a submenu',
+  );
+  assert(
+    /\.tray-menu-row-brand\s*\{[\s\S]{0,400}justify-content:\s*flex-end/.test(trayCss),
+    'the Suite brand header is not at the trailing edge',
   );
   assert(
     lib.includes('fn read_tray_anchor') && lib.includes('tray_menu_anchor'),

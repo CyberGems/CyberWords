@@ -135,9 +135,9 @@ export function TrayMenuView({
   // One open flyout at a time, so Help and Suite cannot stack.
   const [flyout, setFlyout] = useState<FlyoutId | null>(null);
   const [state, setState] = useState<TrayMenuState | null>(null);
-  /* Which way the flyouts open, reported by the placement: the side away from
-     the taskbar, so a bar docked to the left of the screen gets a card pinned
-     to that edge and submenus that grow rightward instead of off-screen. */
+  /* Which way the flyouts open, reported by the placement, which takes whichever
+     flank has room. It drives the stage layout only: the chevron always points
+     right, the way every Windows menu marks a row that has a submenu. */
   const [opensRight, setOpensRight] = useState(false);
   const windowRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
