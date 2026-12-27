@@ -584,9 +584,91 @@ pub fn urlencoding(input: &str) -> String {
     out
 }
 
-/// Remove HTML tags and collapse whitespace. Wiktionary definitions embed
-/// links such as `<a href="/wiki/word">word</a>`.
+/// Remove HTML blocks, tags and entities, then collapse whitespace.
+///
+/// Wiktionary definitions embed links such as `<a href="/wiki/word">word</a>`
+/// and, for some pages, an inline `<style>` block with the parser's CSS rules.
+/// Comments and script blocks are dropped with their content too, tags are
+/// stripped, and entities are decoded after tags so an escaped `&lt;` stays as
+/// text instead of opening a tag.
 pub fn strip_html(input: &str) -> String {
+    let without_blocks = remove_html_blocks(input);
+    let without_tags = remove_html_tags(&without_blocks);
+    let decoded = decode_html_entities(&without_tags);
+    decoded.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Drop comments and the whole content of `<style>` and `<script>` elements.
+fn remove_html_blocks(input: &str) -> String {
+    const BLOCKS: [&str; 2] = ["style", "script"];
+    let lower = input.to_ascii_lowercase();
+    let mut out = String::with_capacity(input.len());
+    let mut cursor = 0;
+
+    while cursor < input.len() {
+        let rest = &lower[cursor..];
+        let Some(offset) = rest.find('<') else {
+            out.push_str(&input[cursor..]);
+            break;
+        };
+        let start = cursor + offset;
+
+        if lower[start..].starts_with("<!--") {
+            out.push_str(&input[cursor..start]);
+            cursor = match lower[start + 4..].find("-->") {
+                Some(end) => start + 4 + end + 3,
+                None => input.len(),
+            };
+            continue;
+        }
+
+        let mut skipped_block = false;
+        for tag in BLOCKS {
+            let open = format!("<{tag}");
+            if !lower[start..].starts_with(&open) {
+                continue;
+            }
+            let after = start + open.len();
+            let delimiter = input
+                .as_bytes()
+                .get(after)
+                .is_some_and(|byte| byte.is_ascii_whitespace() || *byte == b'>' || *byte == b'/');
+            if !delimiter {
+                continue;
+            }
+            let Some(open_end) = lower[after..].find('>') else {
+                continue;
+            };
+            let body_start = after + open_end + 1;
+            let close = format!("</{tag}");
+            let Some(close_rel) = lower[body_start..].find(&close) else {
+                out.push_str(&input[cursor..start]);
+                cursor = input.len();
+                skipped_block = true;
+                break;
+            };
+            let close_start = body_start + close_rel;
+            out.push_str(&input[cursor..start]);
+            cursor = match lower[close_start..].find('>') {
+                Some(close_end) => close_start + close_end + 1,
+                None => input.len(),
+            };
+            skipped_block = true;
+            break;
+        }
+        if skipped_block {
+            continue;
+        }
+
+        out.push_str(&input[cursor..start + 1]);
+        cursor = start + 1;
+    }
+
+    out
+}
+
+/// Strip angle-bracket tags from already block-cleared HTML.
+fn remove_html_tags(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut inside_tag = false;
     for ch in input.chars() {
@@ -597,7 +679,59 @@ pub fn strip_html(input: &str) -> String {
             _ => {}
         }
     }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
+    out
+}
+
+/// Decode numeric and the common named HTML entities in one pass.
+fn decode_html_entities(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(index) = rest.find('&') {
+        out.push_str(&rest[..index]);
+        let candidate = &rest[index..];
+        if let Some(end) = candidate.find(';').filter(|&end| end <= 12) {
+            if let Some(text) = decode_entity(&candidate[1..end]) {
+                out.push_str(&text);
+                rest = &candidate[end + 1..];
+                continue;
+            }
+        }
+        out.push('&');
+        rest = &candidate[1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn decode_entity(name: &str) -> Option<String> {
+    if let Some(number) = name.strip_prefix('#') {
+        let code = if let Some(hex) = number
+            .strip_prefix('x')
+            .or_else(|| number.strip_prefix('X'))
+        {
+            u32::from_str_radix(hex, 16).ok()?
+        } else {
+            number.parse::<u32>().ok()?
+        };
+        return char::from_u32(code).map(|ch| ch.to_string());
+    }
+    let text = match name.to_ascii_lowercase().as_str() {
+        "amp" => "&",
+        "lt" => "<",
+        "gt" => ">",
+        "quot" => "\"",
+        "apos" => "'",
+        "nbsp" => " ",
+        "ndash" => "–",
+        "mdash" => "—",
+        "hellip" => "…",
+        "lsquo" => "‘",
+        "rsquo" => "’",
+        "ldquo" => "“",
+        "rdquo" => "”",
+        _ => return None,
+    };
+    Some(text.to_string())
 }
 
 fn dedupe(items: Vec<String>) -> Vec<String> {
@@ -616,6 +750,26 @@ mod tests {
     fn strip_html_removes_tags_and_collapses_space() {
         let raw = r#"<span class="label">The</span> smallest   <a href="/wiki/unit">unit</a>"#;
         assert_eq!(strip_html(raw), "The smallest unit");
+    }
+
+    #[test]
+    fn strip_html_drops_style_script_and_comment_blocks() {
+        let raw = concat!(
+            r#"<style media="all">.mw-parser-output .definition { color: red; }</style>"#,
+            r#"<p>A unit<!-- hidden note --> of measure</p>"#,
+            r#"<SCRIPT>alert("no")</SCRIPT>"#,
+        );
+        assert_eq!(strip_html(raw), "A unit of measure");
+    }
+
+    #[test]
+    fn strip_html_decodes_entities_after_stripping_tags() {
+        let raw = r#"<span class="definition">A &quot;small&quot; unit &amp; its &#39;friends&#39; &lt;tag&gt; &ndash; &nbsp;done</span>"#;
+        assert_eq!(
+            strip_html(raw),
+            "A \"small\" unit & its 'friends' <tag> – done"
+        );
+        assert_eq!(strip_html("caf&#xE9; &amp;lt;"), "café &lt;");
     }
 
     #[test]
