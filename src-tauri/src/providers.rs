@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use crate::error::AppError;
+use crate::error::{AppError, ProviderNotice};
 
 const USER_AGENT: &str = concat!(
     "CyberWords/",
@@ -92,8 +92,11 @@ pub struct WordEntry {
     #[serde(default)]
     pub sources: Vec<String>,
     /// Non-fatal problems worth surfacing (a provider down, rate limited).
+    ///
+    /// Structured as provider + kind so the card can translate the sentence;
+    /// no English error message is stored here.
     #[serde(default)]
-    pub notices: Vec<String>,
+    pub notices: Vec<ProviderNotice>,
     /// The translation was asked for and is missing.
     ///
     /// A flag, not a sentence: the card explains it in the interface language.

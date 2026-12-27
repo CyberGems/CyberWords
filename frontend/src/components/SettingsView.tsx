@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, Check, Copy, Info, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
-import type { Settings } from '../types';
+import type { Settings, ShortcutReport, ShortcutState } from '../types';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
@@ -13,6 +13,13 @@ import { ContextMenu, useTextFieldContextMenu } from './ContextMenu';
 import { TintPicker } from './TintPicker';
 import { fillOf, getTint } from '../lib/tints';
 import {
+  shortcutErrorKey,
+  shortcutKeyName,
+  shortcutStatusKey,
+  validateShortcutChord,
+  type ShortcutValidationError,
+} from '../lib/shortcuts';
+import {
   matchSettingsSearch,
   SETTINGS_SEARCH_SECTION_ORDER,
   type SettingsSearchSection,
@@ -20,6 +27,8 @@ import {
 
 interface SettingsViewProps {
   settings: Settings;
+  /** Latest registration outcome reported by the backend. */
+  shortcutReport: ShortcutReport;
   /** The face `system` resolved to, so its button can say which one is up. */
   effectiveTheme: 'cyberwords' | 'gray' | 'light';
   onChange: (next: Settings) => void;
@@ -100,23 +109,46 @@ function Toggle({
  */
 function ShortcutField({
   value,
+  other,
+  status,
   onChange,
   label,
   hint,
   unit,
 }: {
   value: string;
+  /** The other global shortcut, so duplicate bindings can be refused. */
+  other: string;
+  /** Backend registration outcome for this binding. */
+  status: ShortcutState;
   onChange: (next: string) => void;
   label: string;
   hint?: string;
   unit?: string;
 }) {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const [localError, setLocalError] = useState<ShortcutValidationError | null>(null);
+  const messageId = useId();
+  const applyCandidate = useCallback(
+    (next: string) => {
+      const result = validateShortcutChord(next, other);
+      if (!result.ok) {
+        setLocalError(result.error);
+        return;
+      }
+      setLocalError(null);
+      onChange(next);
+    },
+    [onChange, other]
+  );
   const { menuPos, options, closeMenu, onContextMenu, handleChange } = useTextFieldContextMenu(
     inputRef,
     value,
-    onChange
+    applyCandidate
   );
+  const messageKey = localError ? shortcutErrorKey(localError) : shortcutStatusKey(status);
+  const message = messageKey ? t(messageKey) : null;
 
   return (
     <div className="space-y-1" data-settings-search-unit={unit}>
@@ -127,6 +159,8 @@ function ShortcutField({
         readOnly
         data-shortcut-recorder
         value={value}
+        aria-invalid={message ? true : undefined}
+        aria-describedby={message ? messageId : undefined}
         onKeyDown={(event) => {
           event.preventDefault();
           const parts: string[] = [];
@@ -134,16 +168,21 @@ function ShortcutField({
           if (event.altKey) parts.push('Alt');
           if (event.shiftKey) parts.push('Shift');
           if (event.metaKey) parts.push('Super');
-          const key = event.key;
-          if (!['Control', 'Alt', 'Shift', 'Meta'].includes(key)) {
-            parts.push(key.length === 1 ? key.toUpperCase() : key);
-            if (parts.length >= 2) onChange(parts.join('+'));
+          const key = shortcutKeyName(event.key);
+          if (key) {
+            parts.push(key);
+            applyCandidate(parts.join('+'));
           }
         }}
         onContextMenu={onContextMenu}
         onChange={(event) => handleChange(event as React.ChangeEvent<HTMLInputElement>)}
         className="w-full cursor-pointer rounded-lg border border-border bg-input px-2 py-1 text-[13px] tabular-nums outline-none focus:border-primary/60"
       />
+      {message && (
+        <p id={messageId} role="alert" className="text-[11.5px] leading-snug text-destructive">
+          {message}
+        </p>
+      )}
       {hint && <p className="text-[11.5px] leading-snug text-muted-foreground">{hint}</p>}
       <ContextMenu position={menuPos} options={options} onClose={closeMenu} />
     </div>
@@ -152,6 +191,7 @@ function ShortcutField({
 
 export function SettingsView({
   settings,
+  shortcutReport,
   effectiveTheme,
   onChange,
   onCheckUpdates,
@@ -512,6 +552,8 @@ export function SettingsView({
                 unit="shortcuts.lookup"
                 label={t('settings.lookupShortcut')}
                 value={settings.lookup_shortcut}
+                other={settings.search_shortcut}
+                status={shortcutReport.lookup}
                 hint={t('settings.shortcutHint')}
                 onChange={(next) => update({ lookup_shortcut: next })}
               />
@@ -521,6 +563,8 @@ export function SettingsView({
                 unit="shortcuts.search"
                 label={t('settings.searchShortcut')}
                 value={settings.search_shortcut}
+                other={settings.lookup_shortcut}
+                status={shortcutReport.search}
                 onChange={(next) => update({ search_shortcut: next })}
               />
             )}

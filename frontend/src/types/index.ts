@@ -19,6 +19,15 @@ export interface Sense {
   example: string;
 }
 
+export type ProviderNoticeKind = 'timeout' | 'network' | 'http' | 'failed';
+
+/** One provider failure, translated by the card instead of stored as text. */
+export interface ProviderNotice {
+  provider: string;
+  kind: ProviderNoticeKind;
+  status?: number;
+}
+
 export interface WordEntry {
   query: string;
   source_lang: string;
@@ -29,7 +38,7 @@ export interface WordEntry {
   synonyms: string[];
   antonyms: string[];
   sources: string[];
-  notices: string[];
+  notices: ProviderNotice[];
   /** The translation was requested and no translator answered. */
   translation_missing?: boolean;
 }
@@ -93,3 +102,17 @@ export interface TrayMenuState {
 }
 
 export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';
+
+/** Registration result of one global shortcut; see `src-tauri/src/shortcuts.rs`. */
+export type ShortcutState = 'ok' | 'empty' | 'invalid' | 'reserved' | 'duplicate' | 'taken';
+
+export interface ShortcutReport {
+  lookup: ShortcutState;
+  search: ShortcutState;
+}
+
+/** `save_settings` returns the canonical settings plus the shortcut outcome. */
+export interface SaveSettingsResult {
+  settings: Settings;
+  shortcuts: ShortcutReport;
+}

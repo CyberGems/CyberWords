@@ -151,7 +151,16 @@
     },
     "systemResolved": "Sistema ({{face}})",
     "hideOnBlur": "Ocultar ao perder o foco",
-    "hideOnBlurDesc": "O painel fecha quando você clica fora. Um painel fixado permanece aberto."
+    "hideOnBlurDesc": "O painel fecha quando você clica fora. Um painel fixado permanece aberto.",
+    "shortcutErrors": {
+      "invalid": "Use pelo menos um modificador e uma única tecla.",
+      "reserved": "Essa combinação já controla uma ação do painel. Escolha outra.",
+      "duplicate": "Esta combinação já está atribuída ao outro atalho."
+    },
+    "shortcutStatus": {
+      "taken": "Outro aplicativo já usa este atalho.",
+      "empty": "Nenhum atalho atribuído."
+    }
   },
   "update": {
     "title": "Atualização",
@@ -170,7 +179,21 @@
     "releasePage": "Página da versão",
     "upToDate": "Você está na versão mais recente.",
     "checkAgain": "Verificar de novo",
-    "checking": "Verificando atualizações…"
+    "checking": "Verificando atualizações…",
+    "errors": {
+      "portable": "As atualizações no aplicativo não estão disponíveis na versão portátil.",
+      "timeout": "A verificação de atualizações demorou demais para responder.",
+      "noPending": "Não há atualização para mostrar no momento.",
+      "notAvailable": "Esta atualização não está mais disponível para download.",
+      "notDownloading": "Não há download em andamento.",
+      "notReady": "A atualização ainda não está pronta para ser instalada.",
+      "packageMissing": "O pacote de atualização baixado está ausente.",
+      "downloadFailed": "Não foi possível baixar a atualização.",
+      "installFailed": "Não foi possível instalar a atualização.",
+      "releasePageFailed": "Não foi possível abrir a página da versão.",
+      "invalidVersion": "A versão da release não é válida."
+    },
+    "checkFailed": "Não foi possível verificar atualizações."
   },
   "trayPin": {
     "title": "Mantenha o CyberWords visível na área de notificação",
@@ -333,5 +356,31 @@
     "cybertray": "Área de notificação",
     "cyberviewer": "Visualizador de imagens",
     "cyberwall": "Firewall de aplicativos"
+  },
+  "errors": {
+    "queryEmpty": "Digite uma palavra ou frase para pesquisar.",
+    "queryTooLong": "A consulta é longa demais. Tente uma palavra ou frase mais curta.",
+    "noProvider": "Nenhum serviço conseguiu responder a esta pesquisa. Verifique sua conexão ou tente novamente mais tarde.",
+    "timeout": "O serviço demorou demais para responder.",
+    "network": "A solicitação não conseguiu alcançar o serviço.",
+    "http": "O serviço retornou um erro (HTTP {{status}}).",
+    "provider": "Um serviço não conseguiu responder a esta pesquisa.",
+    "storage": "Não foi possível ler ou salvar os dados locais.",
+    "invalid": "Não foi possível concluir a solicitação.",
+    "unknown": "Algo deu errado. Tente novamente."
+  },
+  "notices": {
+    "providers": {
+      "google": "Google Translate",
+      "mymemory": "MyMemory",
+      "dictionary": "Free Dictionary",
+      "wiktionary": "Wiktionary",
+      "datamuse": "Datamuse",
+      "unknown": "Serviço"
+    },
+    "timeout": "{{provider}} não respondeu a tempo.",
+    "network": "Não foi possível acessar {{provider}}.",
+    "http": "{{provider}} retornou um erro (HTTP {{status}}).",
+    "failed": "{{provider}} não conseguiu responder."
   }
 }

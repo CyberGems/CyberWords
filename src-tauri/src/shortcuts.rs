@@ -2,13 +2,41 @@
 //!
 //! Shortcuts are read from settings and re-registered whenever the user
 //! changes them. A binding that the OS refuses (already taken by another app)
-//! is logged so Settings can explain it instead of silently saving a key that
-//! will never fire.
+//! or that cannot fire while the panel resolves the same chord first is
+//! reported back to Settings instead of silently saving a dead key.
 
-use tauri::AppHandle;
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+use serde::Serialize;
+use tauri::{AppHandle, Runtime};
+use tauri_plugin_global_shortcut::{GlobalShortcut, GlobalShortcutExt, Shortcut};
 
 use crate::database::Settings;
+
+/// Local panel chords that the window resolves before a global shortcut can
+/// fire. Kept in sync with `TITLEBAR_HOTKEYS` in `frontend/src/lib/hotkeys.ts`;
+/// `scripts/smoke.mjs` compares both lists.
+const RESERVED_LOCAL_SHORTCUTS: &[&str] = &[
+    "Alt+P", "Alt+H", "Alt+S", "Alt+B", "Alt+W", "Alt+K",
+];
+
+/// Outcome of one configured global shortcut, in the vocabulary Settings uses
+/// to explain it. No user-facing text lives here.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShortcutState {
+    #[default]
+    Ok,
+    Empty,
+    Invalid,
+    Reserved,
+    Duplicate,
+    Taken,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct ShortcutReport {
+    pub lookup: ShortcutState,
+    pub search: ShortcutState,
+}
 
 /// Accelerator strings reach the app in two vocabularies: settings store the
 /// human form ("Ctrl+Shift+D") while the plugin reports the pressed shortcut
@@ -80,38 +108,87 @@ fn normalize_key(token: &str) -> String {
     }
 }
 
-/// Register both app shortcuts, replacing any previous binding.
-pub fn register_all(app: &AppHandle, settings: &Settings) {
+/// Validate one configured chord before asking the OS to register it.
+fn classify(raw: &str) -> std::result::Result<(Shortcut, String), ShortcutState> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(ShortcutState::Empty);
+    }
+    let normalized = normalize_accelerator(trimmed);
+    if RESERVED_LOCAL_SHORTCUTS
+        .iter()
+        .any(|chord| normalize_accelerator(chord) == normalized)
+    {
+        return Err(ShortcutState::Reserved);
+    }
+    // Global shortcuts need at least one modifier and a key. A bare key would
+    // swallow typing across every application.
+    if !normalized.contains('+') {
+        return Err(ShortcutState::Invalid);
+    }
+    match trimmed.parse::<Shortcut>() {
+        Ok(shortcut) => Ok((shortcut, normalized)),
+        Err(_) => Err(ShortcutState::Invalid),
+    }
+}
+
+fn register_one<R: Runtime>(
+    manager: &GlobalShortcut<R>,
+    label: &str,
+    raw: &str,
+    prepared: std::result::Result<(Shortcut, String), ShortcutState>,
+) -> ShortcutState {
+    match prepared {
+        Err(state) => {
+            log::warn!("{label} shortcut {raw:?} rejected: {state:?}");
+            state
+        }
+        Ok((shortcut, _normalized)) => match manager.register(shortcut) {
+            Ok(()) => {
+                log::info!(
+                    "registered {label} shortcut {raw} (is_registered={})",
+                    manager.is_registered(shortcut)
+                );
+                ShortcutState::Ok
+            }
+            Err(error) => {
+                log::warn!("could not register {label} shortcut {raw}: {error}");
+                ShortcutState::Taken
+            }
+        },
+    }
+}
+
+/// Register both app shortcuts, replacing any previous binding, and report what
+/// happened to each one so Settings can explain a failure.
+pub fn register_all(app: &AppHandle, settings: &Settings) -> ShortcutReport {
     let manager = app.global_shortcut();
     let _ = manager.unregister_all();
 
-    for (label, accelerator) in [
-        ("lookup", settings.lookup_shortcut.as_str()),
-        ("search", settings.search_shortcut.as_str()),
-    ] {
-        if accelerator.trim().is_empty() {
-            continue;
+    let lookup_raw = settings.lookup_shortcut.as_str();
+    let search_raw = settings.search_shortcut.as_str();
+    let lookup = classify(lookup_raw);
+    let search = classify(search_raw);
+
+    if let (Ok((_, lookup_key)), Ok((_, search_key))) = (&lookup, &search) {
+        if lookup_key == search_key {
+            log::warn!("lookup and search shortcuts share {lookup_key}");
+            return ShortcutReport {
+                lookup: ShortcutState::Duplicate,
+                search: ShortcutState::Duplicate,
+            };
         }
-        match accelerator.parse::<Shortcut>() {
-            Ok(shortcut) => match manager.register(shortcut) {
-                Ok(()) => log::info!(
-                    "registered {label} shortcut {accelerator} (is_registered={})",
-                    manager.is_registered(shortcut)
-                ),
-                Err(error) => {
-                    log::warn!("could not register {label} shortcut {accelerator}: {error}")
-                }
-            },
-            Err(error) => {
-                log::warn!("invalid {label} shortcut {accelerator:?}: {error}");
-            }
-        }
+    }
+
+    ShortcutReport {
+        lookup: register_one(manager, "lookup", lookup_raw, lookup),
+        search: register_one(manager, "search", search_raw, search),
     }
 }
 
 /// Called after a settings save that changed a shortcut.
-pub fn reregister(app: &AppHandle, settings: &Settings) {
-    register_all(app, settings);
+pub fn reregister(app: &AppHandle, settings: &Settings) -> ShortcutReport {
+    register_all(app, settings)
 }
 
 #[cfg(test)]
@@ -157,5 +234,27 @@ mod tests {
             normalize_accelerator("control+ArrowUp")
         );
         assert_eq!(normalize_accelerator("F6"), normalize_accelerator("f6"));
+    }
+
+    #[test]
+    fn settings_shortcuts_reject_empty_invalid_and_reserved_chords() {
+        assert_eq!(classify(""), Err(ShortcutState::Empty));
+        assert_eq!(classify("F6"), Err(ShortcutState::Invalid));
+        assert_eq!(classify("Ctrl+A+B"), Err(ShortcutState::Invalid));
+        for chord in RESERVED_LOCAL_SHORTCUTS {
+            assert_eq!(classify(chord), Err(ShortcutState::Reserved), "{chord}");
+        }
+        assert!(classify("Ctrl+Shift+D").is_ok());
+    }
+
+    #[test]
+    fn report_serializes_states_for_the_renderer() {
+        let report = ShortcutReport {
+            lookup: ShortcutState::Ok,
+            search: ShortcutState::Taken,
+        };
+        let value = serde_json::to_value(report).unwrap();
+        assert_eq!(value["lookup"], "ok");
+        assert_eq!(value["search"], "taken");
     }
 }

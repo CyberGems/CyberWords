@@ -24,6 +24,7 @@ use tauri_plugin_updater::UpdaterExt;
 use tokio::task::AbortHandle;
 use tokio::time::timeout;
 
+use crate::error::{AppError, Result};
 use crate::AppState;
 
 /// How long a single check may take before it is reported as failed. A check
@@ -128,11 +129,13 @@ pub fn tray_update_version(app: &AppHandle) -> Option<String> {
 /// on the skip list is shown anyway when the user asks for it. The tray menu
 /// uses it when its update row is clicked.
 #[tauri::command]
-pub fn open_update_notice(app: AppHandle) -> Result<(), String> {
+pub fn open_update_notice(app: AppHandle) -> Result<()> {
     {
         let state = app.state::<UpdaterState>();
         let mut pending = lock_or_recover(&state.pending);
-        let pending = pending.as_mut().ok_or("No update is pending.")?;
+        let pending = pending
+            .as_mut()
+            .ok_or_else(|| AppError::coded("noUpdatePending", "no update is pending"))?;
         pending.status.manual = true;
         pending.status.dismissed = false;
         emit_status(&app, Some(&pending.status));
@@ -142,7 +145,7 @@ pub fn open_update_notice(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn open_release_page(app: AppHandle, version: String) -> Result<(), String> {
+pub fn open_release_page(app: AppHandle, version: String) -> Result<()> {
     use tauri_plugin_opener::OpenerExt;
     // The version comes from the renderer, so it must be a bare semver before
     // it goes into a URL: anything else would let a compromised renderer
@@ -153,12 +156,15 @@ pub fn open_release_page(app: AppHandle, version: String) -> Result<(), String> 
             .chars()
             .all(|c| c.is_ascii_digit() || c == '.' || c == '-')
     {
-        return Err(format!("Invalid release version: {version}"));
+        return Err(AppError::coded(
+            "invalidReleaseVersion",
+            format!("invalid release version: {version}"),
+        ));
     }
     let url = format!("https://github.com/CyberGems/CyberWords/releases/tag/v{version}");
     app.opener()
         .open_url(url, None::<&str>)
-        .map_err(|error| error.to_string())
+        .map_err(|error| AppError::coded("releasePageFailed", error.to_string()))
 }
 
 /// Runs after startup without touching the UI: it only warms the state and the
@@ -170,22 +176,19 @@ pub async fn run_background_check(app: AppHandle) {
     }
     match run_check(&app, true).await {
         Ok(_) => {}
-        Err(message) => log::info!("Updater: background check skipped: {message}"),
+        Err(error) => log::info!("Updater: background check skipped: {error}"),
     }
     crate::notify_tray_menu(&app);
 }
 
 /// Persist "don't tell me about this version again" and hide the notice.
 #[tauri::command]
-pub fn skip_update(app: AppHandle, version: String) -> Result<(), String> {
+pub fn skip_update(app: AppHandle, version: String) -> Result<()> {
     let state = app.state::<AppState>();
     let snapshot = {
         let mut settings = state.settings.lock();
         settings.skipped_update_version = version.clone();
-        state
-            .db
-            .save_settings(&settings)
-            .map_err(|error| error.to_string())?;
+        state.db.save_settings(&settings)?;
         settings.clone()
     };
     let _ = app.emit("settings-changed", &snapshot);
@@ -208,26 +211,29 @@ pub struct CheckResult {
 }
 
 #[tauri::command]
-pub async fn check_for_updates(app: AppHandle, background: bool) -> Result<CheckResult, String> {
+pub async fn check_for_updates(app: AppHandle, background: bool) -> Result<CheckResult> {
     let result = run_check(&app, background).await;
     crate::notify_tray_menu(&app);
     result
 }
 
-pub async fn run_check(app: &AppHandle, background: bool) -> Result<CheckResult, String> {
+pub async fn run_check(app: &AppHandle, background: bool) -> Result<CheckResult> {
     timeout(CHECK_TIMEOUT, perform_check(app, background))
         .await
-        .map_err(|_| "The update check timed out.".to_string())?
-        .inspect_err(|message| error!("Updater: check failed: {message}"))
+        .map_err(|_| AppError::coded("updateTimeout", "update check timed out"))?
+        .inspect_err(|error| error!("Updater: check failed: {error}"))
 }
 
 #[cfg(feature = "portable")]
-async fn perform_check(_app: &AppHandle, _background: bool) -> Result<CheckResult, String> {
-    Err("In-app updates are unavailable in the portable build.".into())
+async fn perform_check(_app: &AppHandle, _background: bool) -> Result<CheckResult> {
+    Err(AppError::coded(
+        "portableUpdatesUnavailable",
+        "in-app updates are unavailable in the portable build",
+    ))
 }
 
 #[cfg(not(feature = "portable"))]
-async fn perform_check(app: &AppHandle, background: bool) -> Result<CheckResult, String> {
+async fn perform_check(app: &AppHandle, background: bool) -> Result<CheckResult> {
     let state = app.state::<UpdaterState>();
     let _guard = state.check.lock().await;
 
@@ -247,8 +253,13 @@ async fn perform_check(app: &AppHandle, background: bool) -> Result<CheckResult,
         });
     }
 
-    let updater = app.updater().map_err(|error| error.to_string())?;
-    let release = updater.check().await.map_err(|error| error.to_string())?;
+    let updater = app
+        .updater()
+        .map_err(|error| AppError::coded("updateCheckFailed", error.to_string()))?;
+    let release = updater
+        .check()
+        .await
+        .map_err(|error| AppError::coded("updateCheckFailed", error.to_string()))?;
     let mut pending = lock_or_recover(&state.pending);
 
     let Some(update) = release else {
@@ -290,9 +301,12 @@ async fn perform_check(app: &AppHandle, background: bool) -> Result<CheckResult,
 }
 
 #[tauri::command]
-pub async fn download_update(app: AppHandle, version: String) -> Result<(), String> {
+pub async fn download_update(app: AppHandle, version: String) -> Result<()> {
     if cfg!(feature = "portable") {
-        return Err("In-app downloads are unavailable in the portable build.".into());
+        return Err(AppError::coded(
+            "portableUpdatesUnavailable",
+            "in-app downloads are unavailable in the portable build",
+        ));
     }
 
     let state = app.state::<UpdaterState>();
@@ -302,7 +316,12 @@ pub async fn download_update(app: AppHandle, version: String) -> Result<(), Stri
         let pending = guard
             .as_mut()
             .filter(|p| p.status.version == version && p.status.state == Phase::Available)
-            .ok_or("This update is no longer available to download.")?;
+            .ok_or_else(|| {
+                AppError::coded(
+                    "updateUnavailable",
+                    "this update is no longer available to download",
+                )
+            })?;
 
         let update = pending.update.clone();
         let progress_app = app.clone();
@@ -338,7 +357,7 @@ pub async fn download_update(app: AppHandle, version: String) -> Result<(), Stri
                     || {},
                 )
                 .await
-                .map_err(|error| error.to_string())
+                .map_err(|error| AppError::coded("downloadFailed", error.to_string()))
         });
 
         pending.status.state = Phase::Downloading;
@@ -359,14 +378,14 @@ pub async fn download_update(app: AppHandle, version: String) -> Result<(), Stri
     tauri::async_runtime::spawn(async move {
         let result = download
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| AppError::coded("downloadFailed", error.to_string()))
             .and_then(|result| result);
         finish_download(&app, &version, result);
     });
     Ok(())
 }
 
-fn finish_download(app: &AppHandle, version: &str, result: Result<Vec<u8>, String>) {
+fn finish_download(app: &AppHandle, version: &str, result: Result<Vec<u8>>) {
     let state = app.state::<UpdaterState>();
     let mut pending = lock_or_recover(&state.pending);
     let Some(pending) = pending
@@ -386,9 +405,9 @@ fn finish_download(app: &AppHandle, version: &str, result: Result<Vec<u8>, Strin
                 pending.bytes = Some(bytes);
                 pending.status.state = Phase::Downloaded;
             }
-            Err(message) => {
+            Err(error) => {
                 pending.status.failed = true;
-                error!("Updater: download failed: {message}");
+                error!("Updater: download failed: {error}");
             }
         }
     }
@@ -396,17 +415,24 @@ fn finish_download(app: &AppHandle, version: &str, result: Result<Vec<u8>, Strin
 }
 
 #[tauri::command]
-pub fn cancel_update_download(app: AppHandle, version: String) -> Result<(), String> {
+pub fn cancel_update_download(app: AppHandle, version: String) -> Result<()> {
     let state = app.state::<UpdaterState>();
     let mut pending = lock_or_recover(&state.pending);
     let pending = pending
         .as_mut()
         .filter(|p| p.status.version == version)
-        .ok_or("This update is no longer downloading.")?;
-    let abort = pending
-        .abort
-        .as_ref()
-        .ok_or("This update is no longer downloading.")?;
+        .ok_or_else(|| {
+            AppError::coded(
+                "cancelNotDownloading",
+                "this update is no longer downloading",
+            )
+        })?;
+    let abort = pending.abort.as_ref().ok_or_else(|| {
+        AppError::coded(
+            "cancelNotDownloading",
+            "this update is no longer downloading",
+        )
+    })?;
     pending.status.cancelling = true;
     emit_status(&app, Some(&pending.status));
     abort.abort();
@@ -414,9 +440,12 @@ pub fn cancel_update_download(app: AppHandle, version: String) -> Result<(), Str
 }
 
 #[tauri::command]
-pub async fn install_update(app: AppHandle, version: String) -> Result<(), String> {
+pub async fn install_update(app: AppHandle, version: String) -> Result<()> {
     if cfg!(feature = "portable") {
-        return Err("In-app installation is unavailable in the portable build.".into());
+        return Err(AppError::coded(
+            "portableUpdatesUnavailable",
+            "in-app installation is unavailable in the portable build",
+        ));
     }
 
     let (update, bytes) = {
@@ -425,11 +454,12 @@ pub async fn install_update(app: AppHandle, version: String) -> Result<(), Strin
         let pending = pending
             .as_mut()
             .filter(|p| p.status.version == version && p.status.state == Phase::Downloaded)
-            .ok_or("This update is not ready to install.")?;
-        let bytes = pending
-            .bytes
-            .take()
-            .ok_or("The verified package is missing.")?;
+            .ok_or_else(|| {
+                AppError::coded("updateNotReady", "this update is not ready to install")
+            })?;
+        let bytes = pending.bytes.take().ok_or_else(|| {
+            AppError::coded("packageMissing", "the verified package is missing")
+        })?;
         pending.status.state = Phase::Installing;
         pending.status.failed = false;
         emit_status(&app, Some(&pending.status));
@@ -448,7 +478,7 @@ pub async fn install_update(app: AppHandle, version: String) -> Result<(), Strin
         }
         let message = error.to_string();
         error!("Updater: installation failed: {message}");
-        return Err(message);
+        return Err(AppError::coded("installFailed", message));
     }
 
     app.request_restart();

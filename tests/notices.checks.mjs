@@ -1,13 +1,10 @@
 #!/usr/bin/env node
 /**
- * Cases for the notice grouping used by the result card.
+ * Cases for the structured notice grouping used by the result card.
  *
- * These run under `node --test` for the same reason the lookup-ticket cases
- * do: the rule is a pure function and needs no React renderer.
- *
- * The behaviour that matters is that one provider reporting several problems
- * collapses to a single line without losing any of them, and that a notice
- * without a provider prefix is never mistaken for one.
+ * The backend sends provider ids and closed failure kinds instead of English
+ * sentences. One provider reporting several problems collapses to a single
+ * line without losing any of the individual notices.
  */
 
 import assert from 'node:assert/strict';
@@ -15,43 +12,39 @@ import test from 'node:test';
 
 import { groupNotices } from '../frontend/src/lib/notices.ts';
 
-test('a single notice keeps its own label', () => {
-  const groups = groupNotices(['Google Translate: timed out']);
+const timeout = (provider) => ({ provider, kind: 'timeout' });
+const http = (provider, status) => ({ provider, kind: 'http', status });
+
+test('a single notice keeps its provider and kind', () => {
+  const groups = groupNotices([timeout('google')]);
   assert.equal(groups.length, 1);
-  assert.equal(groups[0].label, 'Google Translate');
-  assert.deepEqual(groups[0].all, ['Google Translate: timed out']);
+  assert.equal(groups[0].provider, 'google');
+  assert.deepEqual(groups[0].all, [timeout('google')]);
 });
 
 test('one provider with several problems becomes one group', () => {
   const groups = groupNotices([
-    'Google Translate: timed out',
-    'MyMemory: rate limited',
-    'Google Translate: bad response',
+    timeout('google'),
+    timeout('mymemory'),
+    http('google', 503),
   ]);
   assert.equal(groups.length, 2, 'the two providers were not separated');
   assert.deepEqual(
-    groups.map((group) => group.label),
-    ['Google Translate', 'MyMemory'],
+    groups.map((group) => group.provider),
+    ['google', 'mymemory'],
     'the first-seen order is not preserved'
   );
   assert.equal(groups[0].all.length, 2, 'a repeated notice was dropped');
 });
 
-test('a notice without a colon stands on its own', () => {
-  const groups = groupNotices(['provider unavailable']);
-  assert.equal(groups.length, 1);
-  assert.equal(groups[0].label, 'provider unavailable');
-  assert.deepEqual(groups[0].all, ['provider unavailable']);
+test('two providers with the same failure stay apart', () => {
+  const groups = groupNotices([timeout('wiktionary'), timeout('datamuse')]);
+  assert.equal(groups.length, 2, 'two providers were merged by their failure');
 });
 
-test('a leading colon is not treated as a provider boundary', () => {
-  const groups = groupNotices([': no message']);
-  assert.equal(groups[0].label, ': no message', 'an empty label swallowed the text');
-});
-
-test('the same sentence from two providers stays apart', () => {
-  const groups = groupNotices(['Wiktionary: no entry', 'Datamuse: no entry']);
-  assert.equal(groups.length, 2, 'two providers were merged by their message');
+test('an empty provider id falls back to the unknown group', () => {
+  const groups = groupNotices([{ provider: '', kind: 'failed' }]);
+  assert.equal(groups[0].provider, 'unknown');
 });
 
 test('no notices is an empty list', () => {

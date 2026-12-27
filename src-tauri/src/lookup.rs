@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::database::{Database, Settings};
-use crate::error::{AppError, Result};
+use crate::error::{AppError, ProviderNotice, Result};
 use crate::providers::{self, WordEntry};
 
 pub struct LookupService {
@@ -36,14 +36,9 @@ const DEFINITION_BUDGET: Duration = Duration::from_secs(6);
 
 /// Run one provider under the definition budget, or skip it when disabled.
 ///
-/// The result is the provider's own `Result`, so the caller keeps the notices
-/// it already formats: a timeout becomes a plain error message that names the
-/// budget, which is the same shape a provider failure has.
-async fn budgeted<T, F>(
-    enabled: bool,
-    label: &'static str,
-    request: F,
-) -> Option<std::result::Result<T, AppError>>
+/// A missed budget becomes `AppError::Timeout`; the caller attaches the provider
+/// id when it builds the structured notice, so no English label is baked in.
+async fn budgeted<T, F>(enabled: bool, request: F) -> Option<std::result::Result<T, AppError>>
 where
     F: std::future::Future<Output = std::result::Result<T, AppError>>,
 {
@@ -52,10 +47,7 @@ where
     }
     match tokio::time::timeout(DEFINITION_BUDGET, request).await {
         Ok(result) => Some(result),
-        Err(_) => Some(Err(AppError::Provider(format!(
-            "{label} did not answer within {}s",
-            DEFINITION_BUDGET.as_secs()
-        )))),
+        Err(_) => Some(Err(AppError::Timeout(DEFINITION_BUDGET.as_secs()))),
     }
 }
 
@@ -153,7 +145,7 @@ impl LookupService {
                         answered = true;
                     }
                     Err(error) => {
-                        notices.push(format!("Google Translate: {error}"));
+                        notices.push(ProviderNotice::from_error("google", &error));
                         // Fall back to MyMemory before giving up on translation.
                         if settings.use_mymemory {
                             match providers::mymemory_translate(
@@ -170,7 +162,10 @@ impl LookupService {
                                     answered = true;
                                 }
                                 Err(fallback_error) => {
-                                    notices.push(format!("MyMemory: {fallback_error}"));
+                                    notices.push(ProviderNotice::from_error(
+                                        "mymemory",
+                                        &fallback_error,
+                                    ));
                                 }
                             }
                         }
@@ -190,7 +185,7 @@ impl LookupService {
                         entry.sources.extend(result.sources);
                         answered = true;
                     }
-                    Err(error) => notices.push(format!("MyMemory: {error}")),
+                    Err(error) => notices.push(ProviderNotice::from_error("mymemory", &error)),
                 }
             }
         }
@@ -205,26 +200,13 @@ impl LookupService {
         // host answers first. Each one runs on the shorter definition budget,
         // and a missed budget becomes a notice like any other failure.
         let (dictionary, wiktionary, synonyms, antonyms) = tokio::join!(
-            budgeted(
-                want_dictionary,
-                "Free Dictionary",
-                providers::free_dictionary(word)
-            ),
+            budgeted(want_dictionary, providers::free_dictionary(word)),
             budgeted(
                 want_wiktionary,
-                "Wiktionary",
-                providers::wiktionary(word, wiki_lang)
+                providers::wiktionary(word, wiki_lang),
             ),
-            budgeted(
-                want_datamuse,
-                "Datamuse synonyms",
-                providers::datamuse_synonyms(word)
-            ),
-            budgeted(
-                want_datamuse,
-                "Datamuse antonyms",
-                providers::datamuse_antonyms(word)
-            ),
+            budgeted(want_datamuse, providers::datamuse_synonyms(word)),
+            budgeted(want_datamuse, providers::datamuse_antonyms(word)),
         );
 
         // Definitions: the free dictionary covers English, Wiktionary the rest.
@@ -239,7 +221,7 @@ impl LookupService {
                 entry.sources.extend(definitions.sources);
                 answered = true;
             }
-            Some(Err(error)) => notices.push(format!("Free Dictionary: {error}")),
+            Some(Err(error)) => notices.push(ProviderNotice::from_error("dictionary", &error)),
             None => {}
         }
 
@@ -251,7 +233,7 @@ impl LookupService {
                 entry.sources.extend(definitions.sources);
                 answered = true;
             }
-            Some(Err(error)) => notices.push(format!("Wiktionary: {error}")),
+            Some(Err(error)) => notices.push(ProviderNotice::from_error("wiktionary", &error)),
             None => {}
         }
 
@@ -282,18 +264,10 @@ impl LookupService {
         entry.notices = notices;
 
         if !answered {
-            // Nothing answered. The cause is already in the notices, so the
-            // error must not claim a connection problem: no provider is asked
-            // when every source is disabled or the pair needs no translation,
-            // and that is a configuration state, not a network failure.
-            let reason = entry
-                .notices
-                .first()
-                .cloned()
-                .unwrap_or_else(|| "no source could answer this word".to_string());
-            return Err(AppError::Provider(format!(
-                "nothing answered: {reason}"
-            )));
+            // Nothing answered. The structured notices carry what failed, and
+            // the frontend translates the reason from the error code instead of
+            // reading an English sentence built here.
+            return Err(AppError::NoAnswer(entry.notices));
         }
 
         // Cache only successful, complete lookups so a provider blip does not
@@ -428,20 +402,17 @@ mod tests {
     #[tokio::test]
     async fn a_stalled_definition_provider_hits_the_budget() {
         let started = std::time::Instant::now();
-        let result: Option<std::result::Result<u8, AppError>> = budgeted(
-            true,
-            "Slow Dictionary",
-            async {
-                tokio::time::sleep(DEFINITION_BUDGET * 4).await;
-                Ok(0_u8)
-            },
-        )
+        let result: Option<std::result::Result<u8, AppError>> = budgeted(true, async {
+            tokio::time::sleep(DEFINITION_BUDGET * 4).await;
+            Ok(0_u8)
+        })
         .await;
 
         let error = match result {
             Some(Err(error)) => error,
             other => panic!("expected a timeout error, got {other:?}"),
         };
+        assert!(matches!(error, AppError::Timeout(seconds) if seconds == 6));
         assert!(
             error.to_string().contains("did not answer"),
             "a timeout must explain itself: {error}"
@@ -457,7 +428,7 @@ mod tests {
     #[tokio::test]
     async fn a_disabled_provider_is_skipped() {
         let result: Option<std::result::Result<u8, AppError>> =
-            budgeted(false, "Unused", async { Ok(1_u8) }).await;
+            budgeted(false, async { Ok(1_u8) }).await;
         assert!(result.is_none());
     }
 
@@ -484,7 +455,7 @@ mod tests {
         let mut with_notice = complete.clone();
         with_notice
             .notices
-            .push("Google Translate: timed out".into());
+            .push(ProviderNotice::new("google", crate::error::NoticeKind::Timeout));
         assert!(
             !cacheable(&with_notice),
             "a card carrying a provider failure was marked cacheable"

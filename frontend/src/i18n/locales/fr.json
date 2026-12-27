@@ -151,7 +151,16 @@
     },
     "systemResolved": "Système ({{face}})",
     "hideOnBlur": "Masquer quand il perd le focus",
-    "hideOnBlurDesc": "Le panneau se ferme quand vous cliquez en dehors. Un panneau épinglé reste ouvert."
+    "hideOnBlurDesc": "Le panneau se ferme quand vous cliquez en dehors. Un panneau épinglé reste ouvert.",
+    "shortcutErrors": {
+      "invalid": "Utilisez au moins un modificateur et une seule touche.",
+      "reserved": "Cette combinaison contrôle déjà une action du panneau. Choisissez-en une autre.",
+      "duplicate": "Cette combinaison est déjà attribuée à l'autre raccourci."
+    },
+    "shortcutStatus": {
+      "taken": "Une autre application utilise déjà ce raccourci.",
+      "empty": "Aucun raccourci n'est attribué."
+    }
   },
   "update": {
     "title": "Mise à jour",
@@ -170,7 +179,21 @@
     "releasePage": "Page de la version",
     "upToDate": "Vous utilisez la dernière version.",
     "checkAgain": "Vérifier à nouveau",
-    "checking": "Recherche de mises à jour…"
+    "checking": "Recherche de mises à jour…",
+    "errors": {
+      "portable": "Les mises à jour intégrées ne sont pas disponibles dans la version portable.",
+      "timeout": "La recherche de mise à jour a mis trop de temps à répondre.",
+      "noPending": "Aucune mise à jour à afficher pour le moment.",
+      "notAvailable": "Cette mise à jour n'est plus disponible au téléchargement.",
+      "notDownloading": "Aucun téléchargement n'est en cours.",
+      "notReady": "La mise à jour n'est pas encore prête à être installée.",
+      "packageMissing": "Le paquet de mise à jour téléchargé est manquant.",
+      "downloadFailed": "La mise à jour n'a pas pu être téléchargée.",
+      "installFailed": "La mise à jour n'a pas pu être installée.",
+      "releasePageFailed": "La page de la version n'a pas pu être ouverte.",
+      "invalidVersion": "La version de la publication n'est pas valide."
+    },
+    "checkFailed": "Impossible de rechercher des mises à jour."
   },
   "trayPin": {
     "title": "Gardez CyberWords visible dans la zone de notification",
@@ -333,5 +356,31 @@
     "cybertray": "Zone de notification",
     "cyberviewer": "Visionneuse d’images",
     "cyberwall": "Pare-feu applicatif"
+  },
+  "errors": {
+    "queryEmpty": "Saisissez un mot ou une expression à rechercher.",
+    "queryTooLong": "La requête est trop longue. Essayez un mot ou une expression plus courte.",
+    "noProvider": "Aucun service n'a pu répondre à cette recherche. Vérifiez votre connexion ou réessayez plus tard.",
+    "timeout": "Le service a mis trop de temps à répondre.",
+    "network": "La requête n'a pas pu joindre le service.",
+    "http": "Le service a renvoyé une erreur (HTTP {{status}}).",
+    "provider": "Un service n'a pas pu répondre à cette recherche.",
+    "storage": "Les données locales n'ont pas pu être lues ou enregistrées.",
+    "invalid": "Cette demande n'a pas pu être traitée.",
+    "unknown": "Une erreur s'est produite. Réessayez."
+  },
+  "notices": {
+    "providers": {
+      "google": "Google Translate",
+      "mymemory": "MyMemory",
+      "dictionary": "Free Dictionary",
+      "wiktionary": "Wiktionary",
+      "datamuse": "Datamuse",
+      "unknown": "Service"
+    },
+    "timeout": "{{provider}} n'a pas répondu à temps.",
+    "network": "{{provider}} n'a pas pu être joint.",
+    "http": "{{provider}} a renvoyé une erreur (HTTP {{status}}).",
+    "failed": "{{provider}} n'a pas pu répondre."
   }
 }

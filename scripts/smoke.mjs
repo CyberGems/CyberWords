@@ -541,7 +541,7 @@ check('a stale lookup cannot publish over a newer one', () => {
   );
   // The reset calls at the top are unconditional on purpose; what must be
   // guarded is publishing a result or an error for this ticket.
-  for (const guarded of ['setEntry(result)', 'setError(String(failure))', 'setLoading(false)']) {
+  for (const guarded of ['setEntry(result)', 'setError(failure)', 'setLoading(false)']) {
     const index = runLookup.indexOf(guarded);
     assert(index !== -1, `runLookup does not call ${guarded}`);
     const before = runLookup.slice(Math.max(0, index - 120), index);
@@ -1656,6 +1656,111 @@ check('configured windows are built only after the shared state exists', () => {
   );
 });
 
+// -- backend errors and notices are translated, not English ------------
+// The backend sends stable codes and structured notices; every user-facing
+// sentence comes from the six catalogs. Raw English error strings used to
+// cross the IPC boundary in lookup, provider notices and updater commands.
+check('backend errors and notices travel as codes translated by the catalog', () => {
+  const error = fs.readFileSync(path.join(root, 'src-tauri/src/error.rs'), 'utf8');
+  const lookup = fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8');
+  const providers = fs.readFileSync(path.join(root, 'src-tauri/src/providers.rs'), 'utf8');
+  const updater = fs.readFileSync(path.join(root, 'src-tauri/src/updater.rs'), 'utf8');
+  const card = fs.readFileSync(path.join(root, 'frontend/src/components/LookupResult.tsx'), 'utf8');
+  const backendErrors = fs.readFileSync(path.join(root, 'frontend/src/lib/backendErrors.ts'), 'utf8');
+  const notices = fs.readFileSync(path.join(root, 'frontend/src/lib/notices.ts'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  const updateView = fs.readFileSync(path.join(root, 'frontend/src/components/UpdateView.tsx'), 'utf8');
+
+  assert(
+    error.includes('struct AppErrorPayload') && error.includes('code: "noProvider"'),
+    'AppError no longer serializes to a translatable code payload',
+  );
+  assert(
+    providers.includes('pub notices: Vec<ProviderNotice>'),
+    'WordEntry.notices is back to raw strings',
+  );
+  assert(
+    lookup.includes('ProviderNotice::from_error') &&
+      !/format!\("(?:Google Translate|MyMemory|Free Dictionary|Wiktionary):/.test(lookup),
+    'lookup still formats English provider notices',
+  );
+  assert(
+    !/Result<[^>]*,\s*String>/.test(updater) && updater.includes('AppError::coded('),
+    'updater commands still return raw English strings',
+  );
+  assert(
+    card.includes('noticeMessage') &&
+      card.includes('providerLabel') &&
+      notices.includes("'notices.providers.unknown'"),
+    'the result card does not localize structured provider notices',
+  );
+  assert(
+    backendErrors.includes('localizeAppError') &&
+      backendErrors.includes('errors.unknown') &&
+      app.includes('localizeAppError') &&
+      updateView.includes('localizeAppError'),
+    'lookup or updater errors bypass the catalog localizer',
+  );
+  const en = JSON.parse(
+    fs.readFileSync(path.join(root, 'frontend/src/i18n/locales/en.json'), 'utf8'),
+  );
+  assert(
+    en.errors?.queryTooLong && en.notices?.providers?.google && en.update?.errors?.portable,
+    'the catalogs lack the backend error or notice groups',
+  );
+});
+
+// -- shortcut validation and registration feedback ----------------------
+// Settings must refuse chords the window resolves first, duplicates and
+// malformed accelerators, and show why the OS refused a registration instead
+// of saving a dead key silently.
+check('Settings validates shortcuts and surfaces registration failures', () => {
+  const shortcuts = fs.readFileSync(path.join(root, 'src-tauri/src/shortcuts.rs'), 'utf8');
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  const settingsView = fs.readFileSync(
+    path.join(root, 'frontend/src/components/SettingsView.tsx'),
+    'utf8',
+  );
+  const shortcutLib = fs.readFileSync(path.join(root, 'frontend/src/lib/shortcuts.ts'), 'utf8');
+  const hotkeys = fs.readFileSync(path.join(root, 'frontend/src/lib/hotkeys.ts'), 'utf8');
+
+  assert(
+    shortcuts.includes('pub struct ShortcutReport') &&
+      /pub fn register_all\([^)]*\) -> ShortcutReport/.test(shortcuts) &&
+      shortcuts.includes('ShortcutState::Taken'),
+    'shortcut registration no longer returns a per-shortcut report',
+  );
+  const reservedBlock = shortcuts.match(/RESERVED_LOCAL_SHORTCUTS: &\[&str\] = &\[([\s\S]*?)\];/)?.[1] ?? '';
+  const reservedChords = [...reservedBlock.matchAll(/"(Alt\+[A-Z])"/g)].map((m) => m[1]).sort();
+  const titlebarChords = [...hotkeys.matchAll(/(?:pin|history|settings|back|close|shortcuts): '(Alt\+[A-Z])'/g)]
+    .map((m) => m[1])
+    .sort();
+  assert(
+    JSON.stringify(reservedChords) === JSON.stringify(titlebarChords) && reservedChords.length === 6,
+    `reserved shortcut lists drifted: rust=${reservedChords.join(',')} frontend=${titlebarChords.join(',')}`,
+  );
+  assert(
+    lib.includes('pub shortcut_report: parking_lot::Mutex<shortcuts::ShortcutReport>') &&
+      lib.includes('fn get_shortcut_report(') &&
+      lib.includes('struct SaveSettingsResult') &&
+      lib.includes('shortcuts: state.shortcut_report.lock().clone()') &&
+      lib.includes('get_shortcut_report,'),
+    'AppState and save_settings no longer expose the shortcut report',
+  );
+  assert(
+    shortcutLib.includes('export function validateShortcutChord(') &&
+      shortcutLib.includes('export function shortcutStatusKey(') &&
+      settingsView.includes('validateShortcutChord(next, other)') &&
+      settingsView.includes('shortcutReport.lookup') &&
+      settingsView.includes('shortcutReport.search') &&
+      app.includes("invoke<ShortcutReport>('get_shortcut_report')") &&
+      app.includes('setShortcutReport(saved.shortcuts)') &&
+      app.includes('shortcutReport={shortcutReport}'),
+    'Settings or App no longer wires shortcut validation and registration feedback',
+  );
+});
+
 // Release gate: the release workflow must land as a draft and re-assert
 // that state, and the updater manifest must wait for the release's
 // `published` event. A `draft: false` here would ship every tag unreviewed,
@@ -1716,6 +1821,9 @@ execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs
 execFileSync(process.execPath, ['scripts/check-tray-help.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-ownership.checks.mjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['--test', 'tests/notices.checks.mjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['--test', 'tests/backend-errors.checks.mjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['--test', 'tests/shortcut-validation.checks.mjs'], { stdio: 'inherit' });
 
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);

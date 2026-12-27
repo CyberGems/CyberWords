@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getVersion } from '@tauri-apps/api/app';
 import { ArrowRight, Download, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
+import { localizeAppError } from '../lib/backendErrors';
 
 type Phase = 'available' | 'downloading' | 'downloaded' | 'installing';
 
@@ -63,7 +64,8 @@ export function UpdateView({ onClose }: UpdateViewProps) {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [checked, setChecked] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const errorMessage = error ? localizeAppError(t, error) : null;
 
   useEffect(() => {
     void getVersion()
@@ -78,7 +80,7 @@ export function UpdateView({ onClose }: UpdateViewProps) {
       const result = await invoke<CheckResult>('check_for_updates', { background: false });
       if (!result.available) setStatus(null);
     } catch (failure) {
-      setError(String(failure));
+      setError(failure);
     } finally {
       setChecking(false);
       setChecked(true);
@@ -117,7 +119,7 @@ export function UpdateView({ onClose }: UpdateViewProps) {
     try {
       await invoke(command, args);
     } catch (failure) {
-      setError(String(failure));
+      setError(failure);
     }
   }, []);
 
@@ -147,11 +149,11 @@ export function UpdateView({ onClose }: UpdateViewProps) {
 
       {!version && checked && !checking && (
         <div className="flex flex-col items-center gap-2 py-6 text-center">
-          {error ? (
+          {errorMessage ? (
             <>
               {/* A failed check must never read as "up to date": the portable
                   build and a network error both land here. */}
-              <p className="text-[12px] leading-snug text-destructive">{error}</p>
+              <p className="text-[12px] leading-snug text-destructive">{errorMessage}</p>
               <button
                 type="button"
                 onClick={() => void check()}
@@ -224,7 +226,9 @@ export function UpdateView({ onClose }: UpdateViewProps) {
             <p className="text-[12.5px] text-muted-foreground">{t('update.installing')}</p>
           )}
 
-          {error && <p className="text-[12px] leading-snug text-destructive">{error}</p>}
+          {errorMessage && (
+            <p className="text-[12px] leading-snug text-destructive">{errorMessage}</p>
+          )}
 
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             {phase === 'available' && !status?.failed && (
