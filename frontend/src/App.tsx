@@ -349,6 +349,11 @@ export default function App() {
       invoke<TrayMenuPlacement>('place_panel_tray_corner', size).catch(() => ({
         opensRight: false,
         verticalAlign: 'bottom' as const,
+        narrow: false,
+        cardLeft: 0,
+        flyoutLeft: 0,
+        flyoutMaxWidth: 360,
+        contentMaxHeight: 736,
       })),
     []
   );

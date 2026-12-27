@@ -471,6 +471,7 @@
   }
 
   .tray-stage {
+    position: relative;
     display: flex;
     width: 100%;
     height: 100%;
@@ -519,24 +520,22 @@
   .tray-card {
     width: 252px;
     flex: 0 0 252px;
-    /* A fixed ceiling, not `100vh`. The window is sized from the measurement of
-       these boxes, so a height expressed through the viewport reads back the
-       window's own current size: the card could never grow past the size it
-       opened at, and a flyout was clipped to nothing. This constant is
-       TRAY_MAX_HEIGHT minus TRAY_FRAME in TrayMenuView.tsx, the point where the
-       measurement is clamped; the two bound the same thing from each side. */
-    max-height: 736px;
+    /* Capped by the placement for the room the work area really has, so a
+       short screen scrolls the card instead of clipping its rows. The fallback
+       is the unconstrained ceiling (TRAY_MAX_HEIGHT minus TRAY_FRAME in
+       TrayMenuView.tsx); measurement reads content height, not this cap. */
+    max-height: var(--tray-content-max-height, 736px);
   }
 
-  /* Reserved side-by-side flyout slot, matching the suite tray pattern: fixed
-     360px plus the 4px gap, always part of the canvas so hovering a submenu
-     trigger only fades a flyout in inside the slot and never resizes or moves
-     the window. The slot itself lets clicks and hover pass to whatever is under
-     the transparent area; only the open flyout becomes interactive. */
+  /* Flyout slot beside the card. Its width is the widest localized flyout the
+     page measured, so the window is only as wide as the language needs; the
+     slot is always part of the canvas so hovering never resizes or moves the
+     window. The slot lets clicks and hover pass through; only the open flyout
+     becomes interactive. */
   .tray-flyout-slot {
     position: relative;
-    width: 360px;
-    flex: 0 0 360px;
+    width: var(--tray-slot-width, 360px);
+    flex: 0 0 var(--tray-slot-width, 360px);
     height: 100%;
     pointer-events: none;
   }
@@ -554,7 +553,7 @@
     right: auto;
     width: max-content;
     min-width: 252px;
-    max-height: 736px;
+    max-height: var(--tray-content-max-height, 736px);
     padding: 6px;
     gap: 2px;
     overflow-y: auto;
@@ -589,6 +588,43 @@
 
   .tray-menu-submenu-suite {
     max-width: 300px;
+  }
+
+  /* Narrow work area: there is no flank wide enough for the vector flyout, so
+     the placement clamps the canvas to the monitor and opens the flyout over
+     the card instead of beside it. Positions come from the placement so the
+     card keeps its seat on screen and the flyout stays fully inside the
+     window; the slot covers the stage and paints above the card only while a
+     flyout is open. */
+  .tray-stage.is-narrow .tray-flyout-slot {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    flex: none;
+  }
+
+  .tray-stage.is-narrow .tray-card {
+    position: absolute;
+    top: auto;
+    bottom: 0;
+    right: auto;
+    left: var(--tray-card-left, 0px);
+  }
+
+  .tray-stage.is-narrow.is-top .tray-card {
+    top: 0;
+    bottom: auto;
+  }
+
+  .tray-stage.is-narrow .tray-menu-submenu {
+    left: var(--tray-flyout-left, 0px);
+    right: auto;
+    max-width: var(--tray-flyout-max-width, 360px);
+  }
+
+  .tray-stage.is-narrow .tray-menu-submenu-suite {
+    max-width: min(300px, var(--tray-flyout-max-width, 300px));
   }
 
   /* Header: identity and version, centered, opens About. The update notice
@@ -799,9 +835,9 @@
 
   .tray-menu-row-text {
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   /* A flyout row grows the flyout instead of trimming itself. */
@@ -812,13 +848,12 @@
 
   .tray-menu-row-desc {
     max-width: 100%;
-    overflow: hidden;
     color: hsl(var(--muted-foreground));
     font-size: 11px;
     font-weight: 500;
     line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   /* Keycap hint, the same chip the tooltips use. Only rows whose chord really

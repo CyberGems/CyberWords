@@ -379,6 +379,88 @@ function clickThemeCard(label) {
   })()`;
 }
 
+/** Moves the real pointer over the page, so hover uses the trusted path. */
+function movePointer(session, x, y) {
+  return session.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x,
+    y,
+    button: 'none',
+    pointerType: 'mouse',
+  });
+}
+
+/** Center of the first element matching `selector` in viewport coordinates. */
+function pointOf(session, selector) {
+  return session.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)});
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  })()`);
+}
+
+/**
+ * Snapshots the tray menu window geometry, card and flyout boxes, and every
+ * clipped text node. Clipped means the element overflows its own box by more
+ * than a pixel, which is how a truncated label or description shows up.
+ */
+function trayGeometry(session) {
+  return session
+    .evaluate(`(async () => {
+      const win = window.__TAURI__.window.getCurrentWindow();
+      const pos = await win.outerPosition();
+      const size = await win.outerSize();
+      const rectOf = (selector) => {
+        const element = document.querySelector(selector);
+        if (!element) return null;
+        const rect = element.getBoundingClientRect();
+        return [rect.x, rect.y, rect.width, rect.height].map((value) => Math.round(value * 10) / 10);
+      };
+      const clipped = (selector) => [...document.querySelectorAll(selector)]
+        .filter((element) => element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1)
+        .map((element) => element.textContent.trim());
+      const help = document.querySelector('.tray-menu-submenu:not(.tray-menu-submenu-suite)');
+      const suite = document.querySelector('.tray-menu-submenu-suite');
+      return JSON.stringify({
+        pos: [pos.x, pos.y],
+        size: [size.width, size.height],
+        inner: [innerWidth, innerHeight],
+        card: rectOf('.tray-card'),
+        help: rectOf('.tray-menu-submenu:not(.tray-menu-submenu-suite)'),
+        suite: rectOf('.tray-menu-submenu-suite'),
+        openHelp: help?.dataset.open ?? null,
+        openSuite: suite?.dataset.open ?? null,
+        clippedCard: clipped('.tray-card .tray-menu-row-text, .tray-card .tray-menu-row-desc'),
+        clippedHelp: clipped('.tray-menu-submenu:not(.tray-menu-submenu-suite) .tray-menu-row-text'),
+        clippedSuite: clipped('.tray-menu-submenu-suite .tray-menu-row-text, .tray-menu-submenu-suite .tray-menu-row-desc'),
+      });
+    })()`)
+    .then(JSON.parse);
+}
+
+function assertSameTrayGeometry(actual, expected, context) {
+  assert(
+    JSON.stringify(actual.pos) === JSON.stringify(expected.pos),
+    `${context}: the window moved from ${JSON.stringify(expected.pos)} to ${JSON.stringify(actual.pos)}`,
+  );
+  assert(
+    JSON.stringify(actual.size) === JSON.stringify(expected.size),
+    `${context}: the window resized from ${JSON.stringify(expected.size)} to ${JSON.stringify(actual.size)}`,
+  );
+  assert(
+    JSON.stringify(actual.card) === JSON.stringify(expected.card),
+    `${context}: the card moved from ${JSON.stringify(expected.card)} to ${JSON.stringify(actual.card)}`,
+  );
+}
+
+function assertFlyoutInsideWindow(rect, inner, context) {
+  assert(
+    rect && rect[0] >= -1 && rect[1] >= -1 && rect[0] + rect[2] <= inner[0] + 1 && rect[1] + rect[3] <= inner[1] + 1,
+    `${context}: flyout ${JSON.stringify(rect)} is clipped by window ${JSON.stringify(inner)}`,
+  );
+}
+
 async function main() {
   assert(
     fs.existsSync(exePath),
@@ -578,6 +660,115 @@ async function main() {
       'the manual tip altered the persisted dismissal flag',
     );
 
+    // Tray menu geometry: open the real menu, hover the submenu triggers with
+    // trusted mouse events, and prove the window and card stay put through the
+    // hover swaps. Then switch every shipped language and require wrapped,
+    // unclipped labels and both flyouts inside the window.
+    await session.evaluate("window.__TAURI__.core.invoke('show_tray_menu')");
+    await waitFor(
+      async () =>
+        (await session.evaluate(
+          "(async () => { const w = window.__TAURI__.window.getCurrentWindow(); return (await w.isVisible()) && !!document.querySelector('.tray-card'); })()",
+        )) === true,
+      'the tray menu to become visible',
+      15000,
+    );
+    const openedTray = await trayGeometry(session);
+    assert(
+      openedTray.clippedCard.length === 0,
+      `English card labels clipped: ${JSON.stringify(openedTray.clippedCard)}`,
+    );
+    assert(
+      openedTray.openHelp === 'false' && openedTray.openSuite === 'false',
+      'a flyout opened before any hover',
+    );
+    const searchPoint = await pointOf(session, '.tray-card-body .tray-menu-row');
+    const helpPoint = await pointOf(session, '[data-flyout=help]');
+    await movePointer(session, searchPoint.x, searchPoint.y);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    await movePointer(session, helpPoint.x, helpPoint.y);
+    await waitFor(
+      async () => (await trayGeometry(session)).openHelp === 'true',
+      'the Help flyout to open on hover',
+      5000,
+    );
+    const helpTray = await trayGeometry(session);
+    assertSameTrayGeometry(helpTray, openedTray, 'Help flyout hover');
+    assert(
+      helpTray.clippedHelp.length === 0,
+      `Help labels clipped: ${JSON.stringify(helpTray.clippedHelp)}`,
+    );
+    assertFlyoutInsideWindow(helpTray.help, helpTray.inner, 'Help flyout');
+    const suitePoint = await pointOf(session, '[data-flyout=suite]');
+    await movePointer(session, suitePoint.x, suitePoint.y);
+    await waitFor(
+      async () => {
+        const geometry = await trayGeometry(session);
+        return geometry.openSuite === 'true' && geometry.openHelp === 'false';
+      },
+      'the Suite flyout to replace Help on hover',
+      5000,
+    );
+    const suiteTray = await trayGeometry(session);
+    assertSameTrayGeometry(suiteTray, openedTray, 'Suite flyout swap');
+    assert(
+      suiteTray.clippedSuite.length === 0,
+      `Suite labels clipped: ${JSON.stringify(suiteTray.clippedSuite)}`,
+    );
+    assertFlyoutInsideWindow(suiteTray.suite, suiteTray.inner, 'Suite flyout');
+    await movePointer(session, 1, 1);
+    await waitFor(
+      async () => {
+        const geometry = await trayGeometry(session);
+        return geometry.openHelp === 'false' && geometry.openSuite === 'false';
+      },
+      'the tray flyouts to close when the pointer leaves',
+      5000,
+    );
+    assertSameTrayGeometry(await trayGeometry(session), openedTray, 'pointer leaving the tray menu');
+
+    for (const language of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+      await session.evaluate(
+        "window.__TAURI__.core.invoke('close_tray_menu', { hide: true }).catch(() => {})",
+      );
+      await session.evaluate(
+        `window.__TAURI__.core.invoke('save_settings', { settings: ${JSON.stringify({ ui_language: language })} })`,
+      );
+      // The page reads its language from the settings row on mount; a reload
+      // is what a real restart does, without paying for a second app launch.
+      await session.send('Page.reload', { ignoreCache: true });
+      const expectedHtmlLang = language === 'pt' ? 'pt-BR' : language;
+      await session.waitFor(
+        `document.readyState === 'complete' && !!window.__TAURI__?.core && document.documentElement.lang === ${JSON.stringify(expectedHtmlLang)} && !!document.querySelector('.panel-surface')`,
+        15000,
+      );
+      await session.evaluate("window.__TAURI__.core.invoke('show_tray_menu')");
+      await waitFor(
+        async () =>
+          (await session.evaluate(
+            "(async () => { const w = window.__TAURI__.window.getCurrentWindow(); return (await w.isVisible()) && !!document.querySelector('.tray-card'); })()",
+          )) === true,
+        `the tray menu to open in ${language}`,
+        10000,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      const languageTray = await trayGeometry(session);
+      assert(
+        languageTray.clippedCard.length === 0,
+        `${language} card labels clipped: ${JSON.stringify(languageTray.clippedCard)}`,
+      );
+      assert(
+        languageTray.clippedHelp.length === 0,
+        `${language} Help labels clipped: ${JSON.stringify(languageTray.clippedHelp)}`,
+      );
+      assert(
+        languageTray.clippedSuite.length === 0,
+        `${language} Suite labels clipped: ${JSON.stringify(languageTray.clippedSuite)}`,
+      );
+      assertFlyoutInsideWindow(languageTray.help, languageTray.inner, `${language} Help flyout`);
+      assertFlyoutInsideWindow(languageTray.suite, languageTray.inner, `${language} Suite flyout`);
+    }
+
     await quitApp(session, app, port);
     session.close();
     tip.close();
@@ -586,7 +777,7 @@ async function main() {
     app = null;
 
     console.log(
-      'E2E PASS: isolated profile, onboarding walked in the real app, Light theme and onboarding written to cyberwords.db, theme restored after a restart, standalone tray pin tip automatic/dismissal/manual paths verified',
+      'E2E PASS: isolated profile, onboarding walked in the real app, Light theme and onboarding written to cyberwords.db, theme restored after a restart, standalone tray pin tip automatic/dismissal/manual paths verified, tray menu hover geometry stable and labels fit unclipped in six languages',
     );
   } finally {
     if (tip) tip.close();

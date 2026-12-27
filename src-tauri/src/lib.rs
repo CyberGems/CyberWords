@@ -567,10 +567,7 @@ async fn place_panel_tray_corner(
     card_height: f64,
 ) -> Result<TrayMenuPlacement> {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
-        return Ok(TrayMenuPlacement {
-            opens_right: false,
-            vertical_align: "bottom",
-        });
+        return Ok(TrayMenuPlacement::default());
     };
     let placement = position_panel_tray_corner(&window, width, height, card_width, card_height);
     if let Some(state) = app.try_state::<AppState>() {
@@ -747,8 +744,8 @@ fn apply_panel_window_rect(window: &WebviewWindow, x: i32, y: i32, width_px: u32
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
-/// Reserved side-by-side flyout slot plus the gap, in logical pixels. Matches
-/// TRAY_FLYOUT_EXTRA_WIDTH in TrayMenuView.tsx and the sibling tray constants.
+/// Initial fallback estimate for the reserved slot + gap until the page has
+/// measured its widest localized flyout.
 const TRAY_MENU_FLYOUT_EXTRA_WIDTH: f64 = 364.0;
 /// Card width and the estimates used until the page has measured itself.
 const TRAY_MENU_CARD_WIDTH: f64 = 252.0;
@@ -756,67 +753,85 @@ const TRAY_MENU_CARD_EST_HEIGHT: f64 = 430.0;
 const TRAY_MENU_CANVAS_EST_HEIGHT: f64 = 640.0;
 /// Transparent padding around the card on every side; matches TRAY_FRAME / 2.
 const TRAY_MENU_SHADOW_PAD: f64 = 12.0;
+/// Gap between the card and its reserved flyout slot; matches TRAY_FLYOUT_GAP.
+const TRAY_MENU_GAP: f64 = 4.0;
 
 /// Where the placement seats the reserved flyout slot around the card.
-#[derive(Clone, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TrayMenuPlacement {
     opens_right: bool,
     vertical_align: &'static str,
+    /// True when the work area is too narrow for the card and the slot beside it.
+    narrow: bool,
+    /// Logical offsets inside the stage when `narrow` is true.
+    card_left: f64,
+    flyout_left: f64,
+    flyout_max_width: f64,
+    /// Logical height the boxes may take before scrolling inside the work area.
+    content_max_height: f64,
 }
 
-/// Places the menu against the tray and reports where its flyouts sit.
+impl Default for TrayMenuPlacement {
+    fn default() -> Self {
+        Self {
+            opens_right: false,
+            vertical_align: "bottom",
+            narrow: false,
+            card_left: 0.0,
+            flyout_left: 0.0,
+            flyout_max_width: 360.0,
+            content_max_height: 736.0,
+        }
+    }
+}
+
+/// The window rectangle and placement for one tray menu measurement.
+#[derive(Debug, Clone, PartialEq)]
+struct TrayMenuGeometry {
+    x: f64,
+    y: f64,
+    width_px: f64,
+    height_px: f64,
+    placement: TrayMenuPlacement,
+}
+
+/// Computes the tray menu rectangle from the measured canvas and the work area.
 ///
-/// The canvas always reserves the side-by-side flyout slot, so the window has
-/// a fixed size for a given language/state and hovering a submenu trigger only
-/// toggles CSS inside it: no resize, no move, and no hover loop. The card is
-/// placed first and the window is then put around it, so the seat stays put
-/// whether or not a flyout is open and whichever edge the slot opens on. The
-/// side comes from the space that is really left on each flank of the card, not
-/// from which edge the bar occupies.
-fn position_panel_tray_corner(
-    window: &WebviewWindow,
+/// The canvas reserves the side-by-side flyout slot, so the window has a fixed
+/// size for a given language/state and hovering a submenu trigger only toggles
+/// CSS inside it: no resize, no move, and no hover loop. The card is placed
+/// first and the window is then built around it, so the card keeps its seat
+/// whether or not a flyout is open and whichever edge the slot opens on.
+///
+/// Two constraints keep every label visible on small work areas:
+/// - Height is capped at the room between the card's anchored edge and the work
+///   area, so a tall flyout scrolls inside the window instead of running off the
+///   screen.
+/// - When neither flank of the card can hold the slot, the window is clamped to
+///   the work area and the flyout opens over the card (`narrow`), positioned so
+///   it stays fully on screen while the card keeps its seat.
+fn tray_menu_geometry(
+    work_area: (f64, f64, f64, f64),
+    scale: f64,
+    anchor: Option<(i32, i32)>,
     canvas_w: f64,
     canvas_h: f64,
     card_w: f64,
     card_h: f64,
-) -> TrayMenuPlacement {
-    let app = window.app_handle();
-    let anchor = app
-        .try_state::<AppState>()
-        .and_then(|state| *state.tray_menu_anchor.lock());
-
-    let monitor = anchor
-        .and_then(|(x, y)| app.monitor_from_point(x as f64, y as f64).ok().flatten())
-        .or_else(|| app.primary_monitor().ok().flatten())
-        .or_else(|| window.current_monitor().ok().flatten());
-
-    let (min_x, min_y, max_x, max_y, scale) = match monitor {
-        Some(monitor) => {
-            let area = monitor.work_area();
-            (
-                area.position.x as f64,
-                area.position.y as f64,
-                area.position.x as f64 + area.size.width as f64,
-                area.position.y as f64 + area.size.height as f64,
-                monitor.scale_factor(),
-            )
-        }
-        None => (0.0, 0.0, 1920.0, 1080.0, 1.0),
-    };
-
+) -> TrayMenuGeometry {
+    let (min_x, min_y, max_x, max_y) = work_area;
     let frame = TRAY_MENU_SHADOW_PAD * scale;
-    let gap = 4.0 * scale;
+    let gap = TRAY_MENU_GAP * scale;
     let card_w_px = card_w * scale;
     let card_h_px = card_h * scale;
-    // The canvas is rounded the way it reaches the shell, and the reserved
-    // flyout slot is what is left once the card and both paddings are taken out.
     let canvas_w_px = (canvas_w * scale).round().max(card_w_px + 2.0 * frame);
-    let canvas_h_px = (canvas_h * scale)
+    let canvas_h_px_natural = (canvas_h * scale)
         .round()
-        .max(1.0)
         .max(card_h_px + 2.0 * frame);
-    let reserve_px = (canvas_w_px - 2.0 * frame - card_w_px).max(0.0);
+    let natural_content_h = (canvas_h_px_natural - 2.0 * frame).max(card_h_px);
+    let flyout_w_px = (canvas_w_px - 2.0 * frame - card_w_px - gap).max(0.0);
+    let reserve_px = flyout_w_px + gap;
 
     // No anchor to work from (a shell that never reports a rectangle): the card
     // goes to the bottom-right of the work area, the shape this menu had before
@@ -869,36 +884,135 @@ fn position_panel_tray_corner(
         "bottom"
     };
 
-    // The card is on the right when the flyout opens left, so the window starts
-    // one reserved slot earlier; otherwise it starts at the card.
-    let x = if opens_right {
-        card_x - frame
+    // Cap the height to the room between the card's anchored edge and the work
+    // area edge (and the work area itself on a very short screen). The window
+    // still stays pinned to the card's edge, so the card keeps its seat and the
+    // taller flyout scrolls inside the capped stage.
+    let work_w = (max_x - min_x).max(1.0);
+    let work_h = (max_y - min_y).max(1.0);
+    let room_to_edge = if vertical_align == "top" {
+        (max_y - card_y).max(0.0)
     } else {
-        card_x - frame - reserve_px
+        (card_y + card_h_px - min_y).max(0.0)
     };
+    let content_h = natural_content_h
+        .min(room_to_edge.min(work_h))
+        .max(1.0);
+    let canvas_h_px = (content_h + 2.0 * frame).round().max(1.0);
+
+    let side_room = if opens_right { space_right } else { space_left };
+    let narrow = reserve_px > 0.0 && side_room < reserve_px;
+
+    let (x, width_px, card_left, flyout_left, flyout_max_width) = if narrow {
+        /* The work area cannot hold card + slot side by side. Keep the card at
+           its seat, clamp the flyout width to the stage if even it alone does
+           not fit, and lay the flyout over the card at the screen-side edge so
+           it stays fully inside the window. */
+        let stage_max_w = (work_w - 2.0 * frame).max(card_w_px).max(1.0);
+        let flyout_w = flyout_w_px.min(stage_max_w).max(1.0);
+        let max_flyout_x = (max_x - flyout_w).max(min_x);
+        let preferred_x = if opens_right {
+            card_x + card_w_px + gap
+        } else {
+            card_x - gap - flyout_w
+        };
+        let flyout_x = preferred_x.clamp(min_x, max_flyout_x);
+        let content_left = card_x.min(flyout_x);
+        let content_right = (card_x + card_w_px).max(flyout_x + flyout_w);
+        let window_x = content_left - frame;
+        let window_w = (content_right - content_left + 2.0 * frame)
+            .round()
+            .max(card_w_px + 2.0 * frame)
+            .max(1.0);
+        let card_left = ((card_x - window_x) / scale - TRAY_MENU_SHADOW_PAD).max(0.0);
+        let flyout_left = ((flyout_x - window_x) / scale - TRAY_MENU_SHADOW_PAD).max(0.0);
+        (
+            window_x,
+            window_w,
+            card_left,
+            flyout_left,
+            flyout_w / scale,
+        )
+    } else {
+        // The card is on the right when the flyout opens left, so the window
+        // starts one reserved slot earlier; otherwise it starts at the card.
+        let window_x = if opens_right {
+            card_x - frame
+        } else {
+            card_x - frame - reserve_px
+        };
+        (window_x, canvas_w_px, 0.0, 0.0, flyout_w_px / scale)
+    };
+
     // Bottom-aligned canvases are pinned to the card's bottom edge, so the
-    // transparent space a taller flyout needs grows upward and cannot push the
+    // reserved space a taller flyout needs grows upward and cannot push the
     // card off the bottom of the screen. Top-aligned canvases mirror that.
-    // The canvas is never clamped against the work area: clamping would move
-    // the card off the seat the tray icon asked for, which is exactly the jump
-    // this placement exists to prevent.
     let y = if vertical_align == "top" {
         card_y - frame
     } else {
         card_y + card_h_px + frame - canvas_h_px
     };
 
+    TrayMenuGeometry {
+        x,
+        y,
+        width_px,
+        height_px: canvas_h_px,
+        placement: TrayMenuPlacement {
+            opens_right,
+            vertical_align,
+            narrow,
+            card_left,
+            flyout_left,
+            flyout_max_width,
+            content_max_height: content_h / scale,
+        },
+    }
+}
+
+/// Places the menu against the tray and reports where its flyouts sit.
+fn position_panel_tray_corner(
+    window: &WebviewWindow,
+    canvas_w: f64,
+    canvas_h: f64,
+    card_w: f64,
+    card_h: f64,
+) -> TrayMenuPlacement {
+    let app = window.app_handle();
+    let anchor = app
+        .try_state::<AppState>()
+        .and_then(|state| *state.tray_menu_anchor.lock());
+
+    let monitor = anchor
+        .and_then(|(x, y)| app.monitor_from_point(x as f64, y as f64).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .or_else(|| window.current_monitor().ok().flatten());
+
+    let (work_area, scale) = match monitor {
+        Some(monitor) => {
+            let area = monitor.work_area();
+            (
+                (
+                    area.position.x as f64,
+                    area.position.y as f64,
+                    area.position.x as f64 + area.size.width as f64,
+                    area.position.y as f64 + area.size.height as f64,
+                ),
+                monitor.scale_factor(),
+            )
+        }
+        None => ((0.0, 0.0, 1920.0, 1080.0), 1.0),
+    };
+
+    let geometry = tray_menu_geometry(work_area, scale, anchor, canvas_w, canvas_h, card_w, card_h);
     apply_panel_window_rect(
         window,
-        x.round() as i32,
-        y.round() as i32,
-        canvas_w_px as u32,
-        canvas_h_px as u32,
+        geometry.x.round() as i32,
+        geometry.y.round() as i32,
+        geometry.width_px as u32,
+        geometry.height_px as u32,
     );
-    TrayMenuPlacement {
-        opens_right,
-        vertical_align,
-    }
+    geometry.placement
 }
 
 fn position_panel_center(window: &WebviewWindow, width: f64, height: f64) {
@@ -1990,5 +2104,146 @@ mod webview2_args_tests {
             !production.contains(builder_call),
             "a builder call would drop wry's default feature list"
         );
+    }
+}
+
+#[cfg(test)]
+mod tray_placement_tests {
+    use super::tray_menu_geometry;
+
+    const CANVAS_W: f64 = 586.0;
+    const CANVAS_H: f64 = 530.0;
+    const CARD_W: f64 = 252.0;
+    const CARD_H: f64 = 375.0;
+
+    fn approx(actual: f64, expected: f64, what: &str) {
+        assert!(
+            (actual - expected).abs() < 1e-4,
+            "{what}: expected {expected}, got {actual}"
+        );
+    }
+
+    /// A normal desktop keeps the card at its tray seat with the slot beside it
+    /// and the full content height.
+    #[test]
+    fn wide_work_area_keeps_card_seat_and_full_canvas() {
+        let geometry = tray_menu_geometry(
+            (0.0, 0.0, 1920.0, 1040.0),
+            1.0,
+            Some((1900, 1050)),
+            CANVAS_W,
+            CANVAS_H,
+            CARD_W,
+            CARD_H,
+        );
+        let p = &geometry.placement;
+        assert!(!p.opens_right);
+        assert_eq!(p.vertical_align, "bottom");
+        assert!(!p.narrow);
+        approx(geometry.width_px, 586.0, "width");
+        approx(geometry.height_px, 530.0, "height");
+        // Card seat: right edge against the work area, bottom above the bar.
+        approx(p.content_max_height, 506.0, "content max height");
+        approx(geometry.x + 12.0 + 306.0 + 4.0, 1668.0, "card left seat");
+        approx(geometry.y + geometry.height_px - 12.0, 1040.0, "card bottom seat");
+    }
+
+    /// A work area narrower than card + slot keeps the card seat, clamps the
+    /// window, and opens the flyout over the card fully inside the monitor.
+    #[test]
+    fn narrow_work_area_keeps_card_seat_and_fits_flyout() {
+        let geometry = tray_menu_geometry(
+            (0.0, 0.0, 500.0, 800.0),
+            1.0,
+            Some((510, 400)),
+            CANVAS_W,
+            CANVAS_H,
+            CARD_W,
+            CARD_H,
+        );
+        let p = &geometry.placement;
+        assert!(p.narrow);
+        assert!(!p.opens_right);
+        approx(geometry.width_px, 524.0, "window width");
+        approx(geometry.height_px, 530.0, "window height");
+        approx(p.card_left, 248.0, "card offset inside stage");
+        approx(p.flyout_left, 0.0, "flyout offset inside stage");
+        approx(p.flyout_max_width, 306.0, "flyout max width");
+        // Screen coordinates on scale 1: stage origin is window + frame.
+        let card_left = geometry.x + 12.0 + p.card_left;
+        let flyout_left = geometry.x + 12.0 + p.flyout_left;
+        let flyout_right = flyout_left + p.flyout_max_width;
+        approx(card_left, 248.0, "card screen left");
+        assert!(flyout_left >= 0.0, "flyout starts inside the work area");
+        assert!(flyout_right <= 500.0, "flyout ends inside the work area");
+        let card_bottom = geometry.y + geometry.height_px - 12.0;
+        approx(card_bottom, 587.5, "card screen bottom");
+    }
+
+    /// A left-docked bar opens rightward and, when narrow, overlaps the card
+    /// from the screen-side edge without leaving the work area.
+    #[test]
+    fn narrow_work_area_on_left_bar_opens_right_and_stays_inside() {
+        let geometry = tray_menu_geometry(
+            (0.0, 0.0, 500.0, 800.0),
+            1.0,
+            Some((-10, 400)),
+            CANVAS_W,
+            CANVAS_H,
+            CARD_W,
+            CARD_H,
+        );
+        let p = &geometry.placement;
+        assert!(p.narrow);
+        assert!(p.opens_right);
+        approx(p.card_left, 0.0, "card offset inside stage");
+        approx(p.flyout_left, 194.0, "flyout offset inside stage");
+        let flyout_left = geometry.x + 12.0 + p.flyout_left;
+        let flyout_right = flyout_left + p.flyout_max_width;
+        assert!(flyout_left >= 0.0, "flyout starts inside the work area");
+        assert!(flyout_right <= 500.0, "flyout ends inside the work area");
+    }
+
+    /// A short work area caps the height from the card's anchored edge so the
+    /// window never runs off screen; the flyout scrolls inside the stage.
+    #[test]
+    fn short_work_area_caps_height_from_the_card_edge() {
+        let geometry = tray_menu_geometry(
+            (0.0, 0.0, 1200.0, 420.0),
+            1.0,
+            Some((1180, 430)),
+            CANVAS_W,
+            CANVAS_H,
+            CARD_W,
+            CARD_H,
+        );
+        let p = &geometry.placement;
+        assert!(!p.narrow);
+        approx(p.content_max_height, 420.0, "content max height");
+        approx(geometry.height_px, 444.0, "window height");
+        approx(geometry.y, -12.0, "window top keeps the 12px frame");
+        approx(geometry.y + geometry.height_px - 12.0, 420.0, "card bottom seat");
+    }
+
+    /// Logical offsets and the content cap survive a fractional display scale.
+    #[test]
+    fn fractional_scale_converts_offsets_and_cap_to_logical_pixels() {
+        let geometry = tray_menu_geometry(
+            (0.0, 0.0, 625.0, 1000.0),
+            1.25,
+            Some((640, 500)),
+            CANVAS_W,
+            CANVAS_H,
+            CARD_W,
+            CARD_H,
+        );
+        let p = &geometry.placement;
+        assert!(p.narrow);
+        approx(p.card_left, 248.0, "card offset in logical pixels");
+        approx(p.flyout_left, 0.0, "flyout offset in logical pixels");
+        approx(p.flyout_max_width, 306.4, "flyout max width");
+        approx(p.content_max_height, 506.4, "content max height");
+        let stage_left = geometry.x + 15.0;
+        approx((stage_left + p.card_left * 1.25) / 1.25, 248.0, "card logical seat");
     }
 }
