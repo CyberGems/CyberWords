@@ -1930,8 +1930,11 @@ check('live provider tests run on a schedule and by manual dispatch', () => {
     'live provider workflow must not run on push or pull_request checks',
   );
   assert(
-    workflow.includes('runs-on: windows-latest'),
-    'live provider tests no longer run on the Windows runner the app targets',
+    workflow.includes('runs-on: ubuntu-latest') &&
+      workflow.includes('libwebkit2gtk-4.1-dev') &&
+      workflow.indexOf('Install Linux system dependencies') <
+        workflow.indexOf('cargo test --manifest-path src-tauri/Cargo.toml'),
+    'live provider workflow lost its Linux runner or Tauri build dependencies',
   );
   assert(
     /run:\s*cargo test --manifest-path src-tauri\/Cargo\.toml --locked --test providers_live -- --ignored/.test(
