@@ -1185,9 +1185,9 @@ check('the tray menu is the panel view, not a native menu', () => {
   );
 
   // The view carries the suite tray look without becoming a second window: a
-  // glass card on a transparent stage, with Help and Suite opening as flyouts
-  // beside it. The stage is what the resize reports, so a flyout widens the
-  // window to the left and the card never moves off the tray corner.
+  // glass card on a transparent stage, with Help and Suite sitting in a fixed
+  // reserved slot beside it. The slot is part of the canvas from the first
+  // frame, so opening a flyout never resizes or moves the window on hover.
   assert(
     view.includes('tray-stage-window') && view.includes("'tray-stage'"),
     'the tray menu is not a card on a transparent stage',
@@ -1196,18 +1196,41 @@ check('the tray menu is the panel view, not a native menu', () => {
     view.includes('ref={stageRef}') && view.includes('className="tray-card"'),
     'the tray menu card is not measured as part of a stage',
   );
-  const trayCss = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
-  // The flyout must not shrink into the space the card already took, and the
-  // measurement must cover the union of the children rather than the stage's
-  // own box, which is as wide as the window. Both were why a submenu opened
-  // invisibly outside the surface.
+  // App must not wrap the tray view in a second stage-window: the nested frame
+  // double-padded the card and shifted it 12px off its computed seat.
   assert(
-    view.includes('Math.min(...boxes.map((rect) => rect.left))'),
-    'the tray menu measures the stage box instead of the union of its children',
+    app.includes("isTraySurface ? 'tray-surface") &&
+      !app.includes("isTraySurface ? 'tray-stage-window"),
+    'the tray view is double-wrapped in a stage-window frame',
+  );
+  const trayCss = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
+  // The reserved slot keeps both flyouts laid out and lets the measurement
+  // reserve the tallest one before the menu is shown. Visibility is toggled
+  // with data-open, not by mounting a flyout that would resize the canvas.
+  assert(
+    view.includes('TRAY_FLYOUT_EXTRA_WIDTH') &&
+      view.includes('tray-flyout-slot') &&
+      view.includes('ref={helpFlyoutRef}') &&
+      view.includes('ref={suiteFlyoutRef}'),
+    'the tray flyouts are not mounted inside a fixed reserved slot',
   );
   assert(
-    /\.tray-menu-submenu\s*\{[\s\S]{0,900}flex:\s*0\s+0\s+auto/.test(trayCss),
-    'the tray flyouts can shrink to fit the card and vanish',
+    /\.tray-flyout-slot\s*\{[\s\S]{0,300}flex:\s*0\s+0\s+360px/.test(trayCss),
+    'the tray flyout slot is not a fixed 360px reservation',
+  );
+  assert(
+    /^\s*\.tray-menu-submenu\s*\{[\s\S]{0,500}position:\s*absolute/m.test(trayCss) &&
+      /\.tray-menu-submenu\[data-open='true'\]\s*\{[^}]*visibility:\s*visible/.test(trayCss),
+    'the tray flyouts are not absolutely positioned and toggled by data-open',
+  );
+  assert(
+    view.includes("data-open={flyout === 'help' ? 'true' : 'false'}") &&
+      !view.includes("flyout === 'help' && ("),
+    'the Help flyout is still mounted only while hovered instead of always laid out',
+  );
+  assert(
+    !view.includes('[onResize, state, flyout]'),
+    'opening a flyout still triggers a window resize/reposition pass',
   );
   assert(
     !/\.tray-(?:card|menu-submenu)\s*\{[\s\S]{0,900}max-height:\s*calc\(100vh/.test(trayCss),
@@ -1240,21 +1263,29 @@ check('the tray menu is the panel view, not a native menu', () => {
     !/fn position_panel_tray_corner[\s\S]{0,1200}tray_by_id/.test(lib),
     'the tray placement re-reads the tray rectangle on every pass',
   );
-  // The card is placed first and the window built around it, so a flyout cannot
-  // slide it; and the size and position reach the shell in one call.
+  // The card is placed first and the window built around it, so the reserved
+  // canvas cannot slide it; and the size and position reach the shell in one
+  // call. The opening is deferred until the page reports its measured fixed
+  // canvas, so the first visible frame already has the final geometry.
   assert(
     lib.includes('card_width') && lib.includes('SetWindowPos'),
     'the tray window grows over the card instead of around it',
   );
-  // The seat is pinned at the card's bottom edge. The stage bottom-aligns its
-  // children, so a top-pinned window pushed the card down whenever a flyout
-  // taller than the card opened: the trigger slid out from under the pointer,
-  // the flyout folded, the card rose, and the menu oscillated until the cursor
-  // was withdrawn. No hover delay can fix that, because the row under the
-  // pointer genuinely changes.
   assert(
-    /card_y \+ card_h_px \+ frame - canvas_h_px/.test(lib),
-    'the tray window is pinned by its top edge, so a tall flyout shoves the card down',
+    lib.includes('TRAY_MENU_FLYOUT_EXTRA_WIDTH') &&
+      lib.includes('tray_menu_sizes') &&
+      lib.includes('tray_menu_pending_show') &&
+      lib.includes('tray-menu-open') &&
+      lib.includes('tray-menu-hide'),
+    'the tray placement lost its reserved canvas, cached sizes or deferred reveal',
+  );
+  // The seat is pinned at the card's bottom edge for a bottom bar and at its
+  // top edge for a top bar, so the reserved height extends toward the center
+  // of the screen and never pushes the card off the edge it is parked against.
+  assert(
+    /card_y \+ card_h_px \+ frame - canvas_h_px/.test(lib) &&
+      /card_y - frame/.test(lib),
+    'the tray canvas is not anchored by the card edge that touches the screen edge',
   );
   assert(
     /\.tray-stage\s*\{[\s\S]{0,300}align-items:\s*flex-end/.test(trayCss),

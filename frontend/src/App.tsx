@@ -40,6 +40,7 @@ import type {
   SaveSettingsResult,
   Settings,
   ShortcutReport,
+  TrayMenuPlacement,
   WordEntry,
 } from './types';
 
@@ -50,7 +51,7 @@ const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
   history: { width: 430, height: 520 },
   settings: { width: 430, height: 620 },
   update: { width: 430, height: 480 },
-  'tray-menu': { width: 276, height: 430 },
+  'tray-menu': { width: 640, height: 640 },
   onboarding: { width: 460, height: 540 },
   about: { width: 430, height: 560 },
 };
@@ -315,17 +316,25 @@ export default function App() {
         void drainPendingCapture();
       }
     });
+    // The tray menu is dismissed by losing focus, which happens in Rust
+    // without a click reaching this page. Falling back to the search view while
+    // the window is hidden makes the next opening mount a fresh menu, the way
+    // the sibling trays reset their tray page on hide.
+    const unlistenTrayHide = listen('tray-menu-hide', () => {
+      setView('search');
+    });
     return () => {
       void unlistenFail.then((off) => off());
       void unlistenMode.then((off) => off());
+      void unlistenTrayHide.then((off) => off());
     };
   }, [t, drainPendingCapture]);
 
   // The tray menu measures itself too: a language with longer labels wraps to
-  // more lines and the window has to grow with it. The report carries the canvas
-  // and the card apart, so the placement can put the card where the tray is and
-  // then size the window around it; an open flyout grows the window and leaves
-  // the card on the same pixel.
+  // more lines and the window has to grow with it. The report carries the
+  // reserved canvas and the card apart, so the placement can put the card where
+  // the tray is and wrap the fixed canvas around it; opening a flyout only
+  // toggles CSS inside that canvas and never resizes or moves the window.
   /* Resizing is also how the view learns which way its flyouts must open: the
      placement reads the stored anchor for the monitor, measures the room on each
      flank of the card, and answers with the side that has it. A failed call
@@ -336,7 +345,11 @@ export default function App() {
       height: number;
       cardWidth: number;
       cardHeight: number;
-    }): Promise<boolean> => invoke<boolean>('place_panel_tray_corner', size).catch(() => false),
+    }): Promise<TrayMenuPlacement> =>
+      invoke<TrayMenuPlacement>('place_panel_tray_corner', size).catch(() => ({
+        opensRight: false,
+        verticalAlign: 'bottom' as const,
+      })),
     []
   );
 
@@ -537,7 +550,7 @@ export default function App() {
   const showBack = view !== 'search' && !isTraySurface && view !== 'onboarding';
 
   return (
-    <div className={isTraySurface ? 'tray-stage-window select-none' : 'panel-surface select-none'}>
+    <div className={isTraySurface ? 'tray-surface select-none' : 'panel-surface select-none'}>
       {/* Header ------------------------------------------------------- */}
       {!isTraySurface && (
         <header className="panel-header" data-tauri-drag-region="deep">
