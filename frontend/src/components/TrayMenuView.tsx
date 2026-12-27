@@ -102,11 +102,14 @@ const DONATE_HEART = '#F43F5E';
   bigger than the content so the shadow and the rounded corners have room. It
   matches PAD in src-tauri/src/lib.rs. */
 const TRAY_FRAME = 24;
-/** Reserved side-by-side flyout slot plus the gap, matching the suite tray
-  constant (360px slot + 4px gap) and TRAY_MENU_FLYOUT_EXTRA_WIDTH in Rust. */
-const TRAY_FLYOUT_EXTRA_WIDTH = 364;
+/** Gap between the card and the reserved flyout slot; matches TRAY_MENU_GAP in
+  src-tauri/src/lib.rs. */
+const TRAY_FLYOUT_GAP = 4;
+/** Minimum reserved slot width: the flyout min-width, used before the page has
+  measured the widest localized flyout. */
+const TRAY_FLYOUT_MIN_WIDTH = 252;
 /** Hover dwell before a flyout opens or folds, as in the sibling trays. Moving
-  straight across the rows must not churn the flyout open and shut, and the
+  straight across the rows must not churn the window open and shut, and the
   shorter reopen delay is what lets a pointer travel from a row to its own
   flyout without the menu collapsing underneath it. */
 const FLYOUT_OPEN_DELAY_MS = 120;
@@ -114,6 +117,16 @@ const FLYOUT_SWAP_DELAY_MS = 60;
 const FLYOUT_CLOSE_DELAY_MS = 220;
 const TRAY_MIN_HEIGHT = 260;
 const TRAY_MAX_HEIGHT = 760;
+
+const DEFAULT_PLACEMENT: TrayMenuPlacement = {
+  opensRight: false,
+  verticalAlign: 'bottom',
+  narrow: false,
+  cardLeft: 0,
+  flyoutLeft: 0,
+  flyoutMaxWidth: 360,
+  contentMaxHeight: 736,
+};
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -138,10 +151,8 @@ export function TrayMenuView({
   /* Where the placement put the reserved slot around the card. It only drives
      which way the stage reads and which edge it aligns to; the chevron always
      points right, the way every Windows menu marks a row that has a submenu. */
-  const [placement, setPlacement] = useState<TrayMenuPlacement>({
-    opensRight: false,
-    verticalAlign: 'bottom',
-  });
+  const [placement, setPlacement] = useState<TrayMenuPlacement>(DEFAULT_PLACEMENT);
+  const [slotWidth, setSlotWidth] = useState(360);
   const windowRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -276,20 +287,48 @@ export function TrayMenuView({
     const measure = (force = false) => {
       const cardRect = card.getBoundingClientRect();
       if (cardRect.width <= 0 || cardRect.height <= 0) return;
+      /* Natural heights read content, not the visible box: the placement caps
+         the boxes to the work area so a short screen scrolls them. Measuring
+         the capped rect would feed the new window height back into the next
+         report and shrink the canvas until it stuck. */
+      const borderVertical = (element: HTMLElement) => element.offsetHeight - element.clientHeight;
       const heightOf = (element: HTMLElement | null) => {
         if (!element) return 0;
         const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0 ? Math.ceil(rect.height) : 0;
+        if (rect.width <= 0 || rect.height <= 0) return 0;
+        return Math.ceil(Math.max(rect.height, element.scrollHeight + borderVertical(element)));
       };
-      const cardHeight = Math.ceil(cardRect.height);
+      const cardHeader = card.querySelector<HTMLElement>('.tray-card-header');
+      const cardScroll = card.querySelector<HTMLElement>('.tray-card-scroll');
+      const cardHeight =
+        cardHeader && cardScroll
+          ? Math.ceil(
+              cardHeader.getBoundingClientRect().height +
+                cardScroll.scrollHeight +
+                borderVertical(card)
+            )
+          : Math.ceil(cardRect.height);
       const cardWidth = Math.round(cardRect.width);
+      const helpRect = helpFlyoutRef.current?.getBoundingClientRect();
+      const suiteRect = suiteFlyoutRef.current?.getBoundingClientRect();
+      /* The reserved slot is exactly the widest localized flyout, so a
+         language that needs more room grows the window once and every hover
+         stays inside it without resizing. */
+      const flyoutWidth = Math.ceil(
+        Math.max(
+          TRAY_FLYOUT_MIN_WIDTH,
+          helpRect && helpRect.width > 0 ? helpRect.width : 0,
+          suiteRect && suiteRect.width > 0 ? suiteRect.width : 0
+        )
+      );
+      setSlotWidth(flyoutWidth);
       const contentHeight = Math.max(
         cardHeight,
         heightOf(helpFlyoutRef.current),
         heightOf(suiteFlyoutRef.current)
       );
       const next = {
-        width: cardWidth + TRAY_FLYOUT_EXTRA_WIDTH + TRAY_FRAME,
+        width: cardWidth + flyoutWidth + TRAY_FLYOUT_GAP + TRAY_FRAME,
         height: clamp(contentHeight + TRAY_FRAME, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
         cardWidth,
         cardHeight: clamp(cardHeight, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
@@ -385,8 +424,18 @@ export function TrayMenuView({
         className={clsx(
           'tray-stage',
           placement.opensRight ? 'is-right' : 'is-left',
-          placement.verticalAlign === 'top' && 'is-top'
+          placement.verticalAlign === 'top' && 'is-top',
+          placement.narrow && 'is-narrow'
         )}
+        style={
+          {
+            '--tray-slot-width': `${slotWidth}px`,
+            '--tray-card-left': `${placement.cardLeft}px`,
+            '--tray-flyout-left': `${placement.flyoutLeft}px`,
+            '--tray-flyout-max-width': `${placement.flyoutMaxWidth}px`,
+            '--tray-content-max-height': `${placement.contentMaxHeight}px`,
+          } as React.CSSProperties
+        }
         /* The flyout is not inside the card body, so the pointer crosses bare
            stage to reach it. Holding the close timer while over either keeps it
            open for the trip, the way the sibling trays do. */

@@ -1208,15 +1208,40 @@ check('the tray menu is the panel view, not a native menu', () => {
   // reserve the tallest one before the menu is shown. Visibility is toggled
   // with data-open, not by mounting a flyout that would resize the canvas.
   assert(
-    view.includes('TRAY_FLYOUT_EXTRA_WIDTH') &&
+    view.includes('TRAY_FLYOUT_GAP') &&
+      view.includes('TRAY_FLYOUT_MIN_WIDTH') &&
       view.includes('tray-flyout-slot') &&
       view.includes('ref={helpFlyoutRef}') &&
       view.includes('ref={suiteFlyoutRef}'),
     'the tray flyouts are not mounted inside a fixed reserved slot',
   );
   assert(
-    /\.tray-flyout-slot\s*\{[\s\S]{0,300}flex:\s*0\s+0\s+360px/.test(trayCss),
-    'the tray flyout slot is not a fixed 360px reservation',
+    /\.tray-flyout-slot\s*\{[\s\S]{0,300}flex:\s*0\s+0\s+var\(--tray-slot-width/.test(trayCss),
+    'the tray flyout slot is not sized by the measured widest flyout',
+  );
+  // Narrow work areas cannot hold card and slot side by side: the placement
+  // clamps the canvas and the flyout overlays the card, positioned from the
+  // placement's logical offsets.
+  assert(
+    /\.tray-stage\.is-narrow\s+\.tray-flyout-slot\s*\{[\s\S]{0,200}position:\s*absolute/.test(trayCss) &&
+      /\.tray-stage\.is-narrow\s+\.tray-card\s*\{[\s\S]{0,200}left:\s*var\(--tray-card-left/.test(trayCss) &&
+      /\.tray-stage\.is-narrow\s+\.tray-menu-submenu\s*\{[\s\S]{0,200}left:\s*var\(--tray-flyout-left/.test(trayCss) &&
+      /\.tray-stage\.is-narrow\s+\.tray-menu-submenu\s*\{[\s\S]{0,300}max-width:\s*var\(--tray-flyout-max-width/.test(trayCss),
+    'the tray narrow-screen overlay rules are missing',
+  );
+  assert(
+    /\.tray-card\s*\{[\s\S]{0,400}max-height:\s*var\(--tray-content-max-height/.test(trayCss) &&
+      /\.tray-menu-submenu\s*\{[\s\S]{0,500}max-height:\s*var\(--tray-content-max-height/.test(trayCss),
+    'the tray boxes are not capped to the height the work area leaves',
+  );
+  // No localized card label or description may be trimmed: they wrap, and the
+  // flyout (including its noTruncate Help rows) no longer ellipsizes.
+  assert(
+    /\.tray-menu-row-text\s*\{[\s\S]{0,200}white-space:\s*normal/.test(trayCss) &&
+      /\.tray-menu-row-desc\s*\{[\s\S]{0,300}white-space:\s*normal/.test(trayCss) &&
+      !/\.tray-menu-row-text\s*\{[^}]*text-overflow:\s*ellipsis/.test(trayCss) &&
+      !/\.tray-menu-row-desc\s*\{[^}]*text-overflow:\s*ellipsis/.test(trayCss),
+    'the tray menu still truncates labels instead of wrapping them',
   );
   assert(
     /^\s*\.tray-menu-submenu\s*\{[\s\S]{0,500}position:\s*absolute/m.test(trayCss) &&
@@ -1278,6 +1303,15 @@ check('the tray menu is the panel view, not a native menu', () => {
       lib.includes('tray-menu-open') &&
       lib.includes('tray-menu-hide'),
     'the tray placement lost its reserved canvas, cached sizes or deferred reveal',
+  );
+  // The narrow work area path and the height cap live in one pure function so
+  // the placement can be unit-tested without a monitor.
+  assert(
+    lib.includes('fn tray_menu_geometry') &&
+      lib.includes('content_max_height') &&
+      lib.includes('flyout_max_width') &&
+      lib.includes('card_left'),
+    'the tray placement lost its narrow-screen geometry',
   );
   // The seat is pinned at the card's bottom edge for a bottom bar and at its
   // top edge for a top bar, so the reserved height extends toward the center

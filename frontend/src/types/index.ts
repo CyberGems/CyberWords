@@ -105,6 +105,15 @@ export interface TrayMenuState {
 export interface TrayMenuPlacement {
   opensRight: boolean;
   verticalAlign: 'bottom' | 'top';
+  /** True when the work area is too narrow for card and flyout side by side. */
+  narrow: boolean;
+  /** Logical offsets inside the stage when `narrow` is true. */
+  cardLeft: number;
+  flyoutLeft: number;
+  /** Logical width the flyout may use; smaller than natural only on very narrow screens. */
+  flyoutMaxWidth: number;
+  /** Logical height the card and flyouts may use before they scroll. */
+  contentMaxHeight: number;
 }
 
 /** Registration result of one global shortcut; see `src-tauri/src/shortcuts.rs`. */
