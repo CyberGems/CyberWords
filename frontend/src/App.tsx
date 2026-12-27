@@ -19,6 +19,7 @@ import { useTheme } from './hooks/useTheme';
 import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
 import { createLookupTickets } from './lib/lookupTickets';
 import { mergeBackendOwnedSettings, toSettingsUpdate } from './lib/settingsOwnership';
+import { localizeAppError } from './lib/backendErrors';
 import { copyDiagnosticInfo } from './lib/diagnostics';
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from './data/languages';
 import { AboutView } from './components/AboutView';
@@ -33,7 +34,14 @@ import { SettingsView } from './components/SettingsView';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { TrayMenuView } from './components/TrayMenuView';
 import { UpdateView } from './components/UpdateView';
-import type { Capture, PanelView, Settings, WordEntry } from './types';
+import type {
+  Capture,
+  PanelView,
+  SaveSettingsResult,
+  Settings,
+  ShortcutReport,
+  WordEntry,
+} from './types';
 
 /** Panel dimensions per view; the Rust side positions the window. */
 const PANEL_SIZE: Record<PanelView, { width: number; height: number }> = {
@@ -85,7 +93,11 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [entry, setEntry] = useState<WordEntry | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [shortcutReport, setShortcutReport] = useState<ShortcutReport>({
+    lookup: 'ok',
+    search: 'ok',
+  });
   const [pinned, setPinned] = useState(false);
   const [onboardingReplay, setOnboardingReplay] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -135,6 +147,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    void invoke<ShortcutReport>('get_shortcut_report')
+      .then(setShortcutReport)
+      .catch(() => {
+        /* older backend without the report command: keep the optimistic default */
+      });
+  }, []);
+
+  useEffect(() => {
     if (settings.ui_language && i18n.language !== settings.ui_language) {
       void i18n.changeLanguage(settings.ui_language);
     }
@@ -143,12 +163,13 @@ export default function App() {
   const persistSettings = useCallback(async (next: Settings) => {
     setSettings(next);
     try {
-      const saved = await invoke<Settings>('save_settings', {
+      const saved = await invoke<SaveSettingsResult>('save_settings', {
         settings: toSettingsUpdate(next),
       });
       // The backend owns a few fields (pin, skipped update, tray-pin tip)
       // and returns the canonical copy after merging incoming changes.
-      setSettings((current) => mergeBackendOwnedSettings(current, saved));
+      setSettings((current) => mergeBackendOwnedSettings(current, saved.settings));
+      setShortcutReport(saved.shortcuts);
     } catch {
       /* the UI keeps the new value; the next save retries */
     }
@@ -192,7 +213,7 @@ export default function App() {
         });
         if (isCurrent()) setEntry(result);
       } catch (failure) {
-        if (isCurrent()) setError(String(failure));
+        if (isCurrent()) setError(failure);
       } finally {
         // A stale request must not clear the spinner of the one still running.
         if (isCurrent()) setLoading(false);
@@ -729,7 +750,9 @@ export default function App() {
         <LookupResult
           entry={entry}
           loading={loading}
-          error={error}
+          error={
+            error === null ? null : typeof error === 'string' ? error : localizeAppError(t, error)
+          }
           onTermClick={(term) => void copyTerm(term)}
           onPronounce={(text, language) => void pronounceText(text, language)}
           speaking={speaking}
@@ -803,6 +826,7 @@ export default function App() {
       {view === 'settings' && (
         <SettingsView
           settings={settings}
+          shortcutReport={shortcutReport}
           effectiveTheme={effectiveTheme}
           onChange={(next) => void persistSettings(next)}
           onCheckUpdates={() => setView('update')}

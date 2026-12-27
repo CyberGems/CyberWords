@@ -34,8 +34,9 @@ const CACHE_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 /// build was still answered from the stale row. Version 3 added the provider
 /// mask and replaced the English notice stored in an entry with a flag.
 /// Version 4 stops serving entries that stored an incomplete lookup or a
-/// provider failure notice from the previous cache policy.
-pub const CACHE_SCHEMA_VERSION: i64 = 4;
+/// provider failure notice from the previous cache policy. Version 5 replaces
+/// the string notices with structured provider notices.
+pub const CACHE_SCHEMA_VERSION: i64 = 5;
 
 /// Cache key for one lookup.
 ///

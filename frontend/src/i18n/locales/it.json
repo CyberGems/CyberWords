@@ -151,7 +151,16 @@
     },
     "systemResolved": "Sistema ({{face}})",
     "hideOnBlur": "Nascondi quando perde il focus",
-    "hideOnBlurDesc": "Il pannello si chiude quando fai clic fuori. Un pannello bloccato resta aperto."
+    "hideOnBlurDesc": "Il pannello si chiude quando fai clic fuori. Un pannello bloccato resta aperto.",
+    "shortcutErrors": {
+      "invalid": "Usa almeno un modificatore e un solo tasto.",
+      "reserved": "Questa combinazione controlla già un'azione del pannello. Scegline un'altra.",
+      "duplicate": "Questa combinazione è già assegnata all'altra scorciatoia."
+    },
+    "shortcutStatus": {
+      "taken": "Un'altra applicazione usa già questa scorciatoia.",
+      "empty": "Nessuna scorciatoia assegnata."
+    }
   },
   "update": {
     "title": "Aggiornamento",
@@ -170,7 +179,21 @@
     "releasePage": "Pagina della versione",
     "upToDate": "Stai usando la versione più recente.",
     "checkAgain": "Controlla di nuovo",
-    "checking": "Ricerca di aggiornamenti…"
+    "checking": "Ricerca di aggiornamenti…",
+    "errors": {
+      "portable": "Gli aggiornamenti integrati non sono disponibili nella versione portatile.",
+      "timeout": "Il controllo aggiornamenti ha impiegato troppo tempo a rispondere.",
+      "noPending": "Al momento non c'è alcun aggiornamento da mostrare.",
+      "notAvailable": "Questo aggiornamento non è più disponibile per il download.",
+      "notDownloading": "Non è in corso alcun download.",
+      "notReady": "L'aggiornamento non è ancora pronto per l'installazione.",
+      "packageMissing": "Il pacchetto di aggiornamento scaricato è mancante.",
+      "downloadFailed": "Non è stato possibile scaricare l'aggiornamento.",
+      "installFailed": "Non è stato possibile installare l'aggiornamento.",
+      "releasePageFailed": "Non è stato possibile aprire la pagina della versione.",
+      "invalidVersion": "La versione della release non è valida."
+    },
+    "checkFailed": "Impossibile controllare gli aggiornamenti."
   },
   "trayPin": {
     "title": "Mantieni CyberWords visibile nell'area di notifica",
@@ -333,5 +356,31 @@
     "cybertray": "Area di notifica",
     "cyberviewer": "Visualizzatore immagini",
     "cyberwall": "Firewall applicazioni"
+  },
+  "errors": {
+    "queryEmpty": "Digita una parola o una frase da cercare.",
+    "queryTooLong": "La ricerca è troppo lunga. Prova con una parola o una frase più corta.",
+    "noProvider": "Nessun servizio ha potuto rispondere a questa ricerca. Controlla la connessione o riprova più tardi.",
+    "timeout": "Il servizio ha impiegato troppo tempo a rispondere.",
+    "network": "Non è stato possibile raggiungere il servizio.",
+    "http": "Il servizio ha restituito un errore (HTTP {{status}}).",
+    "provider": "Un servizio non ha potuto rispondere a questa ricerca.",
+    "storage": "Non è stato possibile leggere o salvare i dati locali.",
+    "invalid": "Non è stato possibile completare la richiesta.",
+    "unknown": "Qualcosa è andato storto. Riprova."
+  },
+  "notices": {
+    "providers": {
+      "google": "Google Translate",
+      "mymemory": "MyMemory",
+      "dictionary": "Free Dictionary",
+      "wiktionary": "Wiktionary",
+      "datamuse": "Datamuse",
+      "unknown": "Servizio"
+    },
+    "timeout": "{{provider}} non ha risposto in tempo.",
+    "network": "{{provider}} non è raggiungibile.",
+    "http": "{{provider}} ha restituito un errore (HTTP {{status}}).",
+    "failed": "{{provider}} non ha potuto rispondere."
   }
 }

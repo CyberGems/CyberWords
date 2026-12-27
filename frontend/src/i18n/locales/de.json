@@ -150,7 +150,16 @@
     },
     "systemResolved": "System ({{face}})",
     "hideOnBlur": "Ausblenden bei Fokusverlust",
-    "hideOnBlurDesc": "Das Panel schließt sich, wenn du außerhalb klickst. Ein angeheftetes Panel bleibt offen."
+    "hideOnBlurDesc": "Das Panel schließt sich, wenn du außerhalb klickst. Ein angeheftetes Panel bleibt offen.",
+    "shortcutErrors": {
+      "invalid": "Verwende mindestens eine Zusatztaste und eine einzelne Taste.",
+      "reserved": "Diese Kombination steuert bereits eine Aktion im Panel. Wähle eine andere.",
+      "duplicate": "Diese Kombination ist bereits dem anderen Kürzel zugewiesen."
+    },
+    "shortcutStatus": {
+      "taken": "Eine andere Anwendung verwendet dieses Kürzel bereits.",
+      "empty": "Es ist kein Kürzel zugewiesen."
+    }
   },
   "update": {
     "title": "Update",
@@ -169,7 +178,21 @@
     "releasePage": "Release-Seite",
     "upToDate": "Du verwendest die neueste Version.",
     "checkAgain": "Erneut suchen",
-    "checking": "Suche nach Updates…"
+    "checking": "Suche nach Updates…",
+    "errors": {
+      "portable": "In-App-Updates sind in der portablen Version nicht verfügbar.",
+      "timeout": "Die Update-Prüfung hat zu lange gebraucht, um zu antworten.",
+      "noPending": "Derzeit gibt es kein Update zum Anzeigen.",
+      "notAvailable": "Dieses Update ist nicht mehr zum Herunterladen verfügbar.",
+      "notDownloading": "Es läuft kein Download.",
+      "notReady": "Das Update ist noch nicht bereit zur Installation.",
+      "packageMissing": "Das heruntergeladene Update-Paket fehlt.",
+      "downloadFailed": "Das Update konnte nicht heruntergeladen werden.",
+      "installFailed": "Das Update konnte nicht installiert werden.",
+      "releasePageFailed": "Die Release-Seite konnte nicht geöffnet werden.",
+      "invalidVersion": "Die Release-Version ist ungültig."
+    },
+    "checkFailed": "Updates konnten nicht geprüft werden."
   },
   "trayPin": {
     "title": "CyberWords im Infobereich sichtbar halten",
@@ -332,5 +355,31 @@
     "cybertray": "Systemabschnitt",
     "cyberviewer": "Bildbetrachter",
     "cyberwall": "App-Firewall"
+  },
+  "errors": {
+    "queryEmpty": "Gib ein Wort oder eine Phrase zum Nachschlagen ein.",
+    "queryTooLong": "Die Anfrage ist zu lang. Versuche es mit einem kürzeren Wort oder einer kürzeren Phrase.",
+    "noProvider": "Kein Dienst konnte diese Anfrage beantworten. Prüfe deine Verbindung oder versuche es später erneut.",
+    "timeout": "Der Dienst hat zu lange gebraucht, um zu antworten.",
+    "network": "Die Anfrage konnte den Dienst nicht erreichen.",
+    "http": "Der Dienst hat einen Fehler zurückgegeben (HTTP {{status}}).",
+    "provider": "Ein Dienst konnte diese Anfrage nicht beantworten.",
+    "storage": "Lokale Daten konnten nicht gelesen oder gespeichert werden.",
+    "invalid": "Die Anfrage konnte nicht abgeschlossen werden.",
+    "unknown": "Etwas ist schiefgelaufen. Versuche es erneut."
+  },
+  "notices": {
+    "providers": {
+      "google": "Google Translate",
+      "mymemory": "MyMemory",
+      "dictionary": "Free Dictionary",
+      "wiktionary": "Wiktionary",
+      "datamuse": "Datamuse",
+      "unknown": "Dienst"
+    },
+    "timeout": "{{provider}} hat nicht rechtzeitig geantwortet.",
+    "network": "{{provider}} konnte nicht erreicht werden.",
+    "http": "{{provider}} hat einen Fehler zurückgegeben (HTTP {{status}}).",
+    "failed": "{{provider}} konnte nicht antworten."
   }
 }

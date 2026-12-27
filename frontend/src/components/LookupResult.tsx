@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, BookOpen, Languages, Tag, Volume2 } from 'lucide-react';
 import type { WordEntry } from '../types';
-import { groupNotices } from '../lib/notices';
+import { groupNotices, noticeMessage, providerLabel } from '../lib/notices';
 import { Tooltip } from './Tooltip';
 
 interface LookupResultProps {
@@ -279,20 +279,24 @@ export function LookupResult({
             {t('panel.providerNotices')} ({groupedNotices.length})
           </summary>
           <ul className="mt-1 space-y-0.5 pl-3">
-            {groupedNotices.map((notice) => (
-              <li
-                key={notice.label}
-                className="list-disc"
-                // The provider may have reported more than one problem; the
-                // first line is enough to read, and the full text stays a hover
-                // away instead of turning the list into a wall of errors.
-                title={notice.all.length > 1 ? notice.all.join('\n') : undefined}
-              >
-                {notice.all.length > 1
-                  ? t('panel.noticeRepeat', { label: notice.label, total: notice.all.length })
-                  : notice.all[0]}
-              </li>
-            ))}
+            {groupedNotices.map((group) => {
+              const label = providerLabel(t, group.provider);
+              const messages = group.all.map((notice) => noticeMessage(t, notice));
+              return (
+                <li
+                  key={group.provider}
+                  className="list-disc"
+                  // The provider may have reported more than one problem; the
+                  // first line is enough to read, and the full text stays a hover
+                  // away instead of turning the list into a wall of errors.
+                  title={messages.length > 1 ? messages.join('\n') : undefined}
+                >
+                  {messages.length > 1
+                    ? t('panel.noticeRepeat', { label, total: messages.length })
+                    : messages[0]}
+                </li>
+              );
+            })}
           </ul>
         </details>
       )}

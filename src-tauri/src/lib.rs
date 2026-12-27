@@ -68,6 +68,9 @@ pub struct AppState {
     /// the primary monitor, so hovering a submenu on a secondary screen moved
     /// the whole card. The placement is a pure function of this point.
     pub tray_menu_anchor: parking_lot::Mutex<Option<(i32, i32)>>,
+    /// Last registration result for the two global shortcuts, read by Settings
+    /// so a refused or invalid chord can be explained instead of silent.
+    pub shortcut_report: parking_lot::Mutex<shortcuts::ShortcutReport>,
 }
 
 impl AppState {
@@ -215,6 +218,12 @@ pub struct TrayMenuState {
     pub show_suite_recommendations: bool,
 }
 
+#[derive(Debug, serde::Serialize)]
+struct SaveSettingsResult {
+    settings: Settings,
+    shortcuts: shortcuts::ShortcutReport,
+}
+
 // ---------------------------------------------------------------------------
 // Commands
 // ---------------------------------------------------------------------------
@@ -225,11 +234,16 @@ async fn get_settings(state: tauri::State<'_, AppState>) -> Result<Settings> {
 }
 
 #[tauri::command]
+fn get_shortcut_report(state: tauri::State<'_, AppState>) -> shortcuts::ShortcutReport {
+    state.shortcut_report.lock().clone()
+}
+
+#[tauri::command]
 async fn save_settings(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
     settings: SettingsUpdate,
-) -> Result<Settings> {
+) -> Result<SaveSettingsResult> {
     let (previous, settings) = {
         let mut guard = state.settings.lock();
         let previous = guard.clone();
@@ -244,7 +258,8 @@ async fn save_settings(
     if previous.lookup_shortcut != settings.lookup_shortcut
         || previous.search_shortcut != settings.search_shortcut
     {
-        shortcuts::reregister(&app, &settings);
+        let report = shortcuts::reregister(&app, &settings);
+        *state.shortcut_report.lock() = report;
     }
     if previous.shift_click_enabled != settings.shift_click_enabled
         || previous.shift_click_modifier != settings.shift_click_modifier
@@ -270,7 +285,10 @@ async fn save_settings(
         schedule_tray_pin_tip_automatically(&app, 1500);
     }
     let _ = app.emit("settings-changed", &settings);
-    Ok(settings)
+    Ok(SaveSettingsResult {
+        settings,
+        shortcuts: state.shortcut_report.lock().clone(),
+    })
 }
 
 /// Look up a word. `target` empty means "use the configured target language".
@@ -1448,6 +1466,7 @@ pub fn run_app() {
             tray_menu_open: parking_lot::Mutex::new(false),
             tray_menu_opened_at: parking_lot::Mutex::new(None),
             tray_menu_anchor: parking_lot::Mutex::new(None),
+            shortcut_report: parking_lot::Mutex::new(shortcuts::ShortcutReport::default()),
             });
 
             // Tauri creates the configured windows before this hook runs, so a
@@ -1460,7 +1479,8 @@ pub fn run_app() {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
             }
 
-            shortcuts::register_all(app.handle(), &settings);
+            let report = shortcuts::register_all(app.handle(), &settings);
+            *app.state::<AppState>().shortcut_report.lock() = report;
 
             // Hide the panel when it loses focus, the same rule CyberPaste uses:
             // a pinned panel stays open, and a short grace lets the webview's own
@@ -1587,6 +1607,7 @@ pub fn run_app() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
+            get_shortcut_report,
             save_settings,
             lookup_word,
             get_history,

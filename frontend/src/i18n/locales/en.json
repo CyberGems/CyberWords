@@ -150,7 +150,16 @@
     },
     "systemResolved": "System ({{face}})",
     "hideOnBlur": "Hide when it loses focus",
-    "hideOnBlurDesc": "The panel closes when you click outside it. A pinned panel stays open."
+    "hideOnBlurDesc": "The panel closes when you click outside it. A pinned panel stays open.",
+    "shortcutErrors": {
+      "invalid": "Use at least one modifier and a single key.",
+      "reserved": "That key already controls a panel action. Choose another combination.",
+      "duplicate": "This key is already assigned to the other shortcut."
+    },
+    "shortcutStatus": {
+      "taken": "Another application already uses this shortcut.",
+      "empty": "No shortcut is assigned."
+    }
   },
   "update": {
     "title": "Update",
@@ -169,7 +178,21 @@
     "releasePage": "Release page",
     "upToDate": "You are running the latest version.",
     "checkAgain": "Check again",
-    "checking": "Checking for updates…"
+    "checking": "Checking for updates…",
+    "errors": {
+      "portable": "In-app updates are not available in the portable build.",
+      "timeout": "The update check took too long to answer.",
+      "noPending": "There is no update to show right now.",
+      "notAvailable": "This update is no longer available to download.",
+      "notDownloading": "There is no download in progress.",
+      "notReady": "The update is not ready to install yet.",
+      "packageMissing": "The downloaded update package is missing.",
+      "downloadFailed": "The update could not be downloaded.",
+      "installFailed": "The update could not be installed.",
+      "releasePageFailed": "The release page could not be opened.",
+      "invalidVersion": "The release version is not valid."
+    },
+    "checkFailed": "Could not check for updates."
   },
   "trayPin": {
     "title": "Keep CyberWords visible in the tray",
@@ -332,5 +355,31 @@
     "cybertray": "System tray",
     "cyberviewer": "Image viewer",
     "cyberwall": "App firewall"
+  },
+  "errors": {
+    "queryEmpty": "Type a word or phrase to look up.",
+    "queryTooLong": "That query is too long. Try a shorter word or phrase.",
+    "noProvider": "No service could answer this lookup. Check your connection or try again later.",
+    "timeout": "The service took too long to answer.",
+    "network": "The request could not reach the service.",
+    "http": "The service returned an error (HTTP {{status}}).",
+    "provider": "A service could not answer this lookup.",
+    "storage": "Local data could not be read or saved.",
+    "invalid": "That request could not be completed.",
+    "unknown": "Something went wrong. Try again."
+  },
+  "notices": {
+    "providers": {
+      "google": "Google Translate",
+      "mymemory": "MyMemory",
+      "dictionary": "Free Dictionary",
+      "wiktionary": "Wiktionary",
+      "datamuse": "Datamuse",
+      "unknown": "Service"
+    },
+    "timeout": "{{provider}} did not answer in time.",
+    "network": "{{provider}} could not be reached.",
+    "http": "{{provider}} returned an error (HTTP {{status}}).",
+    "failed": "{{provider}} could not answer."
   }
 }
