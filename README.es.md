@@ -19,6 +19,7 @@
   <img src="https://img.shields.io/badge/Licencia-GPL--3.0--only-334155?style=flat-square" alt="Licencia: GPL-3.0-only" />
   <a href="https://github.com/CyberGems/CyberWords/wiki/Home-es"><img src="https://img.shields.io/badge/Wiki-Documentación-334155?style=flat-square&logo=gitbook&logoColor=white" alt="Wiki" /></a>
   <a href="https://github.com/CyberGems/CyberWords/blob/master/CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-475569?style=flat-square" alt="Registro de cambios" /></a>
+  <a href="https://github.com/CyberGems/CyberWords/actions/workflows/live-providers.yml"><img src="https://img.shields.io/github/actions/workflow/status/CyberGems/CyberWords/live-providers.yml?branch=master&style=flat-square&label=Proveedores%20en%20vivo" alt="Estado de las comprobaciones de proveedores en vivo" /></a>
 </p>
 
 ---
@@ -225,7 +226,7 @@ La compilación de versión firma los artefactos del actualizador, así que nece
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Pruebas unitarias de Rust |
 | `cargo test --manifest-path src-tauri/Cargo.toml --test providers_live -- --ignored` | Comprobación de proveedores en vivo |
 
-Las pruebas de proveedores en vivo consultan servicios reales y están ignoradas por defecto para que la suite normal quede offline y rápida. Un workflow diario de GitHub Actions las ejecuta de forma programada y también se puede lanzar a mano, para detectar cambios de los proveedores sin bloquear el CI habitual.
+Las pruebas de proveedores en vivo consultan servicios reales y están ignoradas por defecto para que la suite normal quede offline y rápida. Un [workflow diario de GitHub Actions](https://github.com/CyberGems/CyberWords/actions/workflows/live-providers.yml) las ejecuta de forma programada y también se puede lanzar a mano, para detectar cambios de los proveedores sin bloquear el CI habitual.
 
 ### Inspeccionar una compilación de desarrollo
 

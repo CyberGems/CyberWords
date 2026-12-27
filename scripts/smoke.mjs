@@ -1948,6 +1948,20 @@ check('live provider tests run on a schedule and by manual dispatch', () => {
         workflow.indexOf('cargo test --manifest-path src-tauri/Cargo.toml'),
     'live provider workflow must build the frontend before compiling the crate',
   );
+  for (const [name, alt] of [
+    ['README.md', 'Live provider checks status'],
+    ['README.es.md', 'Estado de las comprobaciones de proveedores en vivo'],
+  ]) {
+    const readme = fs.readFileSync(path.join(root, name), 'utf8');
+    assert(
+      readme.includes(
+        'img.shields.io/github/actions/workflow/status/CyberGems/CyberWords/live-providers.yml',
+      ) &&
+        readme.includes('actions/workflows/live-providers.yml') &&
+        readme.includes(`alt="${alt}"`),
+      `${name} lost its live provider workflow badge or link`,
+    );
+  }
 });
 
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
