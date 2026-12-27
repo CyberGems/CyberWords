@@ -569,6 +569,52 @@ async function main() {
         ).catch(() => false),
         'history view to reopen',
       );
+
+      // Context menu layering: open the text field menu on the history filter,
+      // press Escape, and require only the menu to close. A panel handler that
+      // treats Escape as "return to search" would swap the view underneath it.
+      const filterFocused = await session.evaluate(`(() => {
+        const field = document.querySelector('input.search-input');
+        if (!field) return null;
+        field.focus();
+        return document.activeElement === field;
+      })()`);
+      assert(filterFocused, 'the history filter field was not found');
+      const filterPoint = await session.evaluate(`(() => {
+        const field = document.querySelector('input.search-input');
+        if (!field) return null;
+        const rect = field.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      })()`);
+      assert(filterPoint, 'the history filter field has no visible box');
+      const rightClick = {
+        x: filterPoint.x,
+        y: filterPoint.y,
+        button: 'right',
+        buttons: 2,
+        clickCount: 1,
+      };
+      await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...rightClick });
+      await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...rightClick });
+      await waitFor(
+        async () => session.evaluate(`Boolean(document.querySelector('.context-menu[role="menu"]'))`).catch(() => false),
+        'the history filter context menu to open',
+      );
+      await press(session, KEY.Escape);
+      await waitFor(
+        async () => session.evaluate(`!document.querySelector('.context-menu')`).catch(() => false),
+        'Escape to close the context menu',
+      );
+      const historyAfterMenuEscape = await session.evaluate(`
+        Boolean(document.querySelector('button[aria-label="Clear history"]'))
+          && Boolean(document.querySelector('input.search-input'))
+      `);
+      assert(
+        historyAfterMenuEscape,
+        'Escape with the context menu open must close only the menu and keep the history view',
+      );
+      console.log('[keyboard-e2e] context menu Escape closed only the menu');
+
       await focusByPredicate(session, `(b) => b.getAttribute('aria-label') === 'Clear history'`, 'Clear history button');
       await press(session, KEY.Enter);
       await waitFor(
