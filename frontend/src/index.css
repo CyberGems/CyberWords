@@ -448,6 +448,17 @@
      rows. Every colour comes from a theme token or from the adaptive tint, so
      the card matches the panel in all three themes and follows the chosen
      accent the same way the rest of the interface does. */
+  /* Host wrapper App puts around the tray view. The tray view owns its own
+     stage-window padding; this box only fills the window without adding a
+     second frame (a nested stage-window double-padded the card and shifted it
+     off the seat the placement computed). */
+  .tray-surface {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+  }
+
   .tray-stage-window {
     box-sizing: border-box;
     display: flex;
@@ -461,11 +472,25 @@
 
   .tray-stage {
     display: flex;
+    width: 100%;
+    height: 100%;
     min-width: 0;
     min-height: 0;
     align-items: flex-end;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 4px;
+  }
+
+  /* The DOM order is slot then card. Opening left keeps the card on the right
+     edge (slot to its left); opening right reverses the row so the slot sits on
+     the right and the card stays on the left edge. Vertical alignment picks
+     which edge the taller reserved canvas extends from. */
+  .tray-stage.is-right {
+    flex-direction: row-reverse;
+  }
+
+  .tray-stage.is-top {
+    align-items: flex-start;
   }
 
   /* Card and flyouts share one glass recipe, the treatment the tooltips
@@ -503,70 +528,67 @@
     max-height: 736px;
   }
 
+  /* Reserved side-by-side flyout slot, matching the suite tray pattern: fixed
+     360px plus the 4px gap, always part of the canvas so hovering a submenu
+     trigger only fades a flyout in inside the slot and never resizes or moves
+     the window. The slot itself lets clicks and hover pass to whatever is under
+     the transparent area; only the open flyout becomes interactive. */
+  .tray-flyout-slot {
+    position: relative;
+    width: 360px;
+    flex: 0 0 360px;
+    height: 100%;
+    pointer-events: none;
+  }
+
   /* A flyout grows to fit its longest localized label and never caps: no Help
      row may be trimmed, in any of the six shipped languages. The Suite flyout
-     is the one exception, because its rows carry a second description line. */
+     is the one exception, because its rows carry a second description line.
+     Visibility and transform are the only things that change on hover. */
   .tray-menu-submenu {
+    --tray-flyout-shift: -6px;
+    position: absolute;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: auto;
     width: max-content;
     min-width: 252px;
     max-height: 736px;
-    /* `flex: 0 0 auto`, not the default shrinkable item. The stage is as wide
-       as the window, so a shrinking flyout folded itself to fit the space the
-       card had already taken and reported that shrunken width back: the window
-       never grew and the submenu stayed invisible. Fixed sizing keeps its
-       max-content width, overflows the stage to the side it opens on, and the
-       window grows over it on the next measurement. */
-    flex: 0 0 auto;
     padding: 6px;
     gap: 2px;
     overflow-y: auto;
     overflow-x: hidden;
-    animation: tray-flyout-in 0.13s ease-out both;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateX(var(--tray-flyout-shift));
+    transition:
+      opacity 0.13s ease,
+      transform 0.13s ease,
+      visibility 0.13s ease;
+  }
+
+  .tray-stage.is-left .tray-menu-submenu {
+    --tray-flyout-shift: 6px;
+    left: auto;
+    right: 0;
+  }
+
+  .tray-stage.is-top .tray-menu-submenu {
+    top: 0;
+    bottom: auto;
+  }
+
+  .tray-menu-submenu[data-open='true'] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateX(0);
   }
 
   .tray-menu-submenu-suite {
     max-width: 300px;
-  }
-
-  /* The flyout opens on the side away from the taskbar, which the placement
-     reports. Reversing the visual order puts the submenu to the right of the
-     card, and the stage starts packing from the left edge so the card stays
-     where the window is anchored. */
-  .tray-stage.is-right {
-    justify-content: flex-start;
-  }
-
-  .tray-stage.is-right .tray-card {
-    order: 0;
-  }
-
-  .tray-stage.is-right .tray-menu-submenu {
-    order: 1;
-    animation-name: tray-flyout-in-right;
-  }
-
-  @keyframes tray-flyout-in {
-    from {
-      opacity: 0;
-      transform: translateX(6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  /* The mirrored entrance: a submenu opening rightward slides in from the
-     left, off the card, not from the screen edge it is heading for. */
-  @keyframes tray-flyout-in-right {
-    from {
-      opacity: 0;
-      transform: translateX(-6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
   }
 
   /* Header: identity and version, centered, opens About. The update notice
@@ -1038,7 +1060,7 @@
     }
 
     .tray-menu-submenu {
-      animation: none;
+      transition: none;
     }
   }
 

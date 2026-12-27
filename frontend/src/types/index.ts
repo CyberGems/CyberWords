@@ -101,7 +101,11 @@ export interface TrayMenuState {
   show_suite_recommendations: boolean;
 }
 
-export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';
+/** Where the tray placement puts the reserved flyout slot around the card. */
+export interface TrayMenuPlacement {
+  opensRight: boolean;
+  verticalAlign: 'bottom' | 'top';
+}
 
 /** Registration result of one global shortcut; see `src-tauri/src/shortcuts.rs`. */
 export type ShortcutState = 'ok' | 'empty' | 'invalid' | 'reserved' | 'duplicate' | 'taken';
@@ -116,3 +120,5 @@ export interface SaveSettingsResult {
   settings: Settings;
   shortcuts: ShortcutReport;
 }
+
+export type ThemeId = 'cyberwords' | 'gray' | 'light' | 'system';

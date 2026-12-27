@@ -68,6 +68,12 @@ pub struct AppState {
     /// the primary monitor, so hovering a submenu on a secondary screen moved
     /// the whole card. The placement is a pure function of this point.
     pub tray_menu_anchor: parking_lot::Mutex<Option<(i32, i32)>>,
+    /// Last measured tray canvas and card, kept across openings so the fixed
+    /// reserved canvas is placed correctly before the page reports again.
+    pub tray_menu_sizes: parking_lot::Mutex<Option<(f64, f64, f64, f64)>>,
+    /// True while an open request waits for the page's measured geometry before
+    /// the window is revealed, so the first frame shown is already final.
+    pub tray_menu_pending_show: AtomicBool,
     /// Last registration result for the two global shortcuts, read by Settings
     /// so a refused or invalid chord can be explained instead of silent.
     pub shortcut_report: parking_lot::Mutex<shortcuts::ShortcutReport>,
@@ -436,9 +442,18 @@ async fn hide_panel(app: AppHandle, state: tauri::State<'_, AppState>) -> Result
     // Hiding the panel for any reason ends the tray menu view too, or the
     // next normal lookup would inherit a stale "menu is open" flag and stop
     // hiding on blur.
-    *state.tray_menu_open.lock() = false;
+    let was_open = {
+        let mut open = state.tray_menu_open.lock();
+        let was = *open;
+        *open = false;
+        was
+    };
+    state.tray_menu_pending_show.store(false, Ordering::SeqCst);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         conceal_panel(&window);
+    }
+    if was_open {
+        let _ = app.emit("tray-menu-hide", ());
     }
     Ok(())
 }
@@ -515,10 +530,12 @@ async fn close_tray_menu(
     hide: bool,
 ) -> Result<()> {
     *state.tray_menu_open.lock() = false;
+    state.tray_menu_pending_show.store(false, Ordering::SeqCst);
     if hide {
         if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
             conceal_panel(&window);
         }
+        let _ = app.emit("tray-menu-hide", ());
     }
     Ok(())
 }
@@ -548,17 +565,23 @@ async fn place_panel_tray_corner(
     height: f64,
     card_width: f64,
     card_height: f64,
-) -> Result<bool> {
+) -> Result<TrayMenuPlacement> {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
-        return Ok(false);
+        return Ok(TrayMenuPlacement {
+            opens_right: false,
+            vertical_align: "bottom",
+        });
     };
-    Ok(position_panel_tray_corner(
-        &window,
-        width,
-        height,
-        card_width,
-        card_height,
-    ))
+    let placement = position_panel_tray_corner(&window, width, height, card_width, card_height);
+    if let Some(state) = app.try_state::<AppState>() {
+        *state.tray_menu_sizes.lock() = Some((width, height, card_width, card_height));
+        let pending = state.tray_menu_pending_show.swap(false, Ordering::SeqCst);
+        if pending && *state.tray_menu_open.lock() {
+            reveal_panel(&window);
+            let _ = window.set_focus();
+        }
+    }
+    Ok(placement)
 }
 
 #[tauri::command]
@@ -724,23 +747,40 @@ fn apply_panel_window_rect(window: &WebviewWindow, x: i32, y: i32, width_px: u32
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
-/// Places the menu against the tray and reports which side its flyouts open on.
+/// Reserved side-by-side flyout slot plus the gap, in logical pixels. Matches
+/// TRAY_FLYOUT_EXTRA_WIDTH in TrayMenuView.tsx and the sibling tray constants.
+const TRAY_MENU_FLYOUT_EXTRA_WIDTH: f64 = 364.0;
+/// Card width and the estimates used until the page has measured itself.
+const TRAY_MENU_CARD_WIDTH: f64 = 252.0;
+const TRAY_MENU_CARD_EST_HEIGHT: f64 = 430.0;
+const TRAY_MENU_CANVAS_EST_HEIGHT: f64 = 640.0;
+/// Transparent padding around the card on every side; matches TRAY_FRAME / 2.
+const TRAY_MENU_SHADOW_PAD: f64 = 12.0;
+
+/// Where the placement seats the reserved flyout slot around the card.
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TrayMenuPlacement {
+    opens_right: bool,
+    vertical_align: &'static str,
+}
+
+/// Places the menu against the tray and reports where its flyouts sit.
 ///
-/// The card is placed first and the window is then put around it, so the card
-/// keeps the same screen position whether or not a flyout is open. Ordering it
-/// the other way — sizing the window to the content and clamping the result —
-/// moved the card every time the content grew, which is the flicker the suite
-/// trays do not have. The side comes from the space that is really left on each
-/// flank of the card, not from which edge the bar occupies, so a card parked
-/// against the right of the screen gets its submenu to the left and one beside
-/// a left-docked bar gets it to the right.
+/// The canvas always reserves the side-by-side flyout slot, so the window has
+/// a fixed size for a given language/state and hovering a submenu trigger only
+/// toggles CSS inside it: no resize, no move, and no hover loop. The card is
+/// placed first and the window is then put around it, so the seat stays put
+/// whether or not a flyout is open and whichever edge the slot opens on. The
+/// side comes from the space that is really left on each flank of the card, not
+/// from which edge the bar occupies.
 fn position_panel_tray_corner(
     window: &WebviewWindow,
     canvas_w: f64,
     canvas_h: f64,
     card_w: f64,
     card_h: f64,
-) -> bool {
+) -> TrayMenuPlacement {
     let app = window.app_handle();
     let anchor = app
         .try_state::<AppState>()
@@ -765,31 +805,18 @@ fn position_panel_tray_corner(
         None => (0.0, 0.0, 1920.0, 1080.0, 1.0),
     };
 
-    // The window carries this much transparent padding on every side, so the
-    // flyout's share is what the canvas has left once the card and the padding
-    // are taken out. Reading the canvas as card-plus-flyout would put the card
-    // two paddings off where it belongs each time a flyout opened.
-    const PAD: f64 = 12.0;
-    let frame = PAD * scale;
+    let frame = TRAY_MENU_SHADOW_PAD * scale;
     let gap = 4.0 * scale;
     let card_w_px = card_w * scale;
     let card_h_px = card_h * scale;
-    // The canvas is rounded the way it reaches the shell, and the flyout's share
-    // comes off that rounded figure. Deriving it from an unrounded product left
-    // the seat a fraction of a pixel off, which is the same class of error as
-    // moving the card at all.
-    let canvas_w_px = (canvas_w * scale).round().max(1.0);
-    /* The floor is the card plus the padding on both ends. The open call passes a
-    guessed height before the page has measured anything, and a canvas shorter
-    than that would seat the card's bottom below the window's; the shortfall
-    becomes transparent padding above the card, and the next measurement
-    shrinks it back. Without the floor the bottom-pinned seat below would push
-    the card down out of the clamp on the very first frame. */
+    // The canvas is rounded the way it reaches the shell, and the reserved
+    // flyout slot is what is left once the card and both paddings are taken out.
+    let canvas_w_px = (canvas_w * scale).round().max(card_w_px + 2.0 * frame);
     let canvas_h_px = (canvas_h * scale)
         .round()
         .max(1.0)
         .max(card_h_px + 2.0 * frame);
-    let flyout_w_px = (canvas_w_px - 2.0 * frame - card_w_px).max(0.0);
+    let reserve_px = (canvas_w_px - 2.0 * frame - card_w_px).max(0.0);
 
     // No anchor to work from (a shell that never reports a rectangle): the card
     // goes to the bottom-right of the work area, the shape this menu had before
@@ -821,38 +848,45 @@ fn position_panel_tray_corner(
 
     let space_left = card_x - min_x;
     let space_right = max_x - (card_x + card_w_px);
-    // One side has room and the other does not: take the one that does. With
-    // room on both, or on neither, the wider flank wins, which is the same tie
-    // the sibling trays break. No flyout at all (the card alone) keeps the
-    // default of opening left.
+    // One side holds the whole reserved slot and the other does not: take the
+    // one that does. When neither holds it, open toward the screen center from
+    // the half the tray icon sits in, the same tie the sibling trays break.
     let opens_right =
-        if flyout_w_px <= 0.0 || (space_left >= flyout_w_px && space_right < flyout_w_px) {
+        if reserve_px <= 0.0 || (space_left >= reserve_px && space_right < reserve_px) {
             false
-        } else if space_right >= flyout_w_px && space_left < flyout_w_px {
+        } else if space_right >= reserve_px && space_left < reserve_px {
             true
         } else {
-            space_right > space_left
+            axf < (min_x + max_x) / 2.0
         };
 
-    // The card is the right-hand child when the flyout opens left, so the window
-    // starts one flyout earlier; otherwise it starts at the card.
+    // Align the taller reserved canvas from the half of the screen the tray
+    // icon sits in, so the flyout area extends toward the center instead of off
+    // the edge the card is parked against.
+    let vertical_align = if ayf < (min_y + max_y) / 2.0 {
+        "top"
+    } else {
+        "bottom"
+    };
+
+    // The card is on the right when the flyout opens left, so the window starts
+    // one reserved slot earlier; otherwise it starts at the card.
     let x = if opens_right {
         card_x - frame
     } else {
-        card_x - frame - flyout_w_px
+        card_x - frame - reserve_px
     };
-    /* The window is pinned to the card by its bottom edge, not its top. The
-    stage bottom-aligns its children, so the card's bottom is always the
-    content's bottom: a flyout taller than the card has to grow the content
-    upward and leave the card in the seat the clamp gave it. Pinning the top
-    instead pushed the card down by the height difference, part of it off the
-    bottom of the screen, which slid the trigger out from under the pointer.
-    The flyout folded, the content shrank back, the card rose, and the menu
-    oscillated until the cursor was withdrawn; no hover delay can fix that,
-    because the row under the pointer genuinely changes. With no flyout the
-    canvas is exactly the card plus the padding on both ends, and this
-    reduces to `card_y - frame`, the seat it had before. */
-    let y = card_y + card_h_px + frame - canvas_h_px;
+    // Bottom-aligned canvases are pinned to the card's bottom edge, so the
+    // transparent space a taller flyout needs grows upward and cannot push the
+    // card off the bottom of the screen. Top-aligned canvases mirror that.
+    // The canvas is never clamped against the work area: clamping would move
+    // the card off the seat the tray icon asked for, which is exactly the jump
+    // this placement exists to prevent.
+    let y = if vertical_align == "top" {
+        card_y - frame
+    } else {
+        card_y + card_h_px + frame - canvas_h_px
+    };
 
     apply_panel_window_rect(
         window,
@@ -861,7 +895,10 @@ fn position_panel_tray_corner(
         canvas_w_px as u32,
         canvas_h_px as u32,
     );
-    opens_right
+    TrayMenuPlacement {
+        opens_right,
+        vertical_align,
+    }
 }
 
 fn position_panel_center(window: &WebviewWindow, width: f64, height: f64) {
@@ -1129,11 +1166,23 @@ async fn mark_tray_pin_tip_seen(app: AppHandle, state: tauri::State<'_, AppState
 /// the tip as a standalone window with focus, without the dismissal checkbox.
 #[tauri::command]
 fn show_tray_pin_tip(app: AppHandle) {
-    if let Some(state) = app.try_state::<AppState>() {
-        *state.tray_menu_open.lock() = false;
-    }
+    let was_open = if let Some(state) = app.try_state::<AppState>() {
+        let was = {
+            let mut open = state.tray_menu_open.lock();
+            let was = *open;
+            *open = false;
+            was
+        };
+        state.tray_menu_pending_show.store(false, Ordering::SeqCst);
+        was
+    } else {
+        false
+    };
     if let Some(panel) = app.get_webview_window(MAIN_WINDOW) {
         conceal_panel(&panel);
+    }
+    if was_open {
+        let _ = app.emit("tray-menu-hide", ());
     }
     show_tray_pin_tip_window(&app, false);
 }
@@ -1255,21 +1304,51 @@ pub(crate) fn notify_tray_menu(app: &AppHandle) {
 }
 
 pub(crate) fn open_tray_menu_window(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(state) = app.try_state::<AppState>() {
+    let fallback_sizes = (
+        TRAY_MENU_CARD_WIDTH + TRAY_MENU_FLYOUT_EXTRA_WIDTH + 2.0 * TRAY_MENU_SHADOW_PAD,
+        TRAY_MENU_CANVAS_EST_HEIGHT,
+        TRAY_MENU_CARD_WIDTH,
+        TRAY_MENU_CARD_EST_HEIGHT,
+    );
+    let sizes = if let Some(state) = app.try_state::<AppState>() {
         *state.tray_menu_open.lock() = true;
         *state.tray_menu_opened_at.lock() = Some(std::time::Instant::now());
         // Read the rectangle once, here, while the click that opened the menu is
         // the freshest thing in the shell. Every later pass reuses this point.
         *state.tray_menu_anchor.lock() = read_tray_anchor(app);
-    }
+        (*state.tray_menu_sizes.lock()).unwrap_or(fallback_sizes)
+    } else {
+        fallback_sizes
+    };
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return Err(tauri::Error::WindowNotFound);
     };
     suppress_window_transitions(&window);
-    let _ = position_panel_tray_corner(&window, 276.0, 430.0, 276.0, 430.0);
-    reveal_panel(&window);
-    let _ = window.set_focus();
+    let (canvas_w, canvas_h, card_w, card_h) = sizes;
+    let _ = position_panel_tray_corner(&window, canvas_w, canvas_h, card_w, card_h);
+    if let Some(state) = app.try_state::<AppState>() {
+        state.tray_menu_pending_show.store(true, Ordering::SeqCst);
+    }
     let _ = window.emit("panel-mode", "tray-menu");
+    let _ = window.emit("tray-menu-open", ());
+    // The page reports its measured canvas within a frame and the placement
+    // command reveals the window then, so the first frame shown has the final
+    // geometry. Reveal anyway if that report never arrives, so a broken
+    // measurement cannot leave the menu invisible.
+    let fallback_app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        if let Some(state) = fallback_app.try_state::<AppState>() {
+            let open = *state.tray_menu_open.lock();
+            let pending = state.tray_menu_pending_show.swap(false, Ordering::SeqCst);
+            if open && pending {
+                if let Some(window) = fallback_app.get_webview_window(MAIN_WINDOW) {
+                    reveal_panel(&window);
+                    let _ = window.set_focus();
+                }
+            }
+        }
+    });
     Ok(())
 }
 
@@ -1463,10 +1542,12 @@ pub fn run_app() {
                 pending_capture: parking_lot::Mutex::new(None),
                 pending_onboarding: parking_lot::Mutex::new(!settings.onboarding_done),
                 pinned: parking_lot::Mutex::new(pinned_by_default),
-            tray_menu_open: parking_lot::Mutex::new(false),
-            tray_menu_opened_at: parking_lot::Mutex::new(None),
-            tray_menu_anchor: parking_lot::Mutex::new(None),
-            shortcut_report: parking_lot::Mutex::new(shortcuts::ShortcutReport::default()),
+                tray_menu_open: parking_lot::Mutex::new(false),
+                tray_menu_opened_at: parking_lot::Mutex::new(None),
+                tray_menu_anchor: parking_lot::Mutex::new(None),
+                tray_menu_sizes: parking_lot::Mutex::new(None),
+                tray_menu_pending_show: AtomicBool::new(false),
+                shortcut_report: parking_lot::Mutex::new(shortcuts::ShortcutReport::default()),
             });
 
             // Tauri creates the configured windows before this hook runs, so a
@@ -1525,7 +1606,9 @@ pub fn run_app() {
                                     conceal_panel(&panel);
                                     if let Some(state) = app.try_state::<AppState>() {
                                         *state.tray_menu_open.lock() = false;
+                                        state.tray_menu_pending_show.store(false, Ordering::SeqCst);
                                     }
+                                    let _ = app.emit("tray-menu-hide", ());
                                 }
                                 return;
                             }

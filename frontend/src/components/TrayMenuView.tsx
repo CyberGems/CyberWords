@@ -32,7 +32,7 @@ import {
   X,
 } from 'lucide-react';
 
-import type { TrayMenuState } from '../types';
+import type { TrayMenuPlacement, TrayMenuState } from '../types';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
 import { SUITE_APPS } from '../data/suiteApps';
 import { TITLEBAR_HOTKEYS } from '../lib/hotkeys';
@@ -55,22 +55,24 @@ interface TrayMenuViewProps {
   /** Copies the shared diagnostic report and hides the menu. */
   onCopyDiagnostics: () => Promise<void>;
   onClose: () => void;
-  /** Reports the rendered stage size so the window wraps the card and any
-    open flyout exactly, and answers with the side the flyouts must open on. */
+  /** Reports the rendered canvas and card so the window wraps the reserved
+    flyout slot around the card exactly, and answers with the side and vertical
+    seat its flyouts must use. */
   /**
-   * Reports what the menu measures, and receives the side its flyouts open on.
+   * Reports what the menu measures, and receives where the flyouts sit.
    *
-   * The canvas is the whole content, card and any open flyout; the card is sent
-   * apart from it because the placement puts the card on screen first and builds
-   * the window around it, so growing the window for a flyout cannot move the
-   * card. The promise resolves to `true` when the flyouts open rightward.
+   * The canvas always includes the fixed flyout slot beside the card; the card
+   * is sent apart from it because the placement puts the card on screen first
+   * and builds the window around it, so growing the window for a taller flyout
+   * or a new language cannot move the card. Opening a flyout never calls this.
+   * The promise resolves with the side and vertical alignment for the stage.
    */
   onResize?: (size: {
     width: number;
     height: number;
     cardWidth: number;
     cardHeight: number;
-  }) => Promise<boolean> | void;
+  }) => Promise<TrayMenuPlacement> | void;
 }
 
 /**
@@ -82,10 +84,13 @@ interface TrayMenuViewProps {
  * surface, theme tokens, positioning helper and command set. That leaves one
  * window to hide and one set of strings to translate.
  *
- * What it borrows from the sibling tray menus is the look, not the architecture:
- * a glass card on a transparent stage, with Help and Suite opening as flyouts
- * beside it. The resize report carries the canvas and the card separately, so
- * the window grows around the card when a flyout opens instead of pushing it.
+ * What it borrows from the sibling tray menus is the look and their geometry:
+ * a glass card on a transparent stage with Help and Suite sitting in a fixed
+ * flyout slot beside it. The slot is part of the canvas from the first frame,
+ * so hovering a submenu trigger only toggles CSS inside a window that already
+ * has room for the flyout; the window is never resized or moved on hover.
+ * Resizing on hover is what made the card jump under the pointer and the
+ * flyout open and close in a loop.
  *
  * Every row is a real command: nothing here is decorative. The two rows that
  * show state (pin, update) report it in their description or their mark, so a
@@ -94,19 +99,19 @@ interface TrayMenuViewProps {
 const DONATE_HEART = '#F43F5E';
 
 /** Transparent frame around the card, counted twice: the window is this much
-  bigger than the stage so the shadow and the rounded corners have room. */
+  bigger than the content so the shadow and the rounded corners have room. It
+  matches PAD in src-tauri/src/lib.rs. */
 const TRAY_FRAME = 24;
+/** Reserved side-by-side flyout slot plus the gap, matching the suite tray
+  constant (360px slot + 4px gap) and TRAY_MENU_FLYOUT_EXTRA_WIDTH in Rust. */
+const TRAY_FLYOUT_EXTRA_WIDTH = 364;
 /** Hover dwell before a flyout opens or folds, as in the sibling trays. Moving
-  straight across the rows must not churn the window open and shut, and the
+  straight across the rows must not churn the flyout open and shut, and the
   shorter reopen delay is what lets a pointer travel from a row to its own
   flyout without the menu collapsing underneath it. */
 const FLYOUT_OPEN_DELAY_MS = 120;
 const FLYOUT_SWAP_DELAY_MS = 60;
 const FLYOUT_CLOSE_DELAY_MS = 220;
-const TRAY_MIN_WIDTH = 276;
-/* Wide enough that the longest localized Help label still grows the flyout
-   instead of being clipped by the clamp: no Help row may be trimmed. */
-const TRAY_MAX_WIDTH = 720;
 const TRAY_MIN_HEIGHT = 260;
 const TRAY_MAX_HEIGHT = 760;
 
@@ -130,14 +135,21 @@ export function TrayMenuView({
   // One open flyout at a time, so Help and Suite cannot stack.
   const [flyout, setFlyout] = useState<FlyoutId | null>(null);
   const [state, setState] = useState<TrayMenuState | null>(null);
-  /* Which way the flyouts open, reported by the placement, which takes whichever
-     flank has room. It drives the stage layout only: the chevron always points
-     right, the way every Windows menu marks a row that has a submenu. */
-  const [opensRight, setOpensRight] = useState(false);
+  /* Where the placement put the reserved slot around the card. It only drives
+     which way the stage reads and which edge it aligns to; the chevron always
+     points right, the way every Windows menu marks a row that has a submenu. */
+  const [placement, setPlacement] = useState<TrayMenuPlacement>({
+    opensRight: false,
+    verticalAlign: 'bottom',
+  });
   const windowRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const lastSizeRef = useRef({ width: 0, height: 0 });
+  const helpFlyoutRef = useRef<HTMLDivElement>(null);
+  const suiteFlyoutRef = useRef<HTMLDivElement>(null);
+  const lastSizeRef = useRef({ width: 0, height: 0, cardWidth: 0, cardHeight: 0 });
+  const measureRef = useRef<(force?: boolean) => void>(() => {});
+  const reportSeqRef = useRef(0);
   /* The hover timers, kept in a ref so a row that is entered and left inside
      one frame cancels its own pending open instead of racing it. */
   const flyoutRef = useRef<FlyoutId | null>(null);
@@ -216,13 +228,17 @@ export function TrayMenuView({
     };
   }, [loadState]);
 
-  // Escape and a click on the stage's own padding both dismiss the menu. The
-  // click that lands outside the window is handled by the focus rule in Rust,
-  // because a webview never sees a pointer event outside its own surface.
+  // Escape and a click on the transparent canvas around the card both dismiss
+  // the menu, the same rule the sibling trays use: the reserved slot is part of
+  // the window now, so a click on its empty area has to close the menu instead
+  // of being swallowed by the stage. The click that lands outside the window is
+  // handled by the focus rule in Rust, because a webview never sees a pointer
+  // event outside its own surface.
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
-      const root = windowRef.current;
-      if (root && !root.contains(event.target as Node)) onClose();
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('.tray-card, .tray-menu-submenu[data-open="true"]')) return;
+      onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -244,65 +260,90 @@ export function TrayMenuView({
     };
   }, [onClose, flyout]);
 
-  // Two measurements go to the placement: the canvas the window has to wrap and
-  // the card inside it. The card is what gets put on screen, and the window is
-  // then built around it, so opening a flyout grows the window without moving
-  // the card. Reporting only the union left the placement clamping a window
-  // that had grown, which slid the card sideways on every hover.
+  // The window wraps a fixed canvas: the card plus a reserved flyout slot that
+  // is always present, so opening a flyout only swaps CSS visibility inside a
+  // window that never changes size or position. The card's own height and both
+  // flyouts' heights are measured while they are rendered (hidden ones still
+  // take layout), and the canvas takes the tallest so a taller flyout grows the
+  // transparent canvas once, never on hover. The card is reported apart from
+  // the canvas so the placement can seat it first and build the window around
+  // it, whatever the language or update row does to its height.
   useEffect(() => {
-    const node = stageRef.current;
     const card = cardRef.current;
-    if (!node || !card || !onResize) return;
+    if (!card || !onResize) return;
     let cancelled = false;
 
-    const measure = () => {
-      const boxes = Array.from(node.children)
-        .map((child) => child.getBoundingClientRect())
-        .filter((rect) => rect.width > 0 && rect.height > 0);
-      if (boxes.length === 0) return;
-      const left = Math.min(...boxes.map((rect) => rect.left));
-      const right = Math.max(...boxes.map((rect) => rect.right));
-      const top = Math.min(...boxes.map((rect) => rect.top));
-      const bottom = Math.max(...boxes.map((rect) => rect.bottom));
+    const measure = (force = false) => {
       const cardRect = card.getBoundingClientRect();
+      if (cardRect.width <= 0 || cardRect.height <= 0) return;
+      const heightOf = (element: HTMLElement | null) => {
+        if (!element) return 0;
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 ? Math.ceil(rect.height) : 0;
+      };
+      const cardHeight = Math.ceil(cardRect.height);
+      const cardWidth = Math.round(cardRect.width);
+      const contentHeight = Math.max(
+        cardHeight,
+        heightOf(helpFlyoutRef.current),
+        heightOf(suiteFlyoutRef.current)
+      );
       const next = {
-        width: clamp(Math.ceil(right - left) + TRAY_FRAME, TRAY_MIN_WIDTH, TRAY_MAX_WIDTH),
-        height: clamp(Math.ceil(bottom - top) + TRAY_FRAME, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
-        /* The card's own visible box, reported apart from the canvas so the
-           placement can put the card on screen and then build the window around
-           it. Neither figure carries the frame: the window adds the 12px of
-           padding on each side itself, so a card handed over as height+24 would
-           be seated 12px high and would reserve 24px it does not use at the
-           bottom of the work area.
-
-           Width is rounded rather than ceiled, and not clamped. The stylesheet
-           fixes the card at 252px with `flex: 0 0 252px`, so it cannot be
-           anything else and reading it here keeps the number owned by one file
-           instead of two; a ceil would turn a fractional 252.0000001 into a card
-           displaced by a pixel, and clamping to TRAY_MIN_WIDTH would displace it
-           by 24. Height is read for the same reason it is measured everywhere
-           else: the card is content-sized, so only the DOM knows it. */
-        cardWidth: Math.round(cardRect.width),
-        cardHeight: clamp(Math.ceil(cardRect.height), TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
+        width: cardWidth + TRAY_FLYOUT_EXTRA_WIDTH + TRAY_FRAME,
+        height: clamp(contentHeight + TRAY_FRAME, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
+        cardWidth,
+        cardHeight: clamp(cardHeight, TRAY_MIN_HEIGHT, TRAY_MAX_HEIGHT),
       };
       const prev = lastSizeRef.current;
-      if (next.width === prev.width && next.height === prev.height) return;
-      lastSizeRef.current = { width: next.width, height: next.height };
-      void Promise.resolve(onResize(next)).then((opens) => {
-        if (!cancelled && typeof opens === 'boolean') setOpensRight(opens);
+      if (
+        !force &&
+        next.width === prev.width &&
+        next.height === prev.height &&
+        next.cardWidth === prev.cardWidth &&
+        next.cardHeight === prev.cardHeight
+      ) {
+        return;
+      }
+      lastSizeRef.current = {
+        width: next.width,
+        height: next.height,
+        cardWidth: next.cardWidth,
+        cardHeight: next.cardHeight,
+      };
+      const seq = ++reportSeqRef.current;
+      void Promise.resolve(onResize(next)).then((result) => {
+        if (!cancelled && seq === reportSeqRef.current && result) setPlacement(result);
       });
     };
 
-    const raf = window.requestAnimationFrame(measure);
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    for (const child of Array.from(node.children)) observer.observe(child);
+    measureRef.current = measure;
+    const raf = window.requestAnimationFrame(() => measure());
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(card);
+    if (helpFlyoutRef.current) observer.observe(helpFlyoutRef.current);
+    if (suiteFlyoutRef.current) observer.observe(suiteFlyoutRef.current);
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(raf);
       observer.disconnect();
     };
-  }, [onResize, state, flyout]);
+  }, [onResize, state]);
+
+  // The tray menu can be dismissed by losing focus while this view stays
+  // mounted, and the next open asks for a fresh report even if the measured
+  // size did not change: the placement defers showing the window until that
+  // report arrives, so opening again never flashes the previous geometry.
+  // A fresh report also resets the flyout: nothing can be open before the
+  // menu is shown.
+  useEffect(() => {
+    const unlisten = listen('tray-menu-open', () => {
+      setFlyout(null);
+      window.requestAnimationFrame(() => measureRef.current(true));
+    });
+    return () => {
+      void unlisten.then((off) => off());
+    };
+  }, []);
 
   const toggleFlyout = (id: FlyoutId) => {
     cancelFlyoutTimers();
@@ -341,15 +382,31 @@ export function TrayMenuView({
     <div ref={windowRef} className="tray-stage-window select-none">
       <div
         ref={stageRef}
-        className={clsx('tray-stage', opensRight && 'is-right')}
+        className={clsx(
+          'tray-stage',
+          placement.opensRight ? 'is-right' : 'is-left',
+          placement.verticalAlign === 'top' && 'is-top'
+        )}
         /* The flyout is not inside the card body, so the pointer crosses bare
            stage to reach it. Holding the close timer while over either keeps it
            open for the trip, the way the sibling trays do. */
         onMouseEnter={cancelFlyoutTimers}
         onMouseLeave={scheduleFlyoutClose}
       >
-        {flyout === 'help' && (
-          <div className="tray-menu-submenu" role="menu" aria-label={t('help.title')}>
+        {/* The reserved slot is always mounted and always part of the window
+            canvas; only data-open toggles which flyout is visible. Keeping both
+            flyouts in layout also lets the measurement reserve room for the
+            tallest one before the menu is ever shown. */}
+        <div className="tray-flyout-slot">
+          <div
+            ref={helpFlyoutRef}
+            className="tray-menu-submenu"
+            role="menu"
+            aria-label={t('help.title')}
+            aria-hidden={flyout !== 'help'}
+            data-open={flyout === 'help' ? 'true' : 'false'}
+            onMouseEnter={cancelFlyoutTimers}
+          >
             <div className="tray-flyout-header">
               <HelpCircle size={13} className="tray-flyout-header-icon" aria-hidden="true" />
               <span className="tray-sub-title">{t('help.title')}</span>
@@ -464,56 +521,60 @@ export function TrayMenuView({
               }}
             />
           </div>
-        )}
 
-        {flyout === 'suite' && state?.show_suite_recommendations !== false && (
-          <div
-            className="tray-menu-submenu tray-menu-submenu-suite"
-            role="menu"
-            aria-label={t('trayMenu.suite.title')}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setFlyout(null);
-                void invoke('open_about_link', { target: 'website' }).catch(() => {});
-              }}
+          {state?.show_suite_recommendations !== false && (
+            <div
+              ref={suiteFlyoutRef}
+              className="tray-menu-submenu tray-menu-submenu-suite"
+              role="menu"
               aria-label={t('trayMenu.suite.title')}
-              className="tray-menu-row tray-menu-row-brand"
+              aria-hidden={flyout !== 'suite'}
+              data-open={flyout === 'suite' ? 'true' : 'false'}
+              onMouseEnter={cancelFlyoutTimers}
             >
-              <span className="tray-menu-row-icon">
-                <img
-                  src="/cybergems-logo.png"
-                  alt=""
-                  className="tray-brand-mark"
-                  draggable={false}
+              <button
+                type="button"
+                onClick={() => {
+                  setFlyout(null);
+                  void invoke('open_about_link', { target: 'website' }).catch(() => {});
+                }}
+                aria-label={t('trayMenu.suite.title')}
+                className="tray-menu-row tray-menu-row-brand"
+              >
+                <span className="tray-menu-row-icon">
+                  <img
+                    src="/cybergems-logo.png"
+                    alt=""
+                    className="tray-brand-mark"
+                    draggable={false}
+                  />
+                </span>
+                <span className="tray-sub-title">CyberGems</span>
+              </button>
+              <div className="divider" />
+              {SUITE_APPS.map((app) => (
+                <MenuRow
+                  key={app.slug}
+                  className="tray-suite-item"
+                  icon={<SuiteAppIcon src={app.icon} />}
+                  label={app.name}
+                  description={t(`suiteAppShort.${app.slug}`)}
+                  onClick={() => openSuiteLink(`app:${app.slug}`)}
                 />
-              </span>
-              <span className="tray-sub-title">CyberGems</span>
-            </button>
-            <div className="divider" />
-            {SUITE_APPS.map((app) => (
+              ))}
+              <div className="divider" />
               <MenuRow
-                key={app.slug}
-                className="tray-suite-item"
-                icon={<SuiteAppIcon src={app.icon} />}
-                label={app.name}
-                description={t(`suiteAppShort.${app.slug}`)}
-                onClick={() => openSuiteLink(`app:${app.slug}`)}
+                className="tray-suite-all"
+                icon={<ArrowRight size={13} />}
+                label={t('trayMenu.suite.viewAll')}
+                onClick={() => {
+                  setFlyout(null);
+                  void invoke('open_about_link', { target: 'apps' }).catch(() => {});
+                }}
               />
-            ))}
-            <div className="divider" />
-            <MenuRow
-              className="tray-suite-all"
-              icon={<ArrowRight size={13} />}
-              label={t('trayMenu.suite.viewAll')}
-              onClick={() => {
-                setFlyout(null);
-                void invoke('open_about_link', { target: 'apps' }).catch(() => {});
-              }}
-            />
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
         <div ref={cardRef} className="tray-card" role="menu" aria-label={t('trayMenu.title')}>
           {/* Header: identity and version; opens About, like the suite trays.
