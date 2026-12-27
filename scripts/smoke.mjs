@@ -1939,6 +1939,15 @@ check('live provider tests run on a schedule and by manual dispatch', () => {
     ),
     'live provider workflow no longer runs the ignored providers_live suite',
   );
+  // tauri::generate_context!() requires ../dist to exist while the crate
+  // compiles, even though these tests never touch the interface.
+  assert(
+    workflow.includes('run: npm ci') &&
+      workflow.includes('run: npm run build') &&
+      workflow.indexOf('run: npm run build') <
+        workflow.indexOf('cargo test --manifest-path src-tauri/Cargo.toml'),
+    'live provider workflow must build the frontend before compiling the crate',
+  );
 });
 
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
