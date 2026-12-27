@@ -149,3 +149,6 @@ jobs:
 
       - name: Run the desktop end-to-end test
         run: npm run test:e2e:desktop
+
+      - name: Run the keyboard end-to-end test
+        run: npm run test:keyboard
