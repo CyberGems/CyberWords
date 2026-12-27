@@ -1,0 +1,36 @@
+name: Live provider checks
+
+on:
+  schedule:
+    # Daily early warning for upstream API or HTML changes. These tests call
+    # real services, so they stay out of push and pull_request runs where
+    # network flakiness would block ordinary changes.
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-provider-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-providers:
+    name: Live provider tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Run live provider tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --test providers_live -- --ignored
