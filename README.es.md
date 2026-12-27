@@ -225,7 +225,7 @@ La compilación de versión firma los artefactos del actualizador, así que nece
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Pruebas unitarias de Rust |
 | `cargo test --manifest-path src-tauri/Cargo.toml --test providers_live -- --ignored` | Comprobación de proveedores en vivo |
 
-Las pruebas de proveedores en vivo consultan servicios reales y están ignoradas por defecto para que la suite normal quede offline y rápida.
+Las pruebas de proveedores en vivo consultan servicios reales y están ignoradas por defecto para que la suite normal quede offline y rápida. Un workflow diario de GitHub Actions las ejecuta de forma programada y también se puede lanzar a mano, para detectar cambios de los proveedores sin bloquear el CI habitual.
 
 ### Inspeccionar una compilación de desarrollo
 

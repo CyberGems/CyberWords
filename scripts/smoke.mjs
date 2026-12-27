@@ -1915,6 +1915,32 @@ check('releases land as drafts and the updater manifest waits for the published 
   );
 });
 
+// Live provider tests call external services. They need a scheduled and manual
+// run to catch upstream changes, but must stay out of push and pull_request
+// checks where transient network failures would block unrelated changes.
+check('live provider tests run on a schedule and by manual dispatch', () => {
+  const workflow = fs.readFileSync(
+    path.join(root, '.github/workflows/live-providers.yml'),
+    'utf8',
+  );
+  assert(/^\s{2}schedule:\s*$/m.test(workflow) && /\bcron:\s*['"]/.test(workflow), 'live provider workflow lost its schedule');
+  assert(/^\s{2}workflow_dispatch:\s*$/m.test(workflow), 'live provider workflow cannot be started manually');
+  assert(
+    !/^\s{2}(push|pull_request):\s*$/m.test(workflow),
+    'live provider workflow must not run on push or pull_request checks',
+  );
+  assert(
+    workflow.includes('runs-on: windows-latest'),
+    'live provider tests no longer run on the Windows runner the app targets',
+  );
+  assert(
+    /run:\s*cargo test --manifest-path src-tauri\/Cargo\.toml --locked --test providers_live -- --ignored/.test(
+      workflow,
+    ),
+    'live provider workflow no longer runs the ignored providers_live suite',
+  );
+});
+
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['scripts/check-tray-help.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });

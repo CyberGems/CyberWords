@@ -225,7 +225,7 @@ The release build signs the updater artifacts, so it needs the minisign key: set
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust unit tests |
 | `cargo test --manifest-path src-tauri/Cargo.toml --test providers_live -- --ignored` | Live provider checks |
 
-The live provider tests hit real services and are ignored by default so the normal suite stays offline and fast.
+The live provider tests hit real services and are ignored by default so the normal suite stays offline and fast. A daily GitHub Actions workflow runs them on a schedule and can also be started manually, so upstream changes surface without blocking regular CI.
 
 ### Inspecting a running dev build
 
