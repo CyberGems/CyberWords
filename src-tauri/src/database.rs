@@ -35,8 +35,10 @@ const CACHE_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 /// mask and replaced the English notice stored in an entry with a flag.
 /// Version 4 stops serving entries that stored an incomplete lookup or a
 /// provider failure notice from the previous cache policy. Version 5 replaces
-/// the string notices with structured provider notices.
-pub const CACHE_SCHEMA_VERSION: i64 = 5;
+/// the string notices with structured provider notices. Version 6 drops entries
+/// whose Wiktionary definitions still contained CSS or undecoded entities, and
+/// entries whose definition providers were routed by the pre-request guess.
+pub const CACHE_SCHEMA_VERSION: i64 = 6;
 
 /// Cache key for one lookup.
 ///

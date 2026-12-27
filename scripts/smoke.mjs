@@ -467,6 +467,39 @@ check('an automatic lookup asks the provider to detect the language', () => {
     providers.includes('sl=auto') || providers.includes('sl={}'),
     'the gtx URL stopped taking the source from the caller',
   );
+  // Definition providers follow the language Google reports, not the local
+  // guess that only feeds the cache key. Otherwise a Spanish query routed to
+  // English Wiktionary or the English-only Free Dictionary.
+  assert(
+    /let effective_lang = if entry\.source_lang\.trim\(\)\.is_empty\(\)[\s\S]{0,220}?let route = definition_route\(&effective_lang, word, settings\)/.test(
+      lookup,
+    ),
+    'definitions no longer route by the detected language returned by the translator',
+  );
+  assert(
+    lookup.indexOf('entry.source_lang = result.source_lang') <
+      lookup.indexOf('definition_route(&effective_lang, word, settings)'),
+    'definitions are routed before the translation can report the detected language',
+  );
+  assert(
+    !/guessed == "en" \|\| target == "en"/.test(lookup),
+    'a Spanish query into English still asks the English-only dictionary',
+  );
+  assert(
+    /dictionary: english/.test(lookup) &&
+      /datamuse: settings\.use_datamuse && single_word && english/.test(lookup),
+    'the definition route no longer restricts the English-only providers to English',
+  );
+  // Wiktionary returns HTML with inline CSS and entities; both must be cleaned
+  // before a definition reaches the card.
+  assert(
+    providers.includes('remove_html_blocks') &&
+      providers.includes('remove_html_tags') &&
+      providers.includes('decode_html_entities') &&
+      providers.includes('"style"') &&
+      providers.includes('"script"'),
+    'strip_html stopped removing style/script blocks or decoding entities',
+  );
 });
 
 // -- interface text stays out of Rust -----------------------------------

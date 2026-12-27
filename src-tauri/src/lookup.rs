@@ -51,6 +51,36 @@ where
     }
 }
 
+/// Providers selected for the language the query actually is.
+///
+/// The translation runs first and, when Google answers, its detected language
+/// replaces the local guess. Definitions must follow that detected language:
+/// asking the English-only Free Dictionary or Datamuse for a Spanish word, or
+/// querying English Wiktionary for it, returned either nothing or unrelated
+/// English entries.
+#[derive(Debug, PartialEq, Eq)]
+struct DefinitionRoute<'a> {
+    dictionary: bool,
+    wiktionary: bool,
+    datamuse: bool,
+    wiki_lang: &'a str,
+}
+
+fn definition_route<'a>(
+    source_lang: &'a str,
+    word: &str,
+    settings: &Settings,
+) -> DefinitionRoute<'a> {
+    let english = source_lang.eq_ignore_ascii_case("en");
+    let single_word = !word.contains(' ');
+    DefinitionRoute {
+        dictionary: english,
+        wiktionary: settings.use_wiktionary && single_word,
+        datamuse: settings.use_datamuse && single_word && english,
+        wiki_lang: source_lang,
+    }
+}
+
 impl LookupService {
     pub fn new(db: Arc<Database>) -> Self {
         Self { db }
@@ -190,23 +220,29 @@ impl LookupService {
             }
         }
 
-        let want_dictionary = guessed == "en" || target == "en";
-        let want_wiktionary = settings.use_wiktionary && !word.contains(' ');
-        let want_datamuse = settings.use_datamuse && !word.contains(' ') && guessed == "en";
-        let wiki_lang = if guessed == "en" { "en" } else { guessed.as_str() };
+        // Definitions route by the language Google actually detected, not by
+        // the pre-request guess that fed the cache key. A fallback translation
+        // or a disabled translator leaves the guess in place, which is the best
+        // information available in that case.
+        let effective_lang = if entry.source_lang.trim().is_empty() {
+            guessed.clone()
+        } else {
+            entry.source_lang.trim().to_string()
+        };
+        let route = definition_route(&effective_lang, word, settings);
 
         // Every enabled definition provider is asked at once. `join!` keeps the
         // results positional, so merging stays deterministic no matter which
         // host answers first. Each one runs on the shorter definition budget,
         // and a missed budget becomes a notice like any other failure.
         let (dictionary, wiktionary, synonyms, antonyms) = tokio::join!(
-            budgeted(want_dictionary, providers::free_dictionary(word)),
+            budgeted(route.dictionary, providers::free_dictionary(word)),
             budgeted(
-                want_wiktionary,
-                providers::wiktionary(word, wiki_lang),
+                route.wiktionary,
+                providers::wiktionary(word, route.wiki_lang),
             ),
-            budgeted(want_datamuse, providers::datamuse_synonyms(word)),
-            budgeted(want_datamuse, providers::datamuse_antonyms(word)),
+            budgeted(route.datamuse, providers::datamuse_synonyms(word)),
+            budgeted(route.datamuse, providers::datamuse_antonyms(word)),
         );
 
         // Definitions: the free dictionary covers English, Wiktionary the rest.
@@ -362,6 +398,37 @@ mod tests {
     #[test]
     fn single_word_defaults_to_english() {
         assert_eq!(detect_language("serendipity"), "en");
+    }
+
+    #[test]
+    fn definition_routing_follows_the_detected_language() {
+        let settings = Settings {
+            use_wiktionary: true,
+            use_datamuse: true,
+            ..Settings::default()
+        };
+
+        let spanish = definition_route("es", "casa", &settings);
+        assert!(
+            !spanish.dictionary,
+            "a Spanish word must not query the English-only dictionary"
+        );
+        assert!(spanish.wiktionary);
+        assert_eq!(spanish.wiki_lang, "es");
+        assert!(
+            !spanish.datamuse,
+            "a Spanish word must not query the English-only synonym API"
+        );
+
+        let english = definition_route("en", "brief", &settings);
+        assert!(english.dictionary);
+        assert!(english.wiktionary);
+        assert!(english.datamuse);
+        assert_eq!(english.wiki_lang, "en");
+
+        let phrase = definition_route("es", "buenos días", &settings);
+        assert!(!phrase.wiktionary);
+        assert!(!phrase.datamuse);
     }
 
     #[test]

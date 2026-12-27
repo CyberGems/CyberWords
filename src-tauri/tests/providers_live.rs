@@ -84,6 +84,13 @@ async fn wiktionary_strips_html_from_definitions() {
             "definition still contains HTML: {}",
             sense.definition
         );
+        assert!(
+            !sense.definition.contains("mw-parser-output")
+                && !sense.definition.contains("&quot;")
+                && !sense.definition.contains("&#39;"),
+            "definition still contains CSS or raw entities: {}",
+            sense.definition
+        );
     }
 }
 
