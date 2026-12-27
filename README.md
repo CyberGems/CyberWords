@@ -19,6 +19,7 @@
   <img src="https://img.shields.io/badge/License-GPL--3.0--only-334155?style=flat-square" alt="License: GPL-3.0-only" />
   <a href="https://github.com/CyberGems/CyberWords/wiki"><img src="https://img.shields.io/badge/Wiki-Documentation-334155?style=flat-square&logo=gitbook&logoColor=white" alt="Wiki" /></a>
   <a href="https://github.com/CyberGems/CyberWords/blob/master/CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-475569?style=flat-square" alt="Changelog" /></a>
+  <a href="https://github.com/CyberGems/CyberWords/actions/workflows/live-providers.yml"><img src="https://img.shields.io/github/actions/workflow/status/CyberGems/CyberWords/live-providers.yml?branch=master&style=flat-square&label=Live%20providers" alt="Live provider checks status" /></a>
 </p>
 
 ---
@@ -225,7 +226,7 @@ The release build signs the updater artifacts, so it needs the minisign key: set
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust unit tests |
 | `cargo test --manifest-path src-tauri/Cargo.toml --test providers_live -- --ignored` | Live provider checks |
 
-The live provider tests hit real services and are ignored by default so the normal suite stays offline and fast. A daily GitHub Actions workflow runs them on a schedule and can also be started manually, so upstream changes surface without blocking regular CI.
+The live provider tests hit real services and are ignored by default so the normal suite stays offline and fast. A [daily GitHub Actions workflow](https://github.com/CyberGems/CyberWords/actions/workflows/live-providers.yml) runs them on a schedule and can also be started manually, so upstream changes surface without blocking regular CI.
 
 ### Inspecting a running dev build
 
