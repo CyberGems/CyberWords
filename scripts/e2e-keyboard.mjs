@@ -5,7 +5,9 @@
 // (Space on the Light theme card, Enter through Next/Get started) with
 // onboarding_done proven in cyberwords.db, a search lookup run with Enter,
 // the Alt+H / Alt+B / Alt+S titlebar chords, layered Escape (settings back
-// to search; confirmation dialog cancels without leaving history), and the
+// to search; context menu; confirmation dialog cancels without leaving
+// history), shortcut validation refusing local-reserved and duplicate chords
+// and warning when another process already holds the chord, and the
 // clear-history confirmation accepted with Enter on its autofocused button.
 // Focus positioning is setup only; every asserted action is a key event.
 // The lookup may land on a loading or error state without network; the
@@ -20,7 +22,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
@@ -297,8 +299,30 @@ const KEY = {
   AltH: { key: 'h', code: 'KeyH', text: 'h', windowsVirtualKeyCode: 72, nativeVirtualKeyCode: 72, modifiers: 1 },
   AltS: { key: 's', code: 'KeyS', text: 's', windowsVirtualKeyCode: 83, nativeVirtualKeyCode: 83, modifiers: 1 },
   AltB: { key: 'b', code: 'KeyB', text: 'b', windowsVirtualKeyCode: 66, nativeVirtualKeyCode: 66, modifiers: 1 },
+  AltP: { key: 'p', code: 'KeyP', text: 'p', windowsVirtualKeyCode: 80, nativeVirtualKeyCode: 80, modifiers: 1 },
   ControlF: { key: 'f', code: 'KeyF', windowsVirtualKeyCode: 70, nativeVirtualKeyCode: 70, modifiers: 2 },
 };
+
+/** Candidate global chords the test can probe for real OS availability. */
+const HOTKEY_CANDIDATES = [
+  ['Ctrl+Alt+F6', 0x75, 'F6', 'F6', 117],
+  ['Ctrl+Alt+F7', 0x76, 'F7', 'F7', 118],
+  ['Ctrl+Alt+F8', 0x77, 'F8', 'F8', 119],
+  ['Ctrl+Alt+F9', 0x78, 'F9', 'F9', 120],
+  ['Ctrl+Alt+F10', 0x79, 'F10', 'F10', 121],
+  ['Ctrl+Alt+F11', 0x7a, 'F11', 'F11', 122],
+].map(([chord, vk, key, code, virtualKey]) => ({
+  chord,
+  mods: 0x0001 | 0x0002 | 0x4000,
+  vk,
+  keySpec: {
+    key,
+    code,
+    windowsVirtualKeyCode: virtualKey,
+    nativeVirtualKeyCode: virtualKey,
+    modifiers: 3,
+  },
+}));
 
 async function press(session, spec) {
   await session.send('Input.dispatchKeyEvent', { type: 'keyDown', ...spec });
@@ -335,6 +359,177 @@ const clickButton = (label) => `(() => {
   return document.activeElement === button;
 })()`;
 
+/** Reads one shortcut recorder's displayed chord and validation/status alert. */
+async function shortcutFieldState(session, unit) {
+  return session.evaluate(`(() => {
+    const container = document.querySelector('[data-settings-search-unit="${unit}"]');
+    const input = container?.querySelector('input[data-shortcut-recorder]');
+    if (!input) return null;
+    const alert = container.querySelector('[role="alert"]');
+    return { value: input.value, alert: alert?.textContent.trim() ?? null };
+  })()`);
+}
+
+async function waitForShortcutField(session, unit, predicate, description) {
+  const started = Date.now();
+  let last = null;
+  for (;;) {
+    last = await shortcutFieldState(session, unit).catch(() => null);
+    if (last && predicate(last)) return last;
+    if (Date.now() - started > 15000) {
+      throw new Error(`Timed out: ${description}; last state ${JSON.stringify(last)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
+async function focusShortcutRecorder(session, unit) {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const focused = await session
+      .evaluate(`(() => {
+        const input = document.querySelector('[data-settings-search-unit="${unit}"] input[data-shortcut-recorder]');
+        if (!input) return false;
+        input.focus();
+        return document.activeElement === input;
+      })()`)
+      .catch(() => false);
+    if (focused) return;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`setup focus never landed: ${unit} shortcut recorder`);
+}
+
+/** Picks three real free global chords so external apps cannot skew the run. */
+function pickFreeHotkeys(profile) {
+  const candidateLines = HOTKEY_CANDIDATES.map(
+    (candidate, index) =>
+      `  @{ id = ${index}; mods = ${candidate.mods}; vk = ${candidate.vk} }`,
+  ).join('\n');
+  const scriptPath = path.join(profile, 'probe-hotkeys.ps1');
+  fs.writeFileSync(
+    scriptPath,
+    String.raw`Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class CyberWordsHotkeyProbe {
+  [DllImport("user32.dll", SetLastError = true)]
+  public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+  [DllImport("user32.dll", SetLastError = true)]
+  public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+}
+"@
+$candidates = @(
+${candidateLines}
+)
+$free = @()
+foreach ($candidate in $candidates) {
+  $id = 100 + $candidate.id
+  if ([CyberWordsHotkeyProbe]::RegisterHotKey([IntPtr]::Zero, $id, [uint32]$candidate.mods, [uint32]$candidate.vk)) {
+    [CyberWordsHotkeyProbe]::UnregisterHotKey([IntPtr]::Zero, $id) | Out-Null
+    $free += $candidate.id
+  }
+}
+[Console]::Out.WriteLine("FREE=" + ($free -join ","))
+`,
+    'utf8',
+  );
+  const output = execFileSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+    { encoding: 'utf8', timeout: 20000, windowsHide: true },
+  );
+  const line = output
+    .split(/\r?\n/)
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith('FREE='));
+  assert(line, `the hotkey probe returned no result: ${output}`);
+  const indices = line
+    .slice('FREE='.length)
+    .split(',')
+    .filter(Boolean)
+    .map(Number);
+  assert(
+    indices.length >= 3,
+    `fewer than three candidate shortcuts are free on this machine: ${line}`,
+  );
+  return {
+    lookup: HOTKEY_CANDIDATES[indices[0]],
+    search: HOTKEY_CANDIDATES[indices[1]],
+    occupied: HOTKEY_CANDIDATES[indices[2]],
+  };
+}
+
+/**
+ * Locks a free chord into the OS hotkey table from another process so the app's
+ * RegisterHotKey call fails the way an occupied chord fails for a real user.
+ */
+async function startHotkeyHolder(profile, chord) {
+  const scriptPath = path.join(profile, `hold-${chord.chord.replace(/\+/g, '-')}.ps1`);
+  fs.writeFileSync(
+    scriptPath,
+    String.raw`Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class CyberWordsHotkeyHolder {
+  [DllImport("user32.dll", SetLastError = true)]
+  public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+  [DllImport("user32.dll", SetLastError = true)]
+  public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+}
+"@
+$modifiers = ${chord.mods}
+if (-not [CyberWordsHotkeyHolder]::RegisterHotKey([IntPtr]::Zero, 1, [uint32]$modifiers, [uint32]0x${chord.vk.toString(16)})) {
+  $code = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+  [Console]::Error.WriteLine("RegisterHotKey failed with Win32 error $code")
+  exit 1
+}
+[Console]::Out.WriteLine("READY")
+[Console]::Out.Flush()
+try {
+  while ($true) { Start-Sleep -Seconds 60 }
+} finally {
+  [CyberWordsHotkeyHolder]::UnregisterHotKey([IntPtr]::Zero, 1) | Out-Null
+}
+`,
+    'utf8',
+  );
+  const child = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+    { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+  );
+  const log = { out: '', err: '' };
+  child.stdout.on('data', (chunk) => {
+    log.out += chunk.toString();
+  });
+  child.stderr.on('data', (chunk) => {
+    log.err += chunk.toString();
+  });
+  child.exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)));
+  const holder = { child, log };
+  const started = Date.now();
+  for (;;) {
+    if (log.out.includes('READY')) return holder;
+    if (child.exitCode !== null) {
+      throw new Error(
+        `the external hotkey holder exited with code ${child.exitCode}\n${log.err || log.out}`,
+      );
+    }
+    if (Date.now() - started > 15000) {
+      child.kill();
+      await Promise.race([child.exited, new Promise((resolve) => setTimeout(resolve, 3000))]);
+      throw new Error(`Timed out waiting for the external hotkey holder\n${log.err || log.out}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+async function stopHotkeyHolder(holder) {
+  if (!holder || holder.child.exitCode !== null) return;
+  holder.child.kill();
+  await Promise.race([holder.child.exited, new Promise((resolve) => setTimeout(resolve, 3000))]);
+}
+
 async function keyboardWalkWizard(session) {
   await session.waitFor("document.body.innerText.includes('Welcome to CyberWords')");
   // Theme step: focus the Light card and activate it with Space.
@@ -358,10 +553,12 @@ async function main() {
 
   const port = await pickFreePort();
   const profile = createProfile();
+  const hotkeys = pickFreeHotkeys(profile);
   let app = null;
   let session = null;
   try {
-    // First launch: create the schema, pin English, keep onboarding pending.
+    // First launch: create the schema, pin English, keep onboarding pending,
+    // and seed shortcuts that are free on this machine.
     app = launchApp(profile, port);
     await waitForProfileDatabase(app, profile);
     session = await openPanel(port);
@@ -373,6 +570,8 @@ async function main() {
       onboarding_done: false,
       has_seen_tray_pin_tip: true,
       theme: 'cyberwords',
+      lookup_shortcut: hotkeys.lookup.chord,
+      search_shortcut: hotkeys.search.chord,
     };
     await session.evaluate(
       `window.__TAURI__.core.invoke('save_settings', { settings: ${JSON.stringify(seeded)} })`,
@@ -527,6 +726,90 @@ async function main() {
         'the clear button to restore the full settings view',
       );
 
+      // Shortcut validation: a reserved panel chord and a duplicate are refused
+      // locally without saving, while a chord held by another application is
+      // saved and reported as taken until the user picks a free combination.
+      await waitForShortcutField(
+        session,
+        'shortcuts.lookup',
+        (state) => state.value === hotkeys.lookup.chord && state.alert === null,
+        'the seeded lookup shortcut recorder',
+      );
+      await waitForShortcutField(
+        session,
+        'shortcuts.search',
+        (state) => state.value === hotkeys.search.chord && state.alert === null,
+        'the seeded search shortcut recorder',
+      );
+      await focusShortcutRecorder(session, 'shortcuts.lookup');
+      await press(session, KEY.AltP);
+      await waitForShortcutField(
+        session,
+        'shortcuts.lookup',
+        (state) =>
+          state.value === hotkeys.lookup.chord &&
+          state.alert === 'That key already controls a panel action. Choose another combination.',
+        'a reserved local chord to be refused with its message',
+      );
+      await press(session, hotkeys.search.keySpec);
+      await waitForShortcutField(
+        session,
+        'shortcuts.lookup',
+        (state) =>
+          state.value === hotkeys.lookup.chord &&
+          state.alert === 'This key is already assigned to the other shortcut.',
+        'a duplicate of the search shortcut to be refused with its message',
+      );
+      assert(
+        readSettings(profile)?.lookup_shortcut === hotkeys.lookup.chord,
+        'a refused chord must not be saved to the profile',
+      );
+      const hotkeyHolder = await startHotkeyHolder(profile, hotkeys.occupied);
+      try {
+        await focusShortcutRecorder(session, 'shortcuts.lookup');
+        await press(session, hotkeys.occupied.keySpec);
+        await waitForShortcutField(
+          session,
+          'shortcuts.lookup',
+          (state) =>
+            state.value === hotkeys.occupied.chord &&
+            state.alert === 'Another application already uses this shortcut.',
+          'an occupied shortcut to be reported as taken',
+        );
+        await waitFor(
+          () => readSettings(profile)?.lookup_shortcut === hotkeys.occupied.chord,
+          'the occupied shortcut to reach cyberwords.db',
+          15000,
+        );
+        const takenReport = await session.evaluate(
+          "window.__TAURI__.core.invoke('get_shortcut_report')",
+        );
+        assert(
+          takenReport?.lookup === 'taken' && takenReport?.search === 'ok',
+          `expected lookup taken and search ok, got ${JSON.stringify(takenReport)}`,
+        );
+        await focusShortcutRecorder(session, 'shortcuts.lookup');
+        await press(session, hotkeys.lookup.keySpec);
+        await waitForShortcutField(
+          session,
+          'shortcuts.lookup',
+          (state) => state.value === hotkeys.lookup.chord && state.alert === null,
+          'a free chord to restore the lookup shortcut',
+        );
+        const restoredReport = await session.evaluate(
+          "window.__TAURI__.core.invoke('get_shortcut_report')",
+        );
+        assert(
+          restoredReport?.lookup === 'ok' && restoredReport?.search === 'ok',
+          `expected both shortcuts registered, got ${JSON.stringify(restoredReport)}`,
+        );
+        console.log(
+          '[keyboard-e2e] reserved and duplicate shortcuts refused; occupied shortcut reported and replaced',
+        );
+      } finally {
+        await stopHotkeyHolder(hotkeyHolder);
+      }
+
       // The About entry moves to the dedicated view and Escape returns to the
       // Settings view that opened it, then a second Escape closes Settings.
       await focusByPredicate(
@@ -669,7 +952,7 @@ async function main() {
     }
 
     console.log(
-      'KEYBOARD PASS: wizard by keyboard, search lookup, Alt+H/Alt+B/Alt+S chords, layered Escape, confirm cancel and clear',
+      'KEYBOARD PASS: wizard by keyboard, search lookup, Alt+H/Alt+B/Alt+S chords, shortcut validation and occupied warning, layered Escape, confirm cancel and clear',
     );
   } finally {
     if (session) session.close();
