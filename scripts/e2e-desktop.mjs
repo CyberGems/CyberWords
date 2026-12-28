@@ -5,9 +5,10 @@
 // proves the choices reach `cyberwords.db` on disk. Then it restarts the app
 // over the same profile: the onboarding must not return and the chosen theme
 // must still be applied, which can only happen if the settings were read back
-// from the database. The last phase exercises the standalone tray pin tip
-// window: its automatic show with the dismissal checkbox, persistence of that
-// dismissal across a restart, and the manual Help menu entry without it.
+// from the database. The next phases exercise the panel pin persistence and
+// the standalone tray pin tip window: its automatic show with the dismissal
+// checkbox, persistence of that dismissal across a restart, and the manual
+// Help menu entry without it.
 //
 // Why the database is the assertion: CyberWords keeps settings in
 // `userData/cyberwords.db`, and that row is what the user's preferences
@@ -556,6 +557,28 @@ async function main() {
       `the stored settings should keep theme=light and onboarding_done=true, got ${JSON.stringify(restored)}`,
     );
 
+    // The panel pin chosen through the titlebar button must also persist. It is
+    // stored as a tri-state (`pinned`), distinct from the default preference,
+    // and the next launch proves it was read back from the database.
+    assert(
+      await session.evaluate(`(() => {
+        const button = document.querySelector('button[aria-label="Keep open"]');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`),
+      'the panel pin button was not found',
+    );
+    await session.waitFor(`(() => {
+      const button = document.querySelector('button[aria-label="Allow closing"]');
+      return button?.getAttribute('aria-pressed') === 'true';
+    })()`, 5000);
+    await waitFor(
+      () => readSettings(profile)?.pinned === true,
+      'the panel pin to reach cyberwords.db',
+      15000,
+    );
+
     // Clear the seen flag so the next launch schedules the automatic tip.
     const beforeTip = await session.evaluate("window.__TAURI__.core.invoke('get_settings')");
     await session.evaluate(
@@ -576,6 +599,34 @@ async function main() {
     app = launchApp(profile, port);
     await waitForProfileDatabase(app, profile);
     session = await openPanel(port);
+    // The saved pin is restored after the restart; unpin it so the rest of the
+    // session exercises the normal hide-on-blur path.
+    assert(
+      readSettings(profile)?.pinned === true,
+      'the panel pin did not remain stored across the restart',
+    );
+    await session.waitFor(`(() => {
+      const button = document.querySelector('button[aria-label="Allow closing"]');
+      return button?.getAttribute('aria-pressed') === 'true';
+    })()`, 15000);
+    assert(
+      await session.evaluate(`(() => {
+        const button = document.querySelector('button[aria-label="Allow closing"]');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`),
+      'the pinned panel button was not found after the restart',
+    );
+    await session.waitFor(`(() => {
+      const button = document.querySelector('button[aria-label="Keep open"]');
+      return button?.getAttribute('aria-pressed') === 'false';
+    })()`, 5000);
+    await waitFor(
+      () => readSettings(profile)?.pinned === false,
+      'the panel unpin to reach cyberwords.db',
+      15000,
+    );
     tip = await openTip(port);
     await waitFor(
       () => tipVisible(session),

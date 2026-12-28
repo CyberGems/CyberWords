@@ -4,11 +4,11 @@
 // key events and asserts final state: the welcome wizard walked by keyboard
 // (Space on the Light theme card, Enter through Next/Get started) with
 // onboarding_done proven in cyberwords.db, a search lookup run with Enter,
-// the Alt+H / Alt+B / Alt+S titlebar chords, layered Escape (settings back
-// to search; context menu; confirmation dialog cancels without leaving
-// history), shortcut validation refusing local-reserved and duplicate chords
-// and warning when another process already holds the chord, and the
-// clear-history confirmation accepted with Enter on its autofocused button.
+// the Alt+H / Alt+B / Alt+S titlebar chords, settings search filtering with
+// layered Escape, the text-field context menu actions and editing shortcuts,
+// shortcut validation refusing local-reserved and duplicate chords and warning
+// when another process already holds the chord, and the clear-history
+// confirmation accepted with Enter on its autofocused button.
 // Focus positioning is setup only; every asserted action is a key event.
 // The lookup may land on a loading or error state without network; the
 // assertion is the view transition, not a specific definition.
@@ -301,6 +301,16 @@ const KEY = {
   AltB: { key: 'b', code: 'KeyB', text: 'b', windowsVirtualKeyCode: 66, nativeVirtualKeyCode: 66, modifiers: 1 },
   AltP: { key: 'p', code: 'KeyP', text: 'p', windowsVirtualKeyCode: 80, nativeVirtualKeyCode: 80, modifiers: 1 },
   ControlF: { key: 'f', code: 'KeyF', windowsVirtualKeyCode: 70, nativeVirtualKeyCode: 70, modifiers: 2 },
+  ControlA: { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65, modifiers: 2 },
+  ControlC: { key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, nativeVirtualKeyCode: 67, modifiers: 2 },
+  ControlV: { key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86, nativeVirtualKeyCode: 86, modifiers: 2 },
+  ControlX: { key: 'x', code: 'KeyX', windowsVirtualKeyCode: 88, nativeVirtualKeyCode: 88, modifiers: 2 },
+  ControlY: { key: 'y', code: 'KeyY', windowsVirtualKeyCode: 89, nativeVirtualKeyCode: 89, modifiers: 2 },
+  ControlZ: { key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, nativeVirtualKeyCode: 90, modifiers: 2 },
+  ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40, nativeVirtualKeyCode: 40 },
+  ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38, nativeVirtualKeyCode: 38 },
+  Home: { key: 'Home', code: 'Home', windowsVirtualKeyCode: 36, nativeVirtualKeyCode: 36 },
+  End: { key: 'End', code: 'End', windowsVirtualKeyCode: 35, nativeVirtualKeyCode: 35 },
 };
 
 /** Candidate global chords the test can probe for real OS availability. */
@@ -358,6 +368,137 @@ const clickButton = (label) => `(() => {
   button.focus();
   return document.activeElement === button;
 })()`;
+
+/** Snapshot of the open context menu, including which item owns focus. */
+async function contextMenuState(session) {
+  return session.evaluate(`(() => {
+    const menu = document.querySelector('.context-menu[role="menu"]');
+    if (!menu) return null;
+    const items = [...menu.querySelectorAll('[role="menuitem"]')].map((item) => ({
+      label: item.querySelector('span.truncate')?.textContent.trim() ?? item.textContent.trim(),
+      shortcut: item.querySelector('.context-menu-shortcut')?.textContent.trim() ?? null,
+      disabled: item.disabled,
+      focused: document.activeElement === item,
+    }));
+    return { items, focused: items.findIndex((item) => item.focused) };
+  })()`);
+}
+
+async function waitForContextMenu(session, predicate, description) {
+  const started = Date.now();
+  let last = null;
+  for (;;) {
+    last = await contextMenuState(session).catch(() => null);
+    if (last && predicate(last)) return last;
+    if (Date.now() - started > 15000) {
+      throw new Error(`Timed out: ${description}; last state ${JSON.stringify(last)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+/** Comma-separated enabled item labels, in menu order. */
+function enabledMenuLabels(state) {
+  return state.items
+    .filter((item) => !item.disabled)
+    .map((item) => item.label)
+    .join(',');
+}
+
+/** Right-clicks the field and waits for the shared menu to take focus. */
+async function openFieldContextMenu(session, selector, predicate = () => true) {
+  const point = await session
+    .evaluate(`(() => {
+      const field = document.querySelector(${JSON.stringify(selector)});
+      if (!field) return null;
+      field.focus();
+      const rect = field.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`)
+    .catch(() => null);
+  assert(point, `the field ${selector} has no visible box for its context menu`);
+  const rightClick = {
+    x: point.x,
+    y: point.y,
+    button: 'right',
+    buttons: 2,
+    clickCount: 1,
+  };
+  await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...rightClick });
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...rightClick });
+  return waitForContextMenu(
+    session,
+    (state) => state.items.length === 7 && state.focused >= 0 && predicate(state),
+    `the context menu on ${selector} to open and focus an item`,
+  );
+}
+
+/** Moves focus with Home/ArrowDown and activates the target with Enter. */
+async function chooseContextMenuItem(session, label) {
+  await press(session, KEY.Home);
+  for (let step = 0; step < 8; step += 1) {
+    const state = await waitForContextMenu(
+      session,
+      (current) => current.focused >= 0,
+      `a focused context menu item while seeking ${label}`,
+    );
+    if (state.items[state.focused].label === label) {
+      await press(session, KEY.Enter);
+      return;
+    }
+    await press(session, KEY.ArrowDown);
+  }
+  throw new Error(`context menu item never took focus: ${label}`);
+}
+
+async function fieldState(session, selector) {
+  return session.evaluate(`(() => {
+    const field = document.querySelector(${JSON.stringify(selector)});
+    if (!field) return null;
+    return {
+      value: field.value,
+      start: field.selectionStart,
+      end: field.selectionEnd,
+      focused: document.activeElement === field,
+    };
+  })()`);
+}
+
+async function waitForFieldState(session, selector, predicate, description) {
+  const started = Date.now();
+  let last = null;
+  for (;;) {
+    last = await fieldState(session, selector).catch(() => null);
+    if (last && predicate(last)) return last;
+    if (Date.now() - started > 15000) {
+      throw new Error(`Timed out: ${description}; last state ${JSON.stringify(last)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+async function setClipboard(session, text) {
+  await session.evaluate(
+    `window.__TAURI__.core.invoke('copy_to_clipboard', { text: ${JSON.stringify(text)} })`,
+  );
+}
+
+async function readClipboard(session) {
+  return session.evaluate("window.__TAURI__.core.invoke('read_clipboard')");
+}
+
+async function waitForClipboard(session, expected, description) {
+  const started = Date.now();
+  let last = null;
+  for (;;) {
+    last = await readClipboard(session).catch(() => null);
+    if (last === expected) return;
+    if (Date.now() - started > 15000) {
+      throw new Error(`Timed out: ${description}; clipboard is ${JSON.stringify(last)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
 
 /** Reads one shortcut recorder's displayed chord and validation/status alert. */
 async function shortcutFieldState(session, unit) {
@@ -896,7 +1037,246 @@ async function main() {
         historyAfterMenuEscape,
         'Escape with the context menu open must close only the menu and keep the history view',
       );
+      await waitForFieldState(
+        session,
+        'input.search-input',
+        (state) => state.focused,
+        'Escape to restore focus to the history filter',
+      );
       console.log('[keyboard-e2e] context menu Escape closed only the menu');
+
+      // Context menu actions: every menu entry is present with its shortcut,
+      // disabled states match the field, arrow/Home/End navigation moves the
+      // focus and each action edits the field and clipboard as advertised.
+      const filterSelector = 'input.search-input';
+      const originalClipboard = await session
+        .evaluate("window.__TAURI__.core.invoke('read_clipboard').catch(() => '')")
+        .catch(() => '');
+      try {
+        const expectedItems = [
+          ['Undo', 'Ctrl+Z'],
+          ['Redo', 'Ctrl+Y'],
+          ['Cut', 'Ctrl+X'],
+          ['Copy', 'Ctrl+C'],
+          ['Paste', 'Ctrl+V'],
+          ['Select all', 'Ctrl+A'],
+          ['Delete', null],
+        ];
+        await setClipboard(session, 'gamma');
+        let menu = await openFieldContextMenu(session, filterSelector);
+        assert(
+          JSON.stringify(menu.items.map((item) => [item.label, item.shortcut])) ===
+            JSON.stringify(expectedItems),
+          `the context menu entries drifted: ${JSON.stringify(menu.items)}`,
+        );
+        assert(
+          enabledMenuLabels(menu) === 'Paste',
+          `an empty field should only enable Paste, got ${JSON.stringify(menu.items)}`,
+        );
+        assert(
+          menu.items[menu.focused].label === 'Paste',
+          'opening the context menu should focus its first enabled item (Paste)',
+        );
+        await press(session, KEY.Enter);
+        await waitFor(
+          async () => (await contextMenuState(session).catch(() => null)) === null,
+          'the menu to close after Paste',
+          5000,
+          100,
+        );
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === 'gamma' && state.start === 5 && state.end === 5 && state.focused,
+          'Paste from the context menu to insert the clipboard at the caret',
+        );
+        assert((await contextMenuState(session)) === null, 'the context menu stayed open after Paste');
+
+        menu = await openFieldContextMenu(
+          session,
+          filterSelector,
+          (state) => enabledMenuLabels(state) === 'Undo,Paste,Select all',
+        );
+        assert(
+          enabledMenuLabels(menu) === 'Undo,Paste,Select all',
+          `expected Undo, Paste and Select all enabled, got ${JSON.stringify(menu.items)}`,
+        );
+        assert(menu.items[menu.focused].label === 'Undo', 'Undo should be the first enabled item');
+        await press(session, KEY.End);
+        await waitForContextMenu(
+          session,
+          (state) => state.items[state.focused]?.label === 'Select all',
+          'End to focus the last enabled menu item',
+        );
+        await press(session, KEY.Home);
+        await waitForContextMenu(
+          session,
+          (state) => state.items[state.focused]?.label === 'Undo',
+          'Home to focus the first enabled menu item',
+        );
+        await press(session, KEY.ArrowDown);
+        await waitForContextMenu(
+          session,
+          (state) => state.items[state.focused]?.label === 'Paste',
+          'ArrowDown to focus the next enabled menu item',
+        );
+        await press(session, KEY.ArrowUp);
+        await waitForContextMenu(
+          session,
+          (state) => state.items[state.focused]?.label === 'Undo',
+          'ArrowUp to focus the previous enabled menu item',
+        );
+        await press(session, KEY.Enter);
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === '' && state.start === 0 && state.end === 0 && state.focused,
+          'the menu Undo action to restore the empty field',
+        );
+
+        menu = await openFieldContextMenu(
+          session,
+          filterSelector,
+          (state) => enabledMenuLabels(state) === 'Redo,Paste',
+        );
+        assert(
+          menu.items[menu.focused].label === 'Redo',
+          'after Undo the first enabled item should be Redo',
+        );
+        await press(session, KEY.Enter);
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === 'gamma' && state.focused,
+          'the menu Redo action to restore the pasted text',
+        );
+
+        await openFieldContextMenu(
+          session,
+          filterSelector,
+          (state) => enabledMenuLabels(state) === 'Undo,Paste,Select all',
+        );
+        await chooseContextMenuItem(session, 'Select all');
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) =>
+            state.value === 'gamma' &&
+            state.start === 0 &&
+            state.end === 5 &&
+            state.focused,
+          'Select all from the context menu to select the whole field',
+        );
+
+        await setClipboard(session, 'omega');
+        await waitForClipboard(session, 'omega', 'the clipboard seed before Copy');
+        await openFieldContextMenu(
+          session,
+          filterSelector,
+          (state) => enabledMenuLabels(state) === 'Undo,Cut,Copy,Paste,Select all,Delete',
+        );
+        await chooseContextMenuItem(session, 'Copy');
+        await waitForClipboard(session, 'gamma', 'Copy to replace the clipboard with the selection');
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === 'gamma' && state.start === 0 && state.end === 5,
+          'Copy to leave the selected text in place',
+        );
+
+        await openFieldContextMenu(
+          session,
+          filterSelector,
+          (state) => enabledMenuLabels(state) === 'Undo,Cut,Copy,Paste,Select all,Delete',
+        );
+        await chooseContextMenuItem(session, 'Cut');
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === '' && state.start === 0 && state.end === 0 && state.focused,
+          'Cut to remove the selected text',
+        );
+        await waitForClipboard(session, 'gamma', 'Cut to copy the selection before removing it');
+
+        await openFieldContextMenu(
+          session,
+          filterSelector,
+          (state) => enabledMenuLabels(state) === 'Undo,Paste',
+        );
+        await chooseContextMenuItem(session, 'Paste');
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === 'gamma' && state.start === 5 && state.end === 5,
+          'Paste to restore cut text',
+        );
+
+        await press(session, KEY.ControlA);
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === 'gamma' && state.start === 0 && state.end === 5,
+          'Ctrl+A to select the whole field',
+        );
+        await setClipboard(session, 'omega');
+        await waitForClipboard(session, 'omega', 'the clipboard seed before Ctrl+C');
+        await press(session, KEY.ControlC);
+        await waitForClipboard(session, 'gamma', 'Ctrl+C to copy the selection');
+        await press(session, KEY.ControlX);
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === '' && state.start === 0 && state.end === 0 && state.focused,
+          'Ctrl+X to cut the selection',
+        );
+        await press(session, KEY.ControlV);
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === 'gamma' && state.start === 5 && state.end === 5,
+          'Ctrl+V to paste the clipboard',
+        );
+        await press(session, KEY.ControlZ);
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === '' && state.start === 0 && state.end === 0,
+          'Ctrl+Z to undo the paste',
+        );
+        await press(session, KEY.ControlY);
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === 'gamma' && state.start === 5 && state.end === 5,
+          'Ctrl+Y to redo the paste',
+        );
+
+        await press(session, KEY.ControlA);
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === 'gamma' && state.start === 0 && state.end === 5,
+          'Ctrl+A before the Delete menu action',
+        );
+        await openFieldContextMenu(
+          session,
+          filterSelector,
+          (state) => enabledMenuLabels(state) === 'Undo,Cut,Copy,Paste,Select all,Delete',
+        );
+        await chooseContextMenuItem(session, 'Delete');
+        await waitForFieldState(
+          session,
+          filterSelector,
+          (state) => state.value === '' && state.start === 0 && state.end === 0 && state.focused,
+          'Delete from the context menu to clear the selected text',
+        );
+        assert((await contextMenuState(session)) === null, 'the context menu stayed open after Delete');
+        console.log(
+          '[keyboard-e2e] context menu entries, navigation, Undo/Redo/Cut/Copy/Paste/Select all/Delete and Ctrl editing shortcuts verified',
+        );
+      } finally {
+        await setClipboard(session, originalClipboard).catch(() => {});
+      }
 
       await focusByPredicate(session, `(b) => b.getAttribute('aria-label') === 'Clear history'`, 'Clear history button');
       await press(session, KEY.Enter);
