@@ -1744,7 +1744,7 @@ check('only complete lookups are cached', () => {
     'the cache guard accepts a missing translation or a provider notice',
   );
   assert(
-    /if cacheable\(&entry\) \{\s*let _ = self\.db\.cache_put/.test(lookup),
+    /if cacheable\(&stored\) \{\s*let _ = db\.cache_put\(&key, &stored\);\s*\}/.test(lookup),
     'the finish path still caches every answered lookup unconditionally',
   );
 });
