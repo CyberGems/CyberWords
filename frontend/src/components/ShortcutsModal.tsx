@@ -171,6 +171,7 @@ export function ShortcutsModal({ settings, onClose }: ShortcutsModalProps) {
                 <X size={12} aria-hidden="true" />
               </button>
             )}
+            <span className="search-underline" aria-hidden="true" />
           </div>
         </div>
 

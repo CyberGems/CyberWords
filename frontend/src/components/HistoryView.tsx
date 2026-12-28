@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bookmark, BookmarkCheck, Trash2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Search, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { invoke } from '@tauri-apps/api/core';
 import type { HistoryRow } from '../types';
@@ -122,13 +122,28 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2">
-        <TextField
-          value={filter}
-          onChange={setFilter}
-          placeholder={t('history.searchPlaceholder')}
-          className="search-input"
-          autoFocus
-        />
+        <div className="search-box group px-2.5 py-1.5">
+          <Search size={14} className="search-icon mr-2 shrink-0" aria-hidden="true" />
+          <TextField
+            value={filter}
+            onChange={setFilter}
+            placeholder={t('history.searchPlaceholder')}
+            className="search-input"
+            autoFocus
+          />
+          {filter.length > 0 && (
+            <button
+              type="button"
+              className="search-clear ml-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setFilter('')}
+              aria-label={t('common.clear')}
+            >
+              <X size={12} aria-hidden="true" />
+            </button>
+          )}
+          <span className="search-underline" aria-hidden="true" />
+        </div>
         <Tooltip label={t('history.savedOnly')}>
           <button
             type="button"
