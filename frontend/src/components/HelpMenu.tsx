@@ -34,8 +34,6 @@ interface HelpMenuProps {
   onCopyDiagnostics: () => Promise<void>;
 }
 
-const DONATE_HEART = '#F43F5E';
-
 function MenuIcon({ children }: { children: ReactNode }) {
   return (
     <span
@@ -314,8 +312,8 @@ export function HelpMenu({
             <MenuIcon>
               <Heart
                 size={13}
-                color={DONATE_HEART}
-                fill={DONATE_HEART}
+                className="donate-heart"
+                fill="currentColor"
                 stroke="none"
                 aria-hidden="true"
               />
