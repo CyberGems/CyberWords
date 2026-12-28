@@ -26,6 +26,11 @@ export const TITLEBAR_HOTKEYS = {
 
 export type TitlebarHotkey = (typeof TITLEBAR_HOTKEYS)[keyof typeof TITLEBAR_HOTKEYS];
 
+/** True for the space bar, which activates a focused button instead of typing. */
+export function isSpaceKey(key: string): boolean {
+  return key === ' ' || key === 'Spacebar';
+}
+
 /**
  * Builds the chord a keydown represents, in the same vocabulary as the map
  * above. The browser reports `ArrowLeft`/`Escape` while a map entry may write

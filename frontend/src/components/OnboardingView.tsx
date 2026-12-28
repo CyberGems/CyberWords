@@ -156,6 +156,7 @@ export function OnboardingView({
                 <select
                   value={settings.source_language}
                   onChange={(event) => update({ source_language: event.target.value })}
+                  aria-label={t('onboarding.step2Source')}
                   className="w-full rounded-lg border border-border bg-input px-2 py-1.5 text-[13px] outline-none focus:border-primary/60"
                 >
                   {SOURCE_LANGUAGES.map((language) => (
@@ -172,6 +173,7 @@ export function OnboardingView({
                 <select
                   value={settings.target_language}
                   onChange={(event) => update({ target_language: event.target.value })}
+                  aria-label={t('onboarding.step2Target')}
                   className="w-full rounded-lg border border-border bg-input px-2 py-1.5 text-[13px] outline-none focus:border-primary/60"
                 >
                   {TARGET_LANGUAGES.map((language) => (

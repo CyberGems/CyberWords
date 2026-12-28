@@ -12,8 +12,8 @@ interface LookupResultProps {
   onTermClick: (term: string) => void;
   /** Speak a term in the given language. */
   onPronounce: (text: string, language: string) => void;
-  /** True while a clip is playing, so the button can show it. */
-  speaking?: boolean;
+  /** Key of the clip currently playing, so only its button stays active. */
+  speakingKey?: string | null;
 }
 
 /**
@@ -63,6 +63,11 @@ export function langLabel(code: string): string {
   return code.toUpperCase();
 }
 
+/** Identifies one clip so only the button that started it stays highlighted. */
+export function speechKey(text: string, language: string): string {
+  return `${language}\u0000${text}`;
+}
+
 /**
  * The result body. It shows what each provider actually returned and stays
  * honest when a provider contributed nothing: a translation-only card is
@@ -74,7 +79,7 @@ export function LookupResult({
   error,
   onTermClick,
   onPronounce,
-  speaking,
+  speakingKey,
 }: LookupResultProps) {
   const { t } = useTranslation();
 
@@ -86,7 +91,14 @@ export function LookupResult({
   if (loading) {
     return (
       <div className="scroll-area flex items-center justify-center">
-        <span className="text-[13px] text-muted-foreground">{t('common.loading')}</span>
+        <span
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="text-[13px] text-muted-foreground"
+        >
+          {t('common.loading')}
+        </span>
       </div>
     );
   }
@@ -95,7 +107,9 @@ export function LookupResult({
     return (
       <div className="scroll-area flex flex-col items-center justify-center gap-2 text-center">
         <AlertCircle size={18} className="text-destructive" />
-        <p className="max-w-[260px] text-[13px] leading-snug text-muted-foreground">{error}</p>
+        <p role="alert" className="max-w-[260px] text-[13px] leading-snug text-muted-foreground">
+          {error}
+        </p>
       </div>
     );
   }
@@ -135,7 +149,7 @@ export function LookupResult({
             <SpeakButton
               text={entry.translation}
               language={entry.target_lang}
-              active={speaking}
+              active={speakingKey === speechKey(entry.translation, entry.target_lang)}
               onPronounce={onPronounce}
               label={t('panel.pronounce')}
             />
@@ -146,7 +160,7 @@ export function LookupResult({
               <SpeakButton
                 text={entry.query}
                 language={entry.source_lang}
-                active={speaking}
+                active={speakingKey === speechKey(entry.query, entry.source_lang)}
                 onPronounce={onPronounce}
                 label={t('panel.pronounce')}
               />

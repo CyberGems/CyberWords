@@ -484,6 +484,7 @@ async fn take_pending_onboarding(state: tauri::State<'_, AppState>) -> Result<bo
 /// included: with it off, pronunciation goes straight to the system voice.
 #[tauri::command]
 async fn pronounce(
+    app: AppHandle,
     state: tauri::State<'_, AppState>,
     text: String,
     language: String,
@@ -493,11 +494,21 @@ async fn pronounce(
     if online_enabled {
         match pronounce::fetch_audio(&text, &language).await {
             Ok(bytes) => {
+                let done_app = app.clone();
+                let done_text = text.clone();
+                let done_language = language.clone();
                 // Playback blocks until the clip ends, so keep it off the runtime.
                 std::thread::spawn(move || {
                     if let Err(error) = pronounce::play_mp3(bytes) {
                         log::warn!("pronunciation playback failed: {error}");
                     }
+                    let _ = done_app.emit(
+                        "pronounce-finished",
+                        serde_json::json!({
+                            "text": done_text,
+                            "language": done_language
+                        }),
+                    );
                 });
                 return Ok(pronounce::Pronunciation {
                     source: pronounce::PronounceSource::Online,

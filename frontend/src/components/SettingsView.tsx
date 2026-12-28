@@ -405,6 +405,7 @@ export function SettingsView({
                 <select
                   value={settings.ui_language}
                   onChange={(event) => update({ ui_language: event.target.value })}
+                  aria-label={t('settings.uiLanguage')}
                   className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[13px] outline-none focus:border-primary/60"
                 >
                   {LANGUAGE_OPTIONS.map((language) => (
@@ -492,6 +493,7 @@ export function SettingsView({
                   <select
                     value={settings.source_language}
                     onChange={(event) => update({ source_language: event.target.value })}
+                    aria-label={t('panel.sourceLanguage')}
                     className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[13px] outline-none focus:border-primary/60"
                   >
                     <option value="auto">{t('panel.autoDetect')}</option>
@@ -509,6 +511,7 @@ export function SettingsView({
                   <select
                     value={settings.target_language}
                     onChange={(event) => update({ target_language: event.target.value })}
+                    aria-label={t('settings.targetLanguage')}
                     className="w-full rounded-lg border border-border bg-input px-2 py-1 text-[13px] outline-none focus:border-primary/60"
                   >
                     {SOURCE_LANGUAGES.filter((language) => language.value !== 'auto').map(
