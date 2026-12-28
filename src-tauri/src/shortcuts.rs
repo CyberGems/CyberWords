@@ -14,9 +14,7 @@ use crate::database::Settings;
 /// Local panel chords that the window resolves before a global shortcut can
 /// fire. Kept in sync with `TITLEBAR_HOTKEYS` in `frontend/src/lib/hotkeys.ts`;
 /// `scripts/smoke.mjs` compares both lists.
-const RESERVED_LOCAL_SHORTCUTS: &[&str] = &[
-    "Alt+P", "Alt+H", "Alt+S", "Alt+B", "Alt+W", "Alt+K",
-];
+const RESERVED_LOCAL_SHORTCUTS: &[&str] = &["Alt+P", "Alt+H", "Alt+S", "Alt+B", "Alt+W", "Alt+K"];
 
 /// Outcome of one configured global shortcut, in the vocabulary Settings uses
 /// to explain it. No user-facing text lives here.
@@ -159,27 +157,51 @@ fn register_one<R: Runtime>(
     }
 }
 
+/// The shared normalized chord when both configured shortcuts parse and name
+/// the same binding.
+fn shared_chord(
+    lookup: &std::result::Result<(Shortcut, String), ShortcutState>,
+    search: &std::result::Result<(Shortcut, String), ShortcutState>,
+) -> Option<String> {
+    match (lookup, search) {
+        (Ok((_, lookup_key)), Ok((_, search_key))) if lookup_key == search_key => {
+            Some(lookup_key.clone())
+        }
+        _ => None,
+    }
+}
+
 /// Register both app shortcuts, replacing any previous binding, and report what
 /// happened to each one so Settings can explain a failure.
 pub fn register_all(app: &AppHandle, settings: &Settings) -> ShortcutReport {
     let manager = app.global_shortcut();
-    let _ = manager.unregister_all();
 
     let lookup_raw = settings.lookup_shortcut.as_str();
     let search_raw = settings.search_shortcut.as_str();
     let lookup = classify(lookup_raw);
     let search = classify(search_raw);
 
-    if let (Ok((_, lookup_key)), Ok((_, search_key))) = (&lookup, &search) {
-        if lookup_key == search_key {
-            log::warn!("lookup and search shortcuts share {lookup_key}");
-            return ShortcutReport {
-                lookup: ShortcutState::Duplicate,
-                search: ShortcutState::Duplicate,
-            };
-        }
+    // A duplicate configuration can never register both bindings, so leave
+    // the working pair in place instead of tearing it down first.
+    if let Some(shared) = shared_chord(&lookup, &search) {
+        log::warn!("lookup and search shortcuts share {shared}; keeping existing bindings");
+        return ShortcutReport {
+            lookup: ShortcutState::Duplicate,
+            search: ShortcutState::Duplicate,
+        };
     }
 
+    // The same rule for a pair where neither binding is usable: a broken save
+    // must not remove the shortcuts that were already active.
+    if lookup.is_err() && search.is_err() {
+        log::warn!("no usable shortcuts in settings; keeping existing bindings");
+        return ShortcutReport {
+            lookup: lookup.as_ref().err().copied().unwrap_or_default(),
+            search: search.as_ref().err().copied().unwrap_or_default(),
+        };
+    }
+
+    let _ = manager.unregister_all();
     ShortcutReport {
         lookup: register_one(manager, "lookup", lookup_raw, lookup),
         search: register_one(manager, "search", search_raw, search),
@@ -245,6 +267,21 @@ mod tests {
             assert_eq!(classify(chord), Err(ShortcutState::Reserved), "{chord}");
         }
         assert!(classify("Ctrl+Shift+D").is_ok());
+    }
+
+    #[test]
+    fn duplicate_chords_are_detected_before_any_binding_is_replaced() {
+        let lookup = classify("Ctrl+Shift+D");
+        let search = classify("Shift+Ctrl+D");
+        assert_eq!(
+            shared_chord(&lookup, &search).as_deref(),
+            Some("ctrl+shift+d")
+        );
+        let other = classify("Ctrl+Shift+F");
+        assert_eq!(shared_chord(&lookup, &other), None);
+        let invalid = classify("F6");
+        assert_eq!(shared_chord(&lookup, &invalid), None);
+        assert_eq!(shared_chord(&invalid, &invalid), None);
     }
 
     #[test]
