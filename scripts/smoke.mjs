@@ -1986,11 +1986,13 @@ check('live provider tests run on a schedule and by manual dispatch', () => {
 
 execFileSync(process.execPath, ['--test', 'scripts/keyboard-inventory.checks.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['scripts/check-tray-help.mjs'], { stdio: 'inherit' });
-execFileSync(process.execPath, ['--test', 'tests/settings-search.checks.mjs'], { stdio: 'inherit' });
-execFileSync(process.execPath, ['--test', 'tests/settings-ownership.checks.mjs'], { stdio: 'inherit' });
-execFileSync(process.execPath, ['--test', 'tests/notices.checks.mjs'], { stdio: 'inherit' });
-execFileSync(process.execPath, ['--test', 'tests/backend-errors.checks.mjs'], { stdio: 'inherit' });
-execFileSync(process.execPath, ['--test', 'tests/shortcut-validation.checks.mjs'], { stdio: 'inherit' });
+// Discover every suite so a new *.checks.mjs cannot sit outside the smoke run.
+const checkSuites = fs
+  .readdirSync(path.join(root, 'tests'))
+  .filter((name) => name.endsWith('.checks.mjs'))
+  .sort()
+  .map((name) => path.join(root, 'tests', name));
+execFileSync(process.execPath, ['--test', ...checkSuites], { stdio: 'inherit' });
 
 if (failures > 0) {
   console.error(`\n${failures} smoke check(s) failed`);
