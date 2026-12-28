@@ -374,6 +374,7 @@ export function SettingsView({
               <X size={12} />
             </button>
           )}
+          <span className="search-underline" aria-hidden="true" />
         </div>
       </div>
 

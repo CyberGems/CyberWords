@@ -702,12 +702,11 @@ export default function App() {
                 if (event.key === 'Enter') void runLookup(query);
               }}
             />
-          </div>
-          {query && (
-            <Tooltip label={t('common.clear')}>
+            {query && (
               <button
                 type="button"
-                className="icon-button"
+                className="search-clear ml-1"
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   setQuery('');
                   setEntry(null);
@@ -718,8 +717,9 @@ export default function App() {
               >
                 <X size={11} />
               </button>
-            </Tooltip>
-          )}
+            )}
+            <span className="search-underline" aria-hidden="true" />
+          </div>
         </div>
       )}
 
