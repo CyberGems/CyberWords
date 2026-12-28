@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import clsx from 'clsx';
 import { createHistory, isOutsideValue, recordEdit, type HistoryState } from '../lib/undoHistory';
-import { menuNavigationAction, menuNavigationIndex } from '../lib/menuKeyboard';
+import { isTabKey, menuNavigationAction, menuNavigationIndex } from '../lib/menuKeyboard';
 
 export interface ContextMenuOption {
   label: string;
@@ -78,7 +78,7 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
   };
 
   const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Tab') {
+    if (isTabKey(event.key)) {
       // The menu is a transient surface: leave to the field that opened it
       // instead of walking through menu items with Tab.
       event.preventDefault();
@@ -296,32 +296,31 @@ export function useTextFieldContextMenu(
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<TextFieldElement>) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (!event.ctrlKey) return;
       if (event.altKey) return;
-      const key = event.key.toLowerCase();
+      if (event.shiftKey) return;
       const selection = selectionNow();
-      if (key === 'z' && !event.shiftKey) {
+      if (event.ctrlKey && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         undo();
         return;
       }
-      if ((key === 'y' && !event.shiftKey) || (key === 'z' && event.shiftKey)) {
+      if (event.ctrlKey && event.key.toLowerCase() === 'y') {
         event.preventDefault();
         redo();
         return;
       }
-      if (event.shiftKey) return;
-      if (key === 'x') {
+      if (event.ctrlKey && event.key.toLowerCase() === 'x') {
         event.preventDefault();
         cutRange(selection.start, selection.end, selection.selected, selection.current);
         return;
       }
-      if (key === 'c') {
+      if (event.ctrlKey && event.key.toLowerCase() === 'c') {
         event.preventDefault();
         copyRange(selection.selected);
         return;
       }
-      if (key === 'v') {
+      if (event.ctrlKey && event.key.toLowerCase() === 'v') {
         event.preventDefault();
         void clipboardRead()
           .then((text) => {
@@ -331,7 +330,7 @@ export function useTextFieldContextMenu(
           .catch(() => {});
         return;
       }
-      if (key === 'a') {
+      if (event.ctrlKey && event.key.toLowerCase() === 'a') {
         event.preventDefault();
         selectRange(selection.current);
       }
