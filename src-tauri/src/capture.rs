@@ -415,13 +415,20 @@ mod win {
     }
 }
 
-/// Resolve the word under the given screen point, trying each route in order.
+/// Pick the first route that produced a capture and stamp the foreground
+/// process on it.
+///
+/// Keeping the cascade in a small helper lets tests prove the order and that
+/// later routes are never consulted once an earlier one succeeds. The real
+/// Windows routes stay behind the closures, so they remain lazy.
 #[cfg(target_os = "windows")]
-pub fn capture_at(x: i32, y: i32) -> Capture {
-    let process = foreground_process();
-    let attempt = win::via_uia(x, y)
-        .or_else(|| win::via_edit_control(x, y))
-        .or_else(|| win::via_msaa(x, y));
+fn choose_capture<U, E, M>(uia: U, edit: E, msaa: M, process: String) -> Capture
+where
+    U: FnOnce() -> Option<Capture>,
+    E: FnOnce() -> Option<Capture>,
+    M: FnOnce() -> Option<Capture>,
+{
+    let attempt = uia().or_else(edit).or_else(msaa);
 
     match attempt {
         Some(mut capture) => {
@@ -436,6 +443,18 @@ pub fn capture_at(x: i32, y: i32) -> Capture {
             point: None,
         },
     }
+}
+
+/// Resolve the word under the given screen point, trying each route in order.
+#[cfg(target_os = "windows")]
+pub fn capture_at(x: i32, y: i32) -> Capture {
+    let process = foreground_process();
+    choose_capture(
+        || win::via_uia(x, y),
+        || win::via_edit_control(x, y),
+        || win::via_msaa(x, y),
+        process,
+    )
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -582,6 +601,80 @@ mod tests {
     fn word_at_offset_handles_empty_and_out_of_range() {
         assert_eq!(word_at_offset("", 0), "");
         assert_eq!(word_at_offset("hello", 999), "hello");
+    }
+
+    #[cfg(target_os = "windows")]
+    fn fake_capture(source: CaptureSource, word: &str) -> Capture {
+        Capture {
+            word: word.into(),
+            source,
+            elapsed_ms: 1,
+            process: String::new(),
+            point: None,
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn capture_cascade_prefers_uia_and_never_runs_later_routes() {
+        use std::cell::Cell;
+
+        let edit_calls = Cell::new(0);
+        let msaa_calls = Cell::new(0);
+        let capture = choose_capture(
+            || Some(fake_capture(CaptureSource::Uia, "uia")),
+            || {
+                edit_calls.set(edit_calls.get() + 1);
+                Some(fake_capture(CaptureSource::Edit, "edit"))
+            },
+            || {
+                msaa_calls.set(msaa_calls.get() + 1);
+                Some(fake_capture(CaptureSource::Msaa, "msaa"))
+            },
+            "app.exe".into(),
+        );
+        assert_eq!(capture.source, CaptureSource::Uia);
+        assert_eq!(capture.word, "uia");
+        assert_eq!(capture.process, "app.exe");
+        assert_eq!(edit_calls.get(), 0, "edit route ran after UIA succeeded");
+        assert_eq!(msaa_calls.get(), 0, "MSAA route ran after UIA succeeded");
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn capture_cascade_falls_through_to_edit_then_msaa_and_none() {
+        use std::cell::Cell;
+
+        let msaa_calls = Cell::new(0);
+        let edit = choose_capture(
+            || None,
+            || Some(fake_capture(CaptureSource::Edit, "edit")),
+            || {
+                msaa_calls.set(msaa_calls.get() + 1);
+                Some(fake_capture(CaptureSource::Msaa, "msaa"))
+            },
+            "app.exe".into(),
+        );
+        assert_eq!(edit.source, CaptureSource::Edit);
+        assert_eq!(edit.word, "edit");
+        assert_eq!(edit.process, "app.exe");
+        assert_eq!(msaa_calls.get(), 0, "MSAA route ran after Edit succeeded");
+
+        let msaa = choose_capture(
+            || None,
+            || None,
+            || Some(fake_capture(CaptureSource::Msaa, "msaa")),
+            "app.exe".into(),
+        );
+        assert_eq!(msaa.source, CaptureSource::Msaa);
+        assert_eq!(msaa.word, "msaa");
+        assert_eq!(msaa.process, "app.exe");
+
+        let none = choose_capture(|| None, || None, || None, "app.exe".into());
+        assert_eq!(none.source, CaptureSource::None);
+        assert_eq!(none.word, "");
+        assert_eq!(none.process, "app.exe");
+        assert_eq!(none.point, None);
     }
 
     #[cfg(target_os = "windows")]

@@ -157,3 +157,12 @@ jobs:
 
       - name: Run the keyboard end-to-end test
         run: npm run test:keyboard
+
+      # `cargo check --features portable` proves the feature compiles, not that
+      # the binary actually keeps its profile beside the executable. Build it
+      # and launch a copied binary over a throwaway folder to verify `data/`.
+      - name: Build the portable debug binary
+        run: cargo build --manifest-path src-tauri/Cargo.toml --features portable
+
+      - name: Run the portable end-to-end test
+        run: npm run test:e2e:portable

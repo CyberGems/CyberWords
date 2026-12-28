@@ -39,14 +39,19 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
 
   // Moving focus into the menu on open makes it usable from the keyboard: the
   // first enabled item owns the focus, the arrow keys move it and Escape
-  // restores it to the field in the hook's closeMenu.
+  // restores it to the field in the hook's closeMenu. The clipboard probe is
+  // asynchronous, so the menu can render once with every action disabled and
+  // enable Paste a moment later; re-run when options change unless a menu item
+  // already owns focus, so navigation is never stolen mid-use.
   useEffect(() => {
     if (!visible) return;
+    const menu = menuRef.current;
+    if (!menu || menu.contains(document.activeElement)) return;
     const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []
+      menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
     );
     items[0]?.focus();
-  }, [visible]);
+  }, [visible, options]);
 
   // Flip the menu when it would overflow the panel, which is small.
   useEffect(() => {
