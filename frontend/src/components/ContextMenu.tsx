@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import clsx from 'clsx';
 import { createHistory, isOutsideValue, recordEdit, type HistoryState } from '../lib/undoHistory';
+import { isTabKey, menuNavigationAction, menuNavigationIndex } from '../lib/menuKeyboard';
 
 export interface ContextMenuOption {
   label: string;
@@ -34,6 +35,19 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
     for: ContextMenuProps['position'];
   } | null>(null);
 
+  const visible = position && adjusted?.for === position ? adjusted : null;
+
+  // Moving focus into the menu on open makes it usable from the keyboard: the
+  // first enabled item owns the focus, the arrow keys move it and Escape
+  // restores it to the field in the hook's closeMenu.
+  useEffect(() => {
+    if (!visible) return;
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []
+    );
+    items[0]?.focus();
+  }, [visible]);
+
   // Flip the menu when it would overflow the panel, which is small.
   useEffect(() => {
     if (!position) return;
@@ -51,6 +65,32 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
       for: position,
     });
   }, [position, options.length]);
+
+  const moveFocus = (action: ReturnType<typeof menuNavigationAction>) => {
+    if (!action) return;
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []
+    );
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = menuNavigationIndex(action, current, items.length);
+    items[next]?.focus();
+  };
+
+  const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (isTabKey(event.key)) {
+      // The menu is a transient surface: leave to the field that opened it
+      // instead of walking through menu items with Tab.
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    const action = menuNavigationAction(event.key);
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    moveFocus(action);
+  };
 
   useEffect(() => {
     if (!position) return undefined;
@@ -75,7 +115,6 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
     };
   }, [position, onClose]);
 
-  const visible = position && adjusted?.for === position ? adjusted : null;
   if (!position || !visible) return null;
 
   return (
@@ -84,6 +123,8 @@ export function ContextMenu({ position, options, onClose }: ContextMenuProps) {
       className="context-menu"
       style={{ left: visible.x, top: visible.y }}
       role="menu"
+      aria-orientation="vertical"
+      onKeyDown={onMenuKeyDown}
       onContextMenu={(event) => event.preventDefault()}
     >
       {options.map((option, index) => (
@@ -203,6 +244,100 @@ export function useTextFieldContextMenu(
     [commit, restoreSelection]
   );
 
+  const selectionNow = useCallback(() => {
+    const element = fieldRef.current;
+    const current = element?.value ?? value;
+    const start = element?.selectionStart ?? 0;
+    const end = element?.selectionEnd ?? 0;
+    return { current, start, end, selected: current.slice(start, end) };
+  }, [fieldRef, value]);
+
+  const undo = useCallback(() => {
+    const history = historyRef.current;
+    if (history.index <= 0) return;
+    history.index -= 1;
+    const previous = history.stack[history.index];
+    commit(previous, false);
+    restoreSelection(previous.length, previous.length);
+  }, [commit, restoreSelection]);
+
+  const redo = useCallback(() => {
+    const history = historyRef.current;
+    if (history.index >= history.stack.length - 1) return;
+    history.index += 1;
+    const next = history.stack[history.index];
+    commit(next, false);
+    restoreSelection(next.length, next.length);
+  }, [commit, restoreSelection]);
+
+  const cutRange = useCallback(
+    (start: number, end: number, selected: string, current: string) => {
+      if (end <= start) return;
+      // Copy first, then remove: a clipboard failure still cuts locally, the
+      // same behaviour the menu action has always had.
+      void clipboardWrite(selected).catch(() => {});
+      replaceRange(start, end, '', current);
+    },
+    [replaceRange]
+  );
+
+  const copyRange = useCallback((selected: string) => {
+    if (!selected) return;
+    void clipboardWrite(selected).catch(() => {});
+  }, []);
+
+  const selectRange = useCallback(
+    (current: string) => {
+      if (current.length === 0) return;
+      restoreSelection(0, current.length);
+    },
+    [restoreSelection]
+  );
+
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<TextFieldElement>) => {
+      if (!event.ctrlKey) return;
+      if (event.altKey) return;
+      if (event.shiftKey) return;
+      const selection = selectionNow();
+      if (event.ctrlKey && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        undo();
+        return;
+      }
+      if (event.ctrlKey && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (event.ctrlKey && event.key.toLowerCase() === 'x') {
+        event.preventDefault();
+        cutRange(selection.start, selection.end, selection.selected, selection.current);
+        return;
+      }
+      if (event.ctrlKey && event.key.toLowerCase() === 'c') {
+        event.preventDefault();
+        copyRange(selection.selected);
+        return;
+      }
+      if (event.ctrlKey && event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        void clipboardRead()
+          .then((text) => {
+            if (text.length === 0) return;
+            replaceRange(selection.start, selection.end, text, selection.current);
+          })
+          .catch(() => {});
+        return;
+      }
+      if (event.ctrlKey && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        selectRange(selection.current);
+      }
+    },
+    [copyRange, cutRange, redo, replaceRange, selectRange, selectionNow, undo]
+  );
+
   const handleChange = useCallback(
     (event: React.ChangeEvent<TextFieldElement>) => {
       commit(event.target.value, true);
@@ -248,7 +383,8 @@ export function useTextFieldContextMenu(
     setSnapshot(null);
     clipboardTextRef.current = null;
     setClipboardAvailable(false);
-  }, []);
+    fieldRef.current?.focus({ preventScroll: true });
+  }, [fieldRef]);
 
   const options: ContextMenuOption[] = (() => {
     if (!snapshot) return [];
@@ -261,57 +397,28 @@ export function useTextFieldContextMenu(
         icon: <Undo2 size={14} />,
         shortcut: 'Ctrl+Z',
         disabled: !canUndo,
-        onClick: () => {
-          if (!canUndo) return;
-          const history = historyRef.current;
-          history.index -= 1;
-          const previous = history.stack[history.index];
-          commit(previous, false);
-          restoreSelection(previous.length, previous.length);
-        },
+        onClick: undo,
       },
       {
         label: t('contextMenu.redo'),
         icon: <Redo2 size={14} />,
         shortcut: 'Ctrl+Y',
         disabled: !canRedo,
-        onClick: () => {
-          if (!canRedo) return;
-          const history = historyRef.current;
-          history.index += 1;
-          const next = history.stack[history.index];
-          commit(next, false);
-          restoreSelection(next.length, next.length);
-        },
+        onClick: redo,
       },
       {
         label: t('contextMenu.cut'),
         icon: <Scissors size={14} />,
         shortcut: 'Ctrl+X',
         disabled: !hasSelection,
-        onClick: async () => {
-          if (!hasSelection) return;
-          try {
-            await clipboardWrite(selected);
-          } catch {
-            /* still remove the text locally */
-          }
-          replaceRange(start, end, '', current);
-        },
+        onClick: () => cutRange(start, end, selected, current),
       },
       {
         label: t('contextMenu.copy'),
         icon: <Copy size={14} />,
         shortcut: 'Ctrl+C',
         disabled: !hasSelection,
-        onClick: async () => {
-          if (!hasSelection) return;
-          try {
-            await clipboardWrite(selected);
-          } catch {
-            /* ignore */
-          }
-        },
+        onClick: () => copyRange(selected),
       },
       {
         label: t('contextMenu.paste'),
@@ -329,7 +436,7 @@ export function useTextFieldContextMenu(
         icon: <TextSelect size={14} />,
         shortcut: 'Ctrl+A',
         disabled: current.length === 0,
-        onClick: () => restoreSelection(0, current.length),
+        onClick: () => selectRange(current),
       },
       {
         label: t('contextMenu.delete'),
@@ -350,5 +457,6 @@ export function useTextFieldContextMenu(
     closeMenu,
     onContextMenu,
     handleChange,
+    handleKeyDown,
   };
 }

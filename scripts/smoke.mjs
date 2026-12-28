@@ -386,6 +386,23 @@ check('text fields route through the shared context menu', () => {
         problems.push(`${relative}:${line} is an editable ${type} field with no shared context menu`);
       }
     }
+    // Textareas and contenteditable hosts are editable text too. There is no
+    // such element in the tree today, so this walk is a guard for the next
+    // surface that adds one: it must route through the same shared menu.
+    for (const found of source.matchAll(/<[A-Za-z][A-Za-z0-9.]*\b/g)) {
+      const tag = readJsxTag(source, found.index);
+      const isTextarea = /^<textarea\b/.test(tag);
+      const isContentEditable = /\scontentEditable\b/i.test(tag);
+      if (!isTextarea && !isContentEditable) continue;
+      const line = source.slice(0, found.index).split('\n').length;
+      if (!usesSharedHook || !tag.includes('onContextMenu')) {
+        problems.push(
+          `${relative}:${line} is an editable ${
+            isTextarea ? 'textarea' : 'contenteditable'
+          } element with no shared context menu`
+        );
+      }
+    }
   }
   assert(problems.length === 0, problems.join('; '));
 });
