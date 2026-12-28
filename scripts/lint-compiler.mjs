@@ -7,9 +7,9 @@
 // It always exits 0: it is a measurement, not a gate.
 //
 // Usage:
-//   npm run lint:compiler                 # summary for src
+//   npm run lint:compiler                 # summary for frontend/src
 //   npm run lint:compiler -- --list       # one line per finding
-//   npm run lint:compiler -- src/App.tsx  # limit to a path
+//   npm run lint:compiler -- frontend/src/App.tsx  # limit to a path
 
 import { ESLint } from 'eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -23,7 +23,7 @@ const patterns = args.filter((arg) => !arg.startsWith('--'));
 
 const eslint = new ESLint({
   cwd: root,
-  errorOnUnmatchedPattern: false,
+  errorOnUnmatchedPattern: true,
   overrideConfigFile: true,
   overrideConfig: [
     {
@@ -38,7 +38,7 @@ const eslint = new ESLint({
   ],
 });
 
-const results = await eslint.lintFiles(patterns.length > 0 ? patterns : ['src']);
+const results = await eslint.lintFiles(patterns.length > 0 ? patterns : ['frontend/src']);
 
 const counts = new Map();
 const findings = [];

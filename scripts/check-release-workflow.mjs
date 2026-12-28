@@ -10,23 +10,29 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workflowsDir = path.join(root, '.github', 'workflows');
 const problems = [];
 
+const workflowFiles = fs
+  .readdirSync(workflowsDir)
+  .filter((entry) => /\.ya?ml$/.test(entry))
+  .sort();
 const release = fs.readFileSync(path.join(workflowsDir, 'release.yml'), 'utf8');
-const releaseLines = release.split(/\r?\n/);
 
 let pinnedUses = 0;
-for (const line of releaseLines) {
-  if (/^\s*#/.test(line)) continue;
-  const match = /^\s*-?\s*uses:\s*(\S+)/.exec(line);
-  if (!match) continue;
-  const ref = match[1];
-  if (ref.startsWith('./')) continue; // local composite actions ship with the checkout
-  if (!/@[0-9a-f]{40}$/.test(ref)) {
-    problems.push(`release.yml uses a mutable ref instead of a commit SHA: ${ref}`);
-    continue;
+for (const name of workflowFiles) {
+  const text = fs.readFileSync(path.join(workflowsDir, name), 'utf8');
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*#/.test(line)) continue;
+    const match = /^\s*-?\s*uses:\s*(\S+)/.exec(line);
+    if (!match) continue;
+    const ref = match[1];
+    if (ref.startsWith('./')) continue; // local composite actions ship with the checkout
+    if (!/@[0-9a-f]{40}$/.test(ref)) {
+      problems.push(`${name} uses a mutable ref instead of a commit SHA: ${ref}`);
+      continue;
+    }
+    pinnedUses += 1;
   }
-  pinnedUses += 1;
 }
-if (pinnedUses === 0) problems.push('release.yml has no SHA-pinned uses: lines to check');
+if (pinnedUses === 0) problems.push('workflows have no SHA-pinned uses: lines to check');
 
 if (!/uses:\s*actions\/attest-build-provenance@[0-9a-f]{40}\b/.test(release)) {
   problems.push('release.yml does not attest build provenance with actions/attest-build-provenance');
@@ -67,5 +73,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `SMOKE PASS release workflow pins ${pinnedUses} action refs, attests provenance, publishes an SBOM and pins shared workflows`,
+  `SMOKE PASS release workflow pins ${pinnedUses} action refs across workflows, attests provenance, publishes an SBOM and pins shared workflows`,
 );
