@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bookmark, BookmarkCheck, Search, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { invoke } from '@tauri-apps/api/core';
 import type { HistoryRow } from '../types';
 import { intlLocale } from '../i18n/languages';
+import { createLookupTickets } from '../lib/lookupTickets';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
@@ -41,45 +42,35 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
   // The row waiting for a delete confirmation. Deleting one entry has no undo,
   // and a saved word is one click away from being lost for good.
   const [confirmingDelete, setConfirmingDelete] = useState<HistoryRow | null>(null);
+  // Only the newest load may publish its rows: a slow filter answer must not
+  // overwrite newer results or resurrect a row that was just deleted.
+  const loadTickets = useRef(createLookupTickets());
 
-  const load = async (query: string) => {
+  const load = useCallback(async (query: string) => {
+    const ticket = loadTickets.current.take();
+    const isCurrent = () => loadTickets.current.isCurrent(ticket);
     setLoading(true);
     try {
       const result = await invoke<HistoryRow[]>('get_history', {
         query,
         limit: 300,
       });
-      setRows(result);
+      if (isCurrent()) setRows(result);
     } catch {
-      setRows([]);
+      if (isCurrent()) setRows([]);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    // The initial spinner is already on, and the state updates land in the
-    // promise callbacks instead of synchronously inside the effect.
-    let cancelled = false;
-    invoke<HistoryRow[]>('get_history', { query: '', limit: 300 })
-      .then((result) => {
-        if (!cancelled) setRows(result);
-      })
-      .catch(() => {
-        if (!cancelled) setRows([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
+  const firstLoadRef = useRef(true);
   useEffect(() => {
-    const timeout = window.setTimeout(() => void load(filter), 120);
+    // The first load runs immediately; filter edits are debounced.
+    const delay = firstLoadRef.current ? 0 : 120;
+    firstLoadRef.current = false;
+    const timeout = window.setTimeout(() => void load(filter), delay);
     return () => window.clearTimeout(timeout);
-  }, [filter]);
+  }, [filter, load]);
 
   const visible = useMemo(
     () => (savedOnly ? rows.filter((row) => row.saved) : rows),
@@ -214,7 +205,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
             <Tooltip label={t('history.deleteRow')}>
               <button
                 type="button"
-                className="icon-button shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                className="icon-button shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
                 onClick={() => setConfirmingDelete(row)}
                 aria-label={t('history.deleteRow')}
               >

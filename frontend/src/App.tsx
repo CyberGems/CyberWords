@@ -26,7 +26,7 @@ import { AboutView } from './components/AboutView';
 import { BrandIcon, BrandWordmark } from './components/BrandIcon';
 import { TextField } from './components/TextField';
 import { Tooltip } from './components/Tooltip';
-import { LookupResult, langLabel } from './components/LookupResult';
+import { LookupResult, langLabel, speechKey } from './components/LookupResult';
 import { HelpMenu } from './components/HelpMenu';
 import { HistoryView } from './components/HistoryView';
 import { OnboardingView } from './components/OnboardingView';
@@ -86,6 +86,11 @@ const DEFAULT_SETTINGS: Settings = {
   pinned: null,
 };
 
+const DEFAULT_SHORTCUT_REPORT: ShortcutReport = {
+  lookup: 'ok',
+  search: 'ok',
+};
+
 export default function App() {
   const { t, i18n } = useTranslation();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -95,17 +100,20 @@ export default function App() {
   const [entry, setEntry] = useState<WordEntry | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [shortcutReport, setShortcutReport] = useState<ShortcutReport>({
-    lookup: 'ok',
-    search: 'ok',
-  });
+  const [shortcutReport, setShortcutReport] = useState<ShortcutReport>(DEFAULT_SHORTCUT_REPORT);
   const [pinned, setPinned] = useState(false);
   const [onboardingReplay, setOnboardingReplay] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [aboutReturnView, setAboutReturnView] = useState<AboutReturnView>('search');
   const [captureInfo, setCaptureInfo] = useState<Capture | null>(null);
-  const [speaking, setSpeaking] = useState(false);
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
+  // Saves are serialized so the backend applies them in request order, and
+  // the ticket makes only the newest response publish its state.
+  const saveTickets = useRef(createLookupTickets());
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const confirmedSettingsRef = useRef<Settings>(DEFAULT_SETTINGS);
+  const confirmedShortcutReportRef = useRef<ShortcutReport>(DEFAULT_SHORTCUT_REPORT);
   const focusSearch = () => setFocusSignal((current) => current + 1);
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
@@ -135,6 +143,7 @@ export default function App() {
     void invoke<Settings>('get_settings')
       .then((loaded) => {
         setSettings(loaded);
+        confirmedSettingsRef.current = loaded;
         // A saved pin, including a saved "off", wins over the preference; only
         // a profile that never chose one follows `pin_by_default`.
         setPinned(loaded.pinned ?? loaded.pin_by_default);
@@ -143,13 +152,19 @@ export default function App() {
           setView('onboarding');
         }
       })
-      .catch(() => setSettings(DEFAULT_SETTINGS))
+      .catch(() => {
+        setSettings(DEFAULT_SETTINGS);
+        confirmedSettingsRef.current = DEFAULT_SETTINGS;
+      })
       .finally(() => setSettingsLoaded(true));
   }, []);
 
   useEffect(() => {
     void invoke<ShortcutReport>('get_shortcut_report')
-      .then(setShortcutReport)
+      .then((report) => {
+        setShortcutReport(report);
+        confirmedShortcutReportRef.current = report;
+      })
       .catch(() => {
         /* older backend without the report command: keep the optimistic default */
       });
@@ -161,19 +176,32 @@ export default function App() {
     }
   }, [settings.ui_language, i18n]);
 
-  const persistSettings = useCallback(async (next: Settings) => {
+  const persistSettings = useCallback((next: Settings) => {
     setSettings(next);
-    try {
-      const saved = await invoke<SaveSettingsResult>('save_settings', {
-        settings: toSettingsUpdate(next),
-      });
-      // The backend owns a few fields (pin, skipped update, tray-pin tip)
-      // and returns the canonical copy after merging incoming changes.
-      setSettings((current) => mergeBackendOwnedSettings(current, saved.settings));
-      setShortcutReport(saved.shortcuts);
-    } catch {
-      /* the UI keeps the new value; the next save retries */
-    }
+    const ticket = saveTickets.current.take();
+    const run = async () => {
+      try {
+        const saved = await invoke<SaveSettingsResult>('save_settings', {
+          settings: toSettingsUpdate(next),
+        });
+        confirmedSettingsRef.current = saved.settings;
+        confirmedShortcutReportRef.current = saved.shortcuts;
+        if (!saveTickets.current.isCurrent(ticket)) return;
+        // The backend owns a few fields (pin, skipped update, tray-pin tip)
+        // and returns the canonical copy after merging incoming changes.
+        setSettings((current) => mergeBackendOwnedSettings(current, saved.settings));
+        setShortcutReport(saved.shortcuts);
+      } catch {
+        if (!saveTickets.current.isCurrent(ticket)) return;
+        // The save was rejected: show the last state the backend confirmed
+        // instead of leaving a setting that never persisted.
+        setSettings(confirmedSettingsRef.current);
+        setShortcutReport(confirmedShortcutReportRef.current);
+      }
+    };
+    const chained = saveChainRef.current.then(run, run);
+    saveChainRef.current = chained;
+    return chained;
   }, []);
 
   // Backend commands such as skipping an update or acknowledging the tray-pin
@@ -181,7 +209,9 @@ export default function App() {
   useEffect(() => {
     const unlisten = listen<Settings>('settings-changed', (event) => {
       if (!event.payload) return;
-      setSettings((current) => mergeBackendOwnedSettings(current, event.payload));
+      const merge = (current: Settings) => mergeBackendOwnedSettings(current, event.payload);
+      setSettings(merge);
+      confirmedSettingsRef.current = merge(confirmedSettingsRef.current);
     });
     return () => {
       void unlisten.then((off) => off());
@@ -476,15 +506,27 @@ export default function App() {
         }
         void invoke('hide_panel');
       }
-      // A bare printable key in search mode lands in the field.
+      // A bare printable key in search mode lands in the field, but only when
+      // no interactive control owns the keyboard and never for Space, which
+      // activates a focused button.
+      const activeElement =
+        document.activeElement instanceof Element ? document.activeElement : null;
+      const activeIsInteractive = Boolean(
+        activeElement?.closest(
+          'button, a, input, textarea, select, option, summary, label, [role="button"], [role="menuitem"], [role="radio"], [role="checkbox"], [role="switch"], [contenteditable="true"]'
+        )
+      );
       if (
         view !== 'search' &&
         view !== 'tray-menu' &&
         view !== 'onboarding' &&
         !typing &&
+        !activeIsInteractive &&
+        event.key !== ' ' &&
+        event.key.length === 1 &&
         !event.ctrlKey &&
         !event.altKey &&
-        event.key.length === 1
+        !event.metaKey
       ) {
         setView('search');
         window.setTimeout(() => setFocusSignal((current) => current + 1), 30);
@@ -528,17 +570,36 @@ export default function App() {
   }, [togglePin]);
 
   // Speak anything: the headword in its own language, or the translation in
-  // the target language. The inline buttons pass what they need.
+  // the target language. The inline buttons pass what they need. The key keeps
+  // only the clicked button active, and online playback reports its own end.
   const pronounceText = useCallback(async (text: string, language: string) => {
     if (!text.trim()) return;
-    setSpeaking(true);
+    const key = speechKey(text, language);
+    setSpeakingKey(key);
     try {
-      await invoke('pronounce', { text, language });
+      const result = await invoke<{ source: 'online' | 'system' }>('pronounce', {
+        text,
+        language,
+      });
+      // The system voice returns once the utterance is queued, not when it
+      // finishes, so clear it here; online clips clear on pronounce-finished.
+      if (result.source !== 'online') {
+        setSpeakingKey((current) => (current === key ? null : current));
+      }
     } catch {
-      /* the backend already fell back; nothing else to show */
-    } finally {
-      window.setTimeout(() => setSpeaking(false), 600);
+      setSpeakingKey((current) => (current === key ? null : current));
     }
+  }, []);
+
+  useEffect(() => {
+    const unlisten = listen<{ text: string; language: string }>('pronounce-finished', (event) => {
+      if (!event.payload) return;
+      const key = speechKey(event.payload.text, event.payload.language);
+      setSpeakingKey((current) => (current === key ? null : current));
+    });
+    return () => {
+      void unlisten.then((off) => off());
+    };
   }, []);
 
   const headerTitle = useMemo(() => {
@@ -773,7 +834,7 @@ export default function App() {
           }
           onTermClick={(term) => void copyTerm(term)}
           onPronounce={(text, language) => void pronounceText(text, language)}
-          speaking={speaking}
+          speakingKey={speakingKey}
         />
       )}
 
