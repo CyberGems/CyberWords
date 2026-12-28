@@ -124,34 +124,54 @@ struct SettingsUpdate {
 impl SettingsUpdate {
     fn apply(self, settings: &mut Settings) {
         if let Some(value) = self.ui_language {
-            settings.ui_language = value;
+            if let Some(normalized) = database::normalize_ui_language(&value) {
+                settings.ui_language = normalized;
+            }
         }
         if let Some(value) = self.target_language {
-            settings.target_language = value;
+            if let Some(normalized) = database::normalize_target_language(&value) {
+                settings.target_language = normalized;
+            }
         }
         if let Some(value) = self.source_language {
-            settings.source_language = value;
+            if let Some(normalized) = database::normalize_source_language(&value) {
+                settings.source_language = normalized;
+            }
         }
         if let Some(value) = self.theme {
-            settings.theme = value;
+            if let Some(normalized) = database::normalize_theme(&value) {
+                settings.theme = normalized;
+            }
         }
         if let Some(value) = self.accent_tint {
-            settings.accent_tint = value;
+            if let Some(normalized) = database::normalize_accent_tint(&value) {
+                settings.accent_tint = normalized;
+            }
         }
         if let Some(value) = self.lookup_shortcut {
-            settings.lookup_shortcut = value;
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                settings.lookup_shortcut = trimmed.to_string();
+            }
         }
         if let Some(value) = self.search_shortcut {
-            settings.search_shortcut = value;
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                settings.search_shortcut = trimmed.to_string();
+            }
         }
         if let Some(value) = self.shift_click_enabled {
             settings.shift_click_enabled = value;
         }
         if let Some(value) = self.shift_click_modifier {
-            settings.shift_click_modifier = value;
+            if let Some(normalized) = database::normalize_click_modifier(&value) {
+                settings.shift_click_modifier = normalized;
+            }
         }
         if let Some(value) = self.shift_click_button {
-            settings.shift_click_button = value;
+            if let Some(normalized) = database::normalize_click_button(&value) {
+                settings.shift_click_button = normalized;
+            }
         }
         if let Some(value) = self.use_google_translate {
             settings.use_google_translate = value;
@@ -175,7 +195,7 @@ impl SettingsUpdate {
             settings.copy_on_click = value;
         }
         if let Some(value) = self.history_limit {
-            settings.history_limit = value;
+            settings.history_limit = database::clamp_history_limit_value(value);
         }
         if let Some(value) = self.auto_check_updates {
             settings.auto_check_updates = value;
@@ -315,6 +335,52 @@ async fn lookup_word(
         .await
 }
 
+/// History rows a renderer may request in one call. A negative SQLite limit
+/// means "unlimited", so the command has to clamp before it reaches the query.
+const HISTORY_QUERY_DEFAULT: i64 = 200;
+const HISTORY_QUERY_MIN: i64 = 1;
+const HISTORY_QUERY_MAX: i64 = 1000;
+
+fn clamp_history_query(limit: Option<i64>) -> i64 {
+    limit
+        .unwrap_or(HISTORY_QUERY_DEFAULT)
+        .clamp(HISTORY_QUERY_MIN, HISTORY_QUERY_MAX)
+}
+
+/// Bounds for the window sizes the renderer may request. The panel itself is
+/// small; a corrupted or hostile call must not reach `set_size`/`SetWindowPos`
+/// with a NaN, negative or enormous value.
+const PANEL_MIN_WIDTH: f64 = 200.0;
+const PANEL_MIN_HEIGHT: f64 = 160.0;
+const PANEL_MAX_SIZE: f64 = 2000.0;
+const TRAY_MIN_DIMENSION: f64 = 80.0;
+
+fn finite_dimension(value: f64, min: f64, max: f64) -> Option<f64> {
+    if !value.is_finite() || value <= 0.0 {
+        return None;
+    }
+    Some(value.clamp(min, max))
+}
+
+fn sanitize_panel_size(width: f64, height: f64) -> Option<(f64, f64)> {
+    let width = finite_dimension(width, PANEL_MIN_WIDTH, PANEL_MAX_SIZE)?;
+    let height = finite_dimension(height, PANEL_MIN_HEIGHT, PANEL_MAX_SIZE)?;
+    Some((width, height))
+}
+
+fn sanitize_tray_size(
+    width: f64,
+    height: f64,
+    card_width: f64,
+    card_height: f64,
+) -> Option<(f64, f64, f64, f64)> {
+    let width = finite_dimension(width, TRAY_MIN_DIMENSION, PANEL_MAX_SIZE)?;
+    let height = finite_dimension(height, TRAY_MIN_DIMENSION, PANEL_MAX_SIZE)?;
+    let card_width = finite_dimension(card_width, TRAY_MIN_DIMENSION, PANEL_MAX_SIZE)?;
+    let card_height = finite_dimension(card_height, TRAY_MIN_DIMENSION, PANEL_MAX_SIZE)?;
+    Some((width, height, card_width, card_height))
+}
+
 #[tauri::command]
 async fn get_history(
     state: tauri::State<'_, AppState>,
@@ -323,15 +389,11 @@ async fn get_history(
 ) -> Result<Vec<HistoryRow>> {
     state
         .db
-        .history(limit.unwrap_or(200), &query.unwrap_or_default())
+        .history(clamp_history_query(limit), &query.unwrap_or_default())
 }
 
 #[tauri::command]
-async fn set_history_saved(
-    state: tauri::State<'_, AppState>,
-    id: i64,
-    saved: bool,
-) -> Result<()> {
+async fn set_history_saved(state: tauri::State<'_, AppState>, id: i64, saved: bool) -> Result<()> {
     state.db.set_saved(id, saved)
 }
 
@@ -374,7 +436,9 @@ async fn profiles_path(state: tauri::State<'_, AppState>) -> Result<String> {
 /// Take the pending capture, if any. Consumed once so a re-render does not
 /// replay an old word.
 #[tauri::command]
-async fn take_pending_capture(state: tauri::State<'_, AppState>) -> Result<Option<capture::Capture>> {
+async fn take_pending_capture(
+    state: tauri::State<'_, AppState>,
+) -> Result<Option<capture::Capture>> {
     Ok(state.pending_capture.lock().take())
 }
 
@@ -551,6 +615,9 @@ async fn quit_app(app: AppHandle) -> Result<()> {
 /// Resize and position the panel next to the cursor, staying on screen.
 #[tauri::command]
 async fn place_panel(app: AppHandle, width: f64, height: f64) -> Result<()> {
+    let Some((width, height)) = sanitize_panel_size(width, height) else {
+        return Err(AppError::Invalid("invalid panel size".into()));
+    };
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return Ok(());
     };
@@ -566,6 +633,11 @@ async fn place_panel_tray_corner(
     card_width: f64,
     card_height: f64,
 ) -> Result<TrayMenuPlacement> {
+    let Some((width, height, card_width, card_height)) =
+        sanitize_tray_size(width, height, card_width, card_height)
+    else {
+        return Err(AppError::Invalid("invalid panel size".into()));
+    };
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return Ok(TrayMenuPlacement::default());
     };
@@ -583,6 +655,9 @@ async fn place_panel_tray_corner(
 
 #[tauri::command]
 async fn place_panel_center(app: AppHandle, width: f64, height: f64) -> Result<()> {
+    let Some((width, height)) = sanitize_panel_size(width, height) else {
+        return Err(AppError::Invalid("invalid panel size".into()));
+    };
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return Ok(());
     };
@@ -656,7 +731,10 @@ fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
 
     // Clamp into the work area, never above the monitor's own origin: with a
     // monitor to the left or above the primary one, that origin is negative.
-    x = x.max(area_x).min(area_x + area_w - physical_width).max(area_x);
+    x = x
+        .max(area_x)
+        .min(area_x + area_w - physical_width)
+        .max(area_x);
     y = y
         .max(area_y)
         .min(area_y + area_h - physical_height)
@@ -675,7 +753,9 @@ fn position_panel(window: &WebviewWindow, width: f64, height: f64) {
 /// placement needs afterwards comes from the stored anchor.
 fn read_tray_anchor(app: &AppHandle) -> Option<(i32, i32)> {
     use tauri::{Position, Size};
-    let rect = app.tray_by_id("main").and_then(|tray| tray.rect().ok().flatten())?;
+    let rect = app
+        .tray_by_id("main")
+        .and_then(|tray| tray.rect().ok().flatten())?;
     match (rect.position, rect.size) {
         (Position::Physical(p), Size::Physical(s)) => {
             Some((p.x + s.width as i32 / 2, p.y + s.height as i32 / 2))
@@ -722,9 +802,7 @@ fn suppress_window_transitions(window: &WebviewWindow) {
 fn apply_panel_window_rect(window: &WebviewWindow, x: i32, y: i32, width_px: u32, height_px: u32) {
     #[cfg(target_os = "windows")]
     {
-        use windows::Win32::UI::WindowsAndMessaging::{
-            SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER,
-        };
+        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
         if let Ok(hwnd) = window.hwnd() {
             let _ = unsafe {
                 SetWindowPos(
@@ -826,9 +904,7 @@ fn tray_menu_geometry(
     let card_w_px = card_w * scale;
     let card_h_px = card_h * scale;
     let canvas_w_px = (canvas_w * scale).round().max(card_w_px + 2.0 * frame);
-    let canvas_h_px_natural = (canvas_h * scale)
-        .round()
-        .max(card_h_px + 2.0 * frame);
+    let canvas_h_px_natural = (canvas_h * scale).round().max(card_h_px + 2.0 * frame);
     let natural_content_h = (canvas_h_px_natural - 2.0 * frame).max(card_h_px);
     let flyout_w_px = (canvas_w_px - 2.0 * frame - card_w_px - gap).max(0.0);
     let reserve_px = flyout_w_px + gap;
@@ -866,14 +942,14 @@ fn tray_menu_geometry(
     // One side holds the whole reserved slot and the other does not: take the
     // one that does. When neither holds it, open toward the screen center from
     // the half the tray icon sits in, the same tie the sibling trays break.
-    let opens_right =
-        if reserve_px <= 0.0 || (space_left >= reserve_px && space_right < reserve_px) {
-            false
-        } else if space_right >= reserve_px && space_left < reserve_px {
-            true
-        } else {
-            axf < (min_x + max_x) / 2.0
-        };
+    let opens_right = if reserve_px <= 0.0 || (space_left >= reserve_px && space_right < reserve_px)
+    {
+        false
+    } else if space_right >= reserve_px && space_left < reserve_px {
+        true
+    } else {
+        axf < (min_x + max_x) / 2.0
+    };
 
     // Align the taller reserved canvas from the half of the screen the tray
     // icon sits in, so the flyout area extends toward the center instead of off
@@ -895,9 +971,7 @@ fn tray_menu_geometry(
     } else {
         (card_y + card_h_px - min_y).max(0.0)
     };
-    let content_h = natural_content_h
-        .min(room_to_edge.min(work_h))
-        .max(1.0);
+    let content_h = natural_content_h.min(room_to_edge.min(work_h)).max(1.0);
     let canvas_h_px = (content_h + 2.0 * frame).round().max(1.0);
 
     let side_room = if opens_right { space_right } else { space_left };
@@ -905,9 +979,9 @@ fn tray_menu_geometry(
 
     let (x, width_px, card_left, flyout_left, flyout_max_width) = if narrow {
         /* The work area cannot hold card + slot side by side. Keep the card at
-           its seat, clamp the flyout width to the stage if even it alone does
-           not fit, and lay the flyout over the card at the screen-side edge so
-           it stays fully inside the window. */
+        its seat, clamp the flyout width to the stage if even it alone does
+        not fit, and lay the flyout over the card at the screen-side edge so
+        it stays fully inside the window. */
         let stage_max_w = (work_w - 2.0 * frame).max(card_w_px).max(1.0);
         let flyout_w = flyout_w_px.min(stage_max_w).max(1.0);
         let max_flyout_x = (max_x - flyout_w).max(min_x);
@@ -926,13 +1000,7 @@ fn tray_menu_geometry(
             .max(1.0);
         let card_left = ((card_x - window_x) / scale - TRAY_MENU_SHADOW_PAD).max(0.0);
         let flyout_left = ((flyout_x - window_x) / scale - TRAY_MENU_SHADOW_PAD).max(0.0);
-        (
-            window_x,
-            window_w,
-            card_left,
-            flyout_left,
-            flyout_w / scale,
-        )
+        (window_x, window_w, card_left, flyout_left, flyout_w / scale)
     } else {
         // The card is on the right when the flyout opens left, so the window
         // starts one reserved slot earlier; otherwise it starts at the card.
@@ -1053,8 +1121,8 @@ fn suppress_window_chrome(window: &WebviewWindow) {
     if let Ok(handle) = window.hwnd() {
         use windows::Win32::Foundation::HWND;
         use windows::Win32::Graphics::Dwm::{
-            DwmSetWindowAttribute, DWMWINDOWATTRIBUTE, DWMWA_WINDOW_CORNER_PREFERENCE,
-            DWMWCP_DONOTROUND,
+            DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+            DWMWINDOWATTRIBUTE,
         };
         let hwnd = HWND(handle.0 as _);
         let corner_pref = DWMWCP_DONOTROUND.0 as u32;
@@ -1108,7 +1176,11 @@ fn tray_pin_tip_monitor(app: &AppHandle, window: &WebviewWindow) -> Option<tauri
 }
 
 fn position_tray_pin_tip(window: &WebviewWindow, logical_height: f64) {
-    let clamped_h = logical_height.clamp(120.0, 460.0);
+    let clamped_h = if logical_height.is_finite() {
+        logical_height.clamp(120.0, 460.0)
+    } else {
+        TRAY_PIN_TIP_HEIGHT
+    };
     let monitor = tray_pin_tip_monitor(window.app_handle(), window);
     if let Some(monitor) = monitor {
         let scale = monitor.scale_factor();
@@ -1116,7 +1188,7 @@ fn position_tray_pin_tip(window: &WebviewWindow, logical_height: f64) {
         let w_px = (TRAY_PIN_TIP_WIDTH * scale).round() as i32;
         let h_px = (clamped_h * scale).round() as i32;
         /* No extra margin: the card already keeps 12 px of transparent padding
-           inside the window, so the visible edge lands next to the taskbar. */
+        inside the window, so the visible edge lands next to the taskbar. */
         let x = area.position.x + area.size.width as i32 - w_px;
         let y = area.position.y + area.size.height as i32 - h_px;
         let _ = window.set_size(PhysicalSize::new(w_px.max(1) as u32, h_px.max(1) as u32));
@@ -1475,8 +1547,8 @@ fn trigger_capture(app: &AppHandle) {
         let (x, y) = capture::cursor_position();
         let captured = capture::capture_at(x, y);
         log::info!(
-            "capture at ({x},{y}): word={:?} source={:?} {}ms process={}",
-            captured.word,
+            "capture at ({x},{y}): word_len={} source={:?} {}ms process={}",
+            captured.word.chars().count(),
             captured.source,
             captured.elapsed_ms,
             captured.process
@@ -1742,11 +1814,11 @@ pub fn run_app() {
                 std::thread::spawn(move || {
                     let captured = capture::capture_at(click.x, click.y);
                     log::info!(
-                        "click capture ({} click) at ({},{}): word={:?} source={:?}",
+                        "click capture ({} click) at ({},{}): word_len={} source={:?}",
                         click.modifier,
                         click.x,
                         click.y,
-                        captured.word,
+                        captured.word.chars().count(),
                         captured.source
                     );
                     if captured.word.is_empty() {
@@ -1853,7 +1925,10 @@ pub fn run_app() {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_tray_tooltip, languages, SettingsUpdate};
+    use super::{
+        clamp_history_query, format_tray_tooltip, languages, sanitize_panel_size,
+        sanitize_tray_size, SettingsUpdate, PANEL_MAX_SIZE, PANEL_MIN_HEIGHT, PANEL_MIN_WIDTH,
+    };
     use crate::database::Settings;
 
     /// A language that reached the picker but not the generated list would
@@ -1862,7 +1937,10 @@ mod tests {
     fn every_shipped_language_resolves_to_itself() {
         for code in languages::LANGUAGES {
             assert_eq!(languages::resolve_locale(code), *code);
-            assert!(!code.trim().is_empty(), "a shipped language has an empty code");
+            assert!(
+                !code.trim().is_empty(),
+                "a shipped language has an empty code"
+            );
         }
     }
 
@@ -1874,7 +1952,10 @@ mod tests {
         assert_eq!(languages::resolve_locale("de_AT"), "de");
         assert_eq!(languages::resolve_locale("pt-BR"), "pt");
         assert_eq!(languages::resolve_locale("fr"), "fr");
-        assert_eq!(languages::resolve_locale("ja-JP"), languages::DEFAULT_LANGUAGE);
+        assert_eq!(
+            languages::resolve_locale("ja-JP"),
+            languages::DEFAULT_LANGUAGE
+        );
         assert_eq!(languages::resolve_locale(""), languages::DEFAULT_LANGUAGE);
     }
 
@@ -1905,9 +1986,17 @@ mod tests {
         assert_eq!(format_tray_tooltip(None), "CyberWords");
         assert_eq!(format_tray_tooltip(Some("")), "CyberWords");
         assert_eq!(format_tray_tooltip(Some("   ")), "CyberWords");
-        let long = format_tray_tooltip(Some("Ctrl+Alt+Shift+Super+Meta+Win+Hyper+Command+Option+Shift+KeyX"));
-        assert!(long.chars().count() <= 63, "tooltip exceeds 63 chars: {long}");
-        assert!(long.ends_with('…'), "long tooltip must end with an ellipsis: {long}");
+        let long = format_tray_tooltip(Some(
+            "Ctrl+Alt+Shift+Super+Meta+Win+Hyper+Command+Option+Shift+KeyX",
+        ));
+        assert!(
+            long.chars().count() <= 63,
+            "tooltip exceeds 63 chars: {long}"
+        );
+        assert!(
+            long.ends_with('…'),
+            "long tooltip must end with an ellipsis: {long}"
+        );
     }
 
     /// A partial patch from Settings leaves the fields Rust commands own
@@ -1955,6 +2044,103 @@ mod tests {
 
         assert!(!settings.has_seen_tray_pin_tip);
         assert!(settings.skipped_update_version.is_empty());
+    }
+
+    #[test]
+    fn partial_settings_updates_reject_unsupported_values() {
+        let mut settings = Settings {
+            ui_language: "en".into(),
+            target_language: "en".into(),
+            source_language: "auto".into(),
+            theme: "cyberwords".into(),
+            accent_tint: "cyan".into(),
+            lookup_shortcut: "Alt+Shift+D".into(),
+            search_shortcut: "Alt+Shift+F".into(),
+            shift_click_modifier: "Alt".into(),
+            shift_click_button: "left".into(),
+            history_limit: 500,
+            ..Default::default()
+        };
+        let update: SettingsUpdate = serde_json::from_value(serde_json::json!({
+            "ui_language": "xx",
+            "target_language": "auto",
+            "source_language": "klingon",
+            "theme": "neon",
+            "accent_tint": "plasma",
+            "lookup_shortcut": "   ",
+            "search_shortcut": "Ctrl+Shift+F",
+            "shift_click_modifier": "Hyper",
+            "shift_click_button": "middle",
+            "history_limit": -5
+        }))
+        .unwrap();
+
+        update.apply(&mut settings);
+
+        assert_eq!(settings.ui_language, "en");
+        assert_eq!(settings.target_language, "en");
+        assert_eq!(settings.source_language, "auto");
+        assert_eq!(settings.theme, "cyberwords");
+        assert_eq!(settings.accent_tint, "cyan");
+        assert_eq!(settings.lookup_shortcut, "Alt+Shift+D");
+        assert_eq!(settings.search_shortcut, "Ctrl+Shift+F");
+        assert_eq!(settings.shift_click_modifier, "Alt");
+        assert_eq!(settings.shift_click_button, "left");
+        assert_eq!(settings.history_limit, crate::database::HISTORY_LIMIT_MIN);
+    }
+
+    #[test]
+    fn supported_settings_values_are_normalized_and_clamped() {
+        let mut settings = Settings::default();
+        let update: SettingsUpdate = serde_json::from_value(serde_json::json!({
+            "ui_language": " ES ",
+            "target_language": "FR",
+            "source_language": "DE",
+            "theme": " Light ",
+            "accent_tint": " SILVER ",
+            "shift_click_modifier": "Ctrl",
+            "shift_click_button": "RIGHT",
+            "history_limit": 99999
+        }))
+        .unwrap();
+
+        update.apply(&mut settings);
+
+        assert_eq!(settings.ui_language, "es");
+        assert_eq!(settings.target_language, "fr");
+        assert_eq!(settings.source_language, "de");
+        assert_eq!(settings.theme, "light");
+        assert_eq!(settings.accent_tint, "silver");
+        assert_eq!(settings.shift_click_modifier, "Ctrl");
+        assert_eq!(settings.shift_click_button, "right");
+        assert_eq!(settings.history_limit, crate::database::HISTORY_LIMIT_MAX);
+    }
+
+    #[test]
+    fn history_queries_are_clamped_before_sql() {
+        assert_eq!(clamp_history_query(None), 200);
+        assert_eq!(clamp_history_query(Some(-1)), 1);
+        assert_eq!(clamp_history_query(Some(0)), 1);
+        assert_eq!(clamp_history_query(Some(300)), 300);
+        assert_eq!(clamp_history_query(Some(100_000)), 1000);
+    }
+
+    #[test]
+    fn panel_sizes_are_checked_before_resizing() {
+        assert!(sanitize_panel_size(f64::NAN, 400.0).is_none());
+        assert!(sanitize_panel_size(430.0, f64::INFINITY).is_none());
+        assert!(sanitize_panel_size(-1.0, 400.0).is_none());
+        assert_eq!(
+            sanitize_panel_size(10.0, 10.0),
+            Some((PANEL_MIN_WIDTH, PANEL_MIN_HEIGHT))
+        );
+        assert_eq!(
+            sanitize_panel_size(99999.0, 99999.0),
+            Some((PANEL_MAX_SIZE, PANEL_MAX_SIZE))
+        );
+        assert!(sanitize_tray_size(640.0, 640.0, f64::NAN, 400.0).is_none());
+        assert!(sanitize_tray_size(640.0, 640.0, 250.0, -3.0).is_none());
+        assert!(sanitize_tray_size(640.0, 640.0, 250.0, 430.0).is_some());
     }
 }
 
@@ -2145,7 +2331,11 @@ mod tray_placement_tests {
         // Card seat: right edge against the work area, bottom above the bar.
         approx(p.content_max_height, 506.0, "content max height");
         approx(geometry.x + 12.0 + 306.0 + 4.0, 1668.0, "card left seat");
-        approx(geometry.y + geometry.height_px - 12.0, 1040.0, "card bottom seat");
+        approx(
+            geometry.y + geometry.height_px - 12.0,
+            1040.0,
+            "card bottom seat",
+        );
     }
 
     /// A work area narrower than card + slot keeps the card seat, clamps the
@@ -2222,7 +2412,11 @@ mod tray_placement_tests {
         approx(p.content_max_height, 420.0, "content max height");
         approx(geometry.height_px, 444.0, "window height");
         approx(geometry.y, -12.0, "window top keeps the 12px frame");
-        approx(geometry.y + geometry.height_px - 12.0, 420.0, "card bottom seat");
+        approx(
+            geometry.y + geometry.height_px - 12.0,
+            420.0,
+            "card bottom seat",
+        );
     }
 
     /// Logical offsets and the content cap survive a fractional display scale.
@@ -2244,6 +2438,10 @@ mod tray_placement_tests {
         approx(p.flyout_max_width, 306.4, "flyout max width");
         approx(p.content_max_height, 506.4, "content max height");
         let stage_left = geometry.x + 15.0;
-        approx((stage_left + p.card_left * 1.25) / 1.25, 248.0, "card logical seat");
+        approx(
+            (stage_left + p.card_left * 1.25) / 1.25,
+            248.0,
+            "card logical seat",
+        );
     }
 }

@@ -21,6 +21,82 @@ use crate::providers::WordEntry;
 /// typo upstream can stay visible.
 const CACHE_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 
+/// Bounds accepted for the history limit. The stored value is clamped when a
+/// profile loads and when the renderer saves a patch, so a negative or huge
+/// number can never reach the SQL `LIMIT` clause.
+pub const HISTORY_LIMIT_MIN: i64 = 50;
+pub const HISTORY_LIMIT_MAX: i64 = 10_000;
+
+/// Language codes offered by the source and target pickers in
+/// `frontend/src/data/languages.ts`. `auto` is valid only as a source.
+const SUPPORTED_LANGUAGES: &[&str] = &[
+    "en", "es", "fr", "de", "it", "pt", "nl", "ru", "ja", "zh", "ko", "ar", "hi", "tr", "pl", "sv",
+    "da", "fi", "el", "he", "uk",
+];
+
+const THEMES: &[&str] = &["cyberwords", "gray", "light", "system"];
+
+const ACCENT_TINTS: &[&str] = &[
+    "cyan", "blue", "violet", "pink", "rose", "red", "coral", "amber", "green", "silver",
+];
+
+const CLICK_MODIFIERS: &[&str] = &["Ctrl", "Alt", "Shift"];
+const CLICK_BUTTONS: &[&str] = &["left", "right"];
+
+/// Normalize an interface language against the shipped registry, or reject it.
+pub(crate) fn normalize_ui_language(value: &str) -> Option<String> {
+    let normalized = value.trim().to_ascii_lowercase();
+    crate::languages::LANGUAGES
+        .contains(&normalized.as_str())
+        .then_some(normalized)
+}
+
+/// Normalize a source language, where `auto` is the only non-code value.
+pub(crate) fn normalize_source_language(value: &str) -> Option<String> {
+    let normalized = value.trim().to_ascii_lowercase();
+    (normalized == "auto" || SUPPORTED_LANGUAGES.contains(&normalized.as_str()))
+        .then_some(normalized)
+}
+
+/// Normalize a translation target against the picker list. `auto` is not a
+/// target: the caller has to pick a concrete language.
+pub(crate) fn normalize_target_language(value: &str) -> Option<String> {
+    let normalized = value.trim().to_ascii_lowercase();
+    SUPPORTED_LANGUAGES
+        .contains(&normalized.as_str())
+        .then_some(normalized)
+}
+
+pub(crate) fn normalize_theme(value: &str) -> Option<String> {
+    let normalized = value.trim().to_ascii_lowercase();
+    THEMES.contains(&normalized.as_str()).then_some(normalized)
+}
+
+pub(crate) fn normalize_accent_tint(value: &str) -> Option<String> {
+    let normalized = value.trim().to_ascii_lowercase();
+    ACCENT_TINTS
+        .contains(&normalized.as_str())
+        .then_some(normalized)
+}
+
+pub(crate) fn normalize_click_modifier(value: &str) -> Option<String> {
+    let normalized = value.trim();
+    CLICK_MODIFIERS
+        .contains(&normalized)
+        .then(|| normalized.to_string())
+}
+
+pub(crate) fn normalize_click_button(value: &str) -> Option<String> {
+    let normalized = value.trim().to_ascii_lowercase();
+    CLICK_BUTTONS
+        .contains(&normalized.as_str())
+        .then_some(normalized)
+}
+
+pub(crate) fn clamp_history_limit_value(value: i64) -> i64 {
+    value.clamp(HISTORY_LIMIT_MIN, HISTORY_LIMIT_MAX)
+}
+
 /// Version of the meaning of a cached entry.
 ///
 /// Bump this whenever the code that fills the cache changes what a stored
@@ -183,6 +259,44 @@ impl Default for Settings {
             show_suite_recommendations: true,
             pinned: None,
         }
+    }
+}
+
+impl Settings {
+    /// Repair every field whose value is outside the supported domain.
+    ///
+    /// A profile can be written by an older build, edited by hand or patched by
+    /// a renderer bug. Applying the invariants here keeps an unknown language,
+    /// theme, tint, click mode, empty shortcut or out-of-range history limit
+    /// from propagating into queries or UI state.
+    pub fn sanitize(&mut self) {
+        self.ui_language = normalize_ui_language(&self.ui_language)
+            .unwrap_or_else(|| crate::languages::DEFAULT_LANGUAGE.to_string());
+        self.source_language =
+            normalize_source_language(&self.source_language).unwrap_or_else(|| "auto".into());
+        self.target_language = normalize_target_language(&self.target_language)
+            .unwrap_or_else(|| self.ui_language.clone());
+        self.theme = normalize_theme(&self.theme).unwrap_or_else(|| "cyberwords".into());
+        self.accent_tint =
+            normalize_accent_tint(&self.accent_tint).unwrap_or_else(default_accent_tint);
+        self.shift_click_modifier =
+            normalize_click_modifier(&self.shift_click_modifier).unwrap_or_else(|| "Alt".into());
+        self.shift_click_button =
+            normalize_click_button(&self.shift_click_button).unwrap_or_else(default_left);
+        self.history_limit = clamp_history_limit_value(self.history_limit);
+
+        let lookup = self.lookup_shortcut.trim();
+        self.lookup_shortcut = if lookup.is_empty() {
+            "Alt+Shift+D".into()
+        } else {
+            lookup.to_string()
+        };
+        let search = self.search_shortcut.trim();
+        self.search_shortcut = if search.is_empty() {
+            "Alt+Shift+F".into()
+        } else {
+            search.to_string()
+        };
     }
 }
 
@@ -365,11 +479,9 @@ impl Database {
         let raw: Option<String> = {
             let connection = self.connection.lock();
             connection
-                .query_row(
-                    "SELECT value FROM settings WHERE key = 'main'",
-                    [],
-                    |row| row.get(0),
-                )
+                .query_row("SELECT value FROM settings WHERE key = 'main'", [], |row| {
+                    row.get(0)
+                })
                 .optional()?
         };
 
@@ -378,10 +490,22 @@ impl Database {
                 // Existing installations before the onboarding flag should never
                 // see the first-run wizard on upgrade. If a stored row misses
                 // `onboarding_done`, mark it complete and persist once.
-                let missing_onboarding = serde_json::from_str::<serde_json::Value>(&json)
-                    .map(|value| value.get("onboarding_done").is_none())
-                    .unwrap_or(false);
-                let mut parsed: Settings = serde_json::from_str(&json).unwrap_or_default();
+                let value = match serde_json::from_str::<serde_json::Value>(&json) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        self.recover_corrupt_settings(&json, &error.to_string());
+                        return Ok(self.reset_settings_after_corruption());
+                    }
+                };
+                let missing_onboarding = value.get("onboarding_done").is_none();
+                let mut parsed: Settings = match serde_json::from_value(value) {
+                    Ok(parsed) => parsed,
+                    Err(error) => {
+                        self.recover_corrupt_settings(&json, &error.to_string());
+                        return Ok(self.reset_settings_after_corruption());
+                    }
+                };
+                parsed.sanitize();
                 if missing_onboarding {
                     parsed.onboarding_done = true;
                     let _ = self.save_settings(&parsed);
@@ -390,6 +514,34 @@ impl Database {
             }
             None => Ok(Settings::default()),
         }
+    }
+
+    /// Keep the raw profile blob before discarding it, so a corrupt row is not
+    /// lost without a trace. The backup lives beside the database with a
+    /// timestamped name.
+    fn recover_corrupt_settings(&self, raw: &str, detail: &str) {
+        let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%.3fZ");
+        let backup = self
+            .path
+            .with_file_name(format!("cyberwords-settings-backup-{stamp}.json"));
+        match std::fs::write(&backup, raw) {
+            Ok(()) => log::warn!(
+                "settings row could not be parsed ({detail}); raw profile saved to {}",
+                backup.display()
+            ),
+            Err(error) => log::warn!(
+                "settings row could not be parsed ({detail}); backup to {} failed: {error}",
+                backup.display()
+            ),
+        }
+    }
+
+    fn reset_settings_after_corruption(&self) -> Settings {
+        let fallback = Settings::default();
+        if let Err(error) = self.save_settings(&fallback) {
+            log::warn!("could not replace corrupt settings with defaults: {error}");
+        }
+        fallback
     }
 
     pub fn save_settings(&self, settings: &Settings) -> Result<()> {
@@ -619,12 +771,95 @@ mod tests {
         let (db, dir) = temp_db();
         let mut settings = db.load_settings().unwrap();
         settings.theme = "light".into();
-        settings.history_limit = 42;
+        settings.history_limit = 420;
         db.save_settings(&settings).unwrap();
 
         let reloaded = db.load_settings().unwrap();
         assert_eq!(reloaded.theme, "light");
-        assert_eq!(reloaded.history_limit, 42);
+        assert_eq!(reloaded.history_limit, 420);
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn loaded_settings_are_sanitized_to_supported_values() {
+        let (db, dir) = temp_db();
+        let settings = Settings {
+            ui_language: "xx".into(),
+            source_language: "nope".into(),
+            target_language: "auto".into(),
+            theme: "neon".into(),
+            accent_tint: "plasma".into(),
+            shift_click_modifier: "Hyper".into(),
+            shift_click_button: "middle".into(),
+            history_limit: -5,
+            lookup_shortcut: "   ".into(),
+            search_shortcut: "".into(),
+            ..Default::default()
+        };
+        db.save_settings(&settings).unwrap();
+
+        let loaded = db.load_settings().unwrap();
+        assert_eq!(loaded.ui_language, crate::languages::DEFAULT_LANGUAGE);
+        assert_eq!(loaded.source_language, "auto");
+        assert_eq!(loaded.target_language, crate::languages::DEFAULT_LANGUAGE);
+        assert_eq!(loaded.theme, "cyberwords");
+        assert_eq!(loaded.accent_tint, "cyan");
+        assert_eq!(loaded.shift_click_modifier, "Alt");
+        assert_eq!(loaded.shift_click_button, "left");
+        assert_eq!(loaded.history_limit, HISTORY_LIMIT_MIN);
+        assert_eq!(loaded.lookup_shortcut, "Alt+Shift+D");
+        assert_eq!(loaded.search_shortcut, "Alt+Shift+F");
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn corrupt_settings_are_backed_up_and_replaced_with_defaults() {
+        let (db, dir) = temp_db();
+        let raw = "{ this is not valid json";
+        {
+            let connection = db.connection.lock();
+            connection
+                .execute(
+                    "INSERT INTO settings (key, value) VALUES ('main', ?1)",
+                    params![raw],
+                )
+                .unwrap();
+        }
+
+        let loaded = db.load_settings().unwrap();
+        assert_eq!(loaded.history_limit, 500);
+        assert!(!loaded.onboarding_done);
+
+        let backups: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("cyberwords-settings-backup-")
+            })
+            .collect();
+        assert_eq!(backups.len(), 1, "the corrupt blob was not backed up");
+        assert_eq!(std::fs::read_to_string(backups[0].path()).unwrap(), raw);
+
+        // The corrupt row was replaced, so a second load is clean and creates
+        // no further backup.
+        let reloaded = db.load_settings().unwrap();
+        assert_eq!(reloaded.history_limit, 500);
+        let backups_after = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("cyberwords-settings-backup-")
+            })
+            .count();
+        assert_eq!(backups_after, 1);
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -799,12 +1034,20 @@ mod tests {
 
         // "%" used to match every row; now it only matches the literal.
         let percent = db.history(10, "%").unwrap();
-        assert_eq!(percent.len(), 1, "a percent sign still behaves as a wildcard");
+        assert_eq!(
+            percent.len(),
+            1,
+            "a percent sign still behaves as a wildcard"
+        );
         assert_eq!(percent[0].word, "50%");
 
         // "_" used to match any single character.
         let underscore = db.history(10, "a_b").unwrap();
-        assert_eq!(underscore.len(), 1, "an underscore still behaves as a wildcard");
+        assert_eq!(
+            underscore.len(),
+            1,
+            "an underscore still behaves as a wildcard"
+        );
         assert_eq!(underscore[0].word, "a_b");
 
         // A plain substring still works, which is the normal case.
@@ -1012,7 +1255,10 @@ mod tests {
     fn the_provider_mask_separates_cache_entries() {
         let mut settings = Settings::default();
         let all = provider_mask(&settings);
-        assert_eq!(all, 15, "the default profile does not enable every provider");
+        assert_eq!(
+            all, 15,
+            "the default profile does not enable every provider"
+        );
 
         settings.use_wiktionary = false;
         let without_wiki = provider_mask(&settings);
