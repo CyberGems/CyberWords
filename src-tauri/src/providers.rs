@@ -9,6 +9,7 @@
 //! third-party services the user queries directly; the About panel lists them
 //! and the Settings page explains what leaves the machine.
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -33,12 +34,15 @@ const USER_AGENT: &str = concat!(
 /// rather than only the `Ok` case.
 static CLIENT: OnceLock<std::result::Result<reqwest::Client, String>> = OnceLock::new();
 
-fn client() -> Result<reqwest::Client, AppError> {
+pub(crate) fn client() -> Result<reqwest::Client, AppError> {
     CLIENT
         .get_or_init(|| {
             reqwest::Client::builder()
                 .user_agent(USER_AGENT)
                 .timeout(Duration::from_secs(12))
+                // A stalled body must leave the timeout budget too, not park a
+                // worker until the server closes the connection.
+                .read_timeout(Duration::from_secs(12))
                 // A lookup asks a handful of hosts; keeping a few idle
                 // connections per host removes the handshake from the next one.
                 .pool_idle_timeout(Duration::from_secs(90))
@@ -47,6 +51,41 @@ fn client() -> Result<reqwest::Client, AppError> {
         })
         .clone()
         .map_err(AppError::Network)
+}
+
+/// Largest JSON body accepted from a provider. Responses are small by design;
+/// a hostile or broken endpoint must not be able to exhaust memory.
+const MAX_JSON_BYTES: usize = 2 * 1024 * 1024;
+
+/// Read a response body chunk by chunk and refuse to buffer past `limit`.
+pub(crate) async fn read_limited(
+    mut response: reqwest::Response,
+    limit: usize,
+    provider: &str,
+) -> Result<Vec<u8>, AppError> {
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| AppError::Network(error.to_string()))?
+    {
+        if bytes.len().saturating_add(chunk.len()) > limit {
+            return Err(AppError::Provider(format!(
+                "{provider}: response exceeds {limit} bytes"
+            )));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
+
+async fn json_limited<T: DeserializeOwned>(
+    response: reqwest::Response,
+    provider: &str,
+) -> Result<T, AppError> {
+    let bytes = read_limited(response, MAX_JSON_BYTES, provider).await?;
+    serde_json::from_slice(&bytes)
+        .map_err(|error| AppError::Provider(format!("{provider}: {error}")))
 }
 
 /// One sense of a word under a part of speech.
@@ -179,10 +218,7 @@ pub async fn google_translate(
         )));
     }
 
-    let payload: GtxResponse = response
-        .json()
-        .await
-        .map_err(|e| AppError::Provider(format!("google_translate: {e}")))?;
+    let payload: GtxResponse = json_limited(response, "google_translate").await?;
 
     let mut entry = WordEntry {
         query: text.to_string(),
@@ -257,10 +293,7 @@ async fn datamuse(relation: &str, word: &str, limit: u8) -> Result<Vec<String>, 
             response.status().as_u16()
         )));
     }
-    let words: Vec<DatamuseWord> = response
-        .json()
-        .await
-        .map_err(|e| AppError::Provider(format!("datamuse: {e}")))?;
+    let words: Vec<DatamuseWord> = json_limited(response, "datamuse").await?;
     Ok(words.into_iter().map(|w| w.word).collect())
 }
 
@@ -331,10 +364,7 @@ pub async fn free_dictionary(word: &str) -> Result<WordEntry, AppError> {
             response.status().as_u16()
         )));
     }
-    let entries: Vec<FdEntry> = response
-        .json()
-        .await
-        .map_err(|e| AppError::Provider(format!("free_dictionary: {e}")))?;
+    let entries: Vec<FdEntry> = json_limited(response, "free_dictionary").await?;
 
     let mut entry = WordEntry {
         source_lang: "en".into(),
@@ -441,10 +471,8 @@ pub async fn wiktionary(word: &str, lang: &str) -> Result<WordEntry, AppError> {
             response.status().as_u16()
         )));
     }
-    let groups: std::collections::HashMap<String, Vec<WikiDefinitionPage>> = response
-        .json()
-        .await
-        .map_err(|e| AppError::Provider(format!("wiktionary: {e}")))?;
+    let groups: std::collections::HashMap<String, Vec<WikiDefinitionPage>> =
+        json_limited(response, "wiktionary").await?;
 
     let mut entry = WordEntry {
         query: word.to_string(),
@@ -534,10 +562,7 @@ pub async fn mymemory_translate(
             response.status().as_u16()
         )));
     }
-    let payload: MyMemoryResponse = response
-        .json()
-        .await
-        .map_err(|e| AppError::Provider(format!("mymemory: {e}")))?;
+    let payload: MyMemoryResponse = json_limited(response, "mymemory").await?;
 
     // MyMemory reports quota exhaustion inside a 200 response.
     if payload.response_status.as_u64().unwrap_or(200) >= 400 {
