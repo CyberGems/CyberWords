@@ -96,8 +96,6 @@ interface TrayMenuViewProps {
  * show state (pin, update) report it in their description or their mark, so a
  * pinned panel never looks stuck.
  */
-const DONATE_HEART = '#F43F5E';
-
 /** Transparent frame around the card, counted twice: the window is this much
   bigger than the content so the shadow and the rounded corners have room. It
   matches PAD in src-tauri/src/lib.rs. */
@@ -531,8 +529,8 @@ export function TrayMenuView({
               icon={
                 <Heart
                   size={14}
-                  color={DONATE_HEART}
-                  fill={DONATE_HEART}
+                  className="donate-heart"
+                  fill="currentColor"
                   stroke="none"
                   aria-hidden="true"
                 />

@@ -7,7 +7,7 @@ import { TrayPinAnimation } from './TrayPinAnimation';
 import { Tooltip } from './Tooltip';
 import { trayPinDontShow } from '../state/trayPinState';
 
-const DEFAULT_PRIMARY_FILL = '#0e7490';
+const DEFAULT_PRIMARY_FILL = 'var(--tray-pin-fill-fallback)';
 
 function withReadableWhiteText(r: number, g: number, b: number): string {
   const linearize = (value: number): number => {
@@ -26,7 +26,7 @@ function withReadableWhiteText(r: number, g: number, b: number): string {
     }
   }
 
-  return '#000000';
+  return 'var(--tray-pin-dark)';
 }
 
 function readPrimaryFill(): string {
@@ -162,7 +162,11 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
             }`}
             style={
               dontShow
-                ? { backgroundColor: primaryFill, borderColor: primaryFill, color: '#ffffff' }
+                ? {
+                    backgroundColor: primaryFill,
+                    borderColor: primaryFill,
+                    color: 'var(--tray-pin-ink)',
+                  }
                 : undefined
             }
             aria-hidden="true"
@@ -193,7 +197,11 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
           type="button"
           onClick={() => onOpenSettings(automatic && dontShow)}
           className="update-primary"
-          style={{ backgroundColor: primaryFill, borderColor: primaryFill, color: '#ffffff' }}
+          style={{
+            backgroundColor: primaryFill,
+            borderColor: primaryFill,
+            color: 'var(--tray-pin-ink)',
+          }}
         >
           {t('trayPin.openSettings')}
         </button>

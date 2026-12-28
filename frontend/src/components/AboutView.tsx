@@ -39,8 +39,6 @@ interface UpdateStatusPayload {
   version: string;
 }
 
-const DONATE_HEART = '#F43F5E';
-
 /**
  * The dedicated About view. It follows the suite pattern: adaptive brand,
  * version and description, updates, the other CyberGems apps, and a footer of
@@ -395,8 +393,8 @@ export function AboutView({ settings, onShowOnboarding, onOpenUpdate }: AboutVie
               <Heart
                 size={14}
                 aria-hidden="true"
-                color={DONATE_HEART}
-                fill={DONATE_HEART}
+                className="donate-heart"
+                fill="currentColor"
                 stroke="none"
               />
             </button>

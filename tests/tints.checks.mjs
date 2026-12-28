@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   BRAND_ICON_PALETTES,
   DEFAULT_TINT,
@@ -139,5 +140,32 @@ describe('CyberWords accent tints', () => {
       tab: '#d6d6d6',
       line: '#e2e2e2',
     });
+  });
+
+  it('keeps the CSS fallback brand tokens in sync with the cyan palette', () => {
+    const css = fs.readFileSync(new URL('../frontend/src/index.css', import.meta.url), 'utf8');
+    const blocks = {
+      light: /:root,\s*\.light\s*\{([\s\S]*?)\n {2}\}/,
+      gray: /\.gray\s*\{([\s\S]*?)\n {2}\}/,
+      cyberwords: /\.cyberwords\s*\{([\s\S]*?)\n {2}\}/,
+    };
+    const tokens = ['--donate-heart', '--tray-pin-fill-fallback', '--tray-pin-ink', '--tray-pin-dark'];
+    for (const face of FACES) {
+      const block = blocks[face].exec(css);
+      assert.ok(block, `index.css is missing the ${face} theme block`);
+      const palette = BRAND_ICON_PALETTES[face].cyan;
+      for (const key of ['base', 'mid', 'bright', 'tab', 'line']) {
+        const found = new RegExp(`--brand-${key}:\\s*(#[0-9a-fA-F]{6});`).exec(block[1]);
+        assert.ok(found, `${face} is missing --brand-${key}`);
+        assert.equal(
+          found[1].toLowerCase(),
+          palette[key].toLowerCase(),
+          `${face} --brand-${key} drifted from BRAND_ICON_PALETTES`,
+        );
+      }
+      for (const token of tokens) {
+        assert.match(block[1], new RegExp(`${token}:\\s*[^;]+;`), `${face} is missing ${token}`);
+      }
+    }
   });
 });
