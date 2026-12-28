@@ -17,11 +17,6 @@ function packageName(id: string): string {
 
 export default defineConfig({
   plugins: [react()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './frontend/src'),
-    },
-  },
   root: 'frontend',
   build: {
     outDir: '../dist',
