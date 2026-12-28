@@ -118,7 +118,7 @@ Mantén Ctrl, Alt o Shift y haz clic en una palabra para buscarla, como hacía B
 
 ### Acerca de
 
-Abre **Acerca de** desde el menú **Ayuda** del panel, el submenú **Ayuda** del menú de bandeja o **Ajustes → Acerca de**. Muestra la marca adaptativa, la versión instalada, la licencia GPL-3.0-only y, en la edición portable, un distintivo de portable.
+Abre **Acerca de** desde el menú **Ayuda** del panel, la cabecera de la tarjeta de bandeja, el menú lateral **Ayuda** de la bandeja o **Ajustes → Acerca de**. Muestra la marca adaptativa, la versión instalada, la licencia GPL-3.0-only y, en la edición portable, un distintivo de portable.
 
 La vista comprueba si hay actualizaciones, enlaza cinco aplicaciones destacadas de CyberGems, permite reabrir la configuración rápida y ofrece un pie con la web, la wiki, el repositorio, las incidencias, las versiones, la estrella en GitHub, la donación y la copia del diagnóstico. El diagnóstico incluye las versiones de la app y de Tauri, el motor WebView, la versión de Windows, el idioma, el tema y el estado de portable.
 
@@ -180,7 +180,7 @@ Puedes verificar el archivo por tu cuenta: compara su SHA-256 con el de la versi
 
 ## 🧭 Cómo usar la app
 
-CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar. El clic izquierdo en el icono de la bandeja abre directamente el panel de búsqueda, y el clic derecho abre el menú dentro del panel con búsqueda, historial, ajustes, ayuda, control de fijado y aviso de actualización. El tooltip de la bandeja muestra el atajo de consulta, y el aviso de primer arranque para fijar el icono se abre en su propia ventana pasiva sin quitar el foco.
+CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar. El clic izquierdo en el icono de la bandeja abre directamente el panel de búsqueda, y el clic derecho abre la tarjeta temática de bandeja con búsqueda, historial, ajustes, menús laterales de Ayuda y de la suite de CyberGems, control de fijado, entrada de actualización y cabecera de Acerca de. El menú lateral de la suite de CyberGems se puede ocultar en Ajustes → Acerca de. El tooltip de la bandeja muestra el atajo de consulta, y el aviso de primer arranque para fijar el icono se abre en su propia ventana pasiva sin quitar el foco.
 
 1. Apunta a una palabra en la app que estás leyendo y pulsa `Alt+Shift+D` para abrir el panel junto al puntero.
 2. Escribe una palabra en el campo de búsqueda del panel cuando la captura no esté disponible, y elige allí el idioma de destino.
