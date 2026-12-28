@@ -17,7 +17,6 @@
 
 use std::sync::Arc;
 use std::time::Duration;
-
 use crate::database::{Database, Settings};
 use crate::error::{AppError, ProviderNotice, Result};
 use crate::providers::{self, WordEntry};
@@ -81,6 +80,19 @@ fn definition_route<'a>(
     }
 }
 
+async fn db_blocking<T, F>(work: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T> + Send + 'static,
+{
+    match tokio::task::spawn_blocking(work).await {
+        Ok(result) => result,
+        Err(error) => Err(AppError::Storage(format!(
+            "blocking lookup task failed: {error}"
+        ))),
+    }
+}
+
 impl LookupService {
     pub fn new(db: Arc<Database>) -> Self {
         Self { db }
@@ -128,12 +140,18 @@ impl LookupService {
             crate::database::provider_mask(settings),
         );
 
-        if let Some(cached) = self.db.cache_get(&cache_key)? {
+        let db = self.db.clone();
+        let key = cache_key.clone();
+        let cached = db_blocking(move || db.cache_get(&key)).await?;
+        if let Some(cached) = cached {
             // A cached answer is still a lookup the user performed. Recording it
             // is what moves the word back to the top of the history and stamps
             // it with the time it was actually asked for; skipping this left the
             // list ordered by whichever lookup happened to hit the network first.
-            let _ = self.db.record_lookup(&cached, settings.history_limit);
+            let db = self.db.clone();
+            let record = cached.clone();
+            let history_limit = settings.history_limit;
+            let _ = db_blocking(move || db.record_lookup(&record, history_limit)).await;
             return Ok(cached);
         }
 
@@ -309,10 +327,18 @@ impl LookupService {
         // Cache only successful, complete lookups so a provider blip does not
         // get frozen for a month. A card with a missing translation or a
         // provider failure notice must be retried on the next lookup.
-        if cacheable(&entry) {
-            let _ = self.db.cache_put(&cache_key, &entry);
-        }
-        let _ = self.db.record_lookup(&entry, settings.history_limit);
+        let db = self.db.clone();
+        let key = cache_key.clone();
+        let stored = entry.clone();
+        let history_limit = settings.history_limit;
+        let _ = db_blocking(move || {
+            if cacheable(&stored) {
+                let _ = db.cache_put(&key, &stored);
+            }
+            let _ = db.record_lookup(&stored, history_limit);
+            Ok(())
+        })
+        .await;
         Ok(entry)
     }
 }

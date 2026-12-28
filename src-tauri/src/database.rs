@@ -377,6 +377,9 @@ impl Database {
             std::fs::create_dir_all(parent)?;
         }
         let connection = Connection::open(path)?;
+        // A second process or a slow writer must wait briefly instead of
+        // failing the first query with SQLITE_BUSY.
+        connection.busy_timeout(std::time::Duration::from_secs(5))?;
         // WAL keeps reads fast while a lookup writes history.
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
@@ -395,8 +398,12 @@ impl Database {
     }
 
     fn migrate(&self) -> Result<()> {
-        let connection = self.connection.lock();
-        connection.execute_batch(
+        let mut connection = self.connection.lock();
+        // Schema, deduplication, index creation and cache pruning are one
+        // atomic migration: a crash halfway cannot leave a partially migrated
+        // profile.
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(
             r#"
             CREATE TABLE IF NOT EXISTS cache (
                 cache_key   TEXT PRIMARY KEY,
@@ -433,7 +440,7 @@ impl Database {
         // duplicates, which would make its creation fail, so they are collapsed
         // once and only once: the survivor is the saved row when there is one
         // (saving a word is a deliberate act) and otherwise the most recent.
-        let has_unique: bool = connection
+        let has_unique: bool = transaction
             .query_row(
                 "SELECT 1 FROM sqlite_master
                  WHERE type = 'index' AND name = 'idx_history_unique'",
@@ -444,7 +451,7 @@ impl Database {
             .unwrap_or(false);
 
         if !has_unique {
-            connection.execute(
+            transaction.execute(
                 "DELETE FROM history WHERE id IN (
                     SELECT id FROM (
                         SELECT id, ROW_NUMBER() OVER (
@@ -456,7 +463,7 @@ impl Database {
                 )",
                 [],
             )?;
-            connection.execute_batch(
+            transaction.execute_batch(
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_history_unique
                      ON history (word, source_lang, target_lang);",
             )?;
@@ -466,10 +473,11 @@ impl Database {
         // because the key now carries the version. Dropping them here keeps the
         // profile from holding dead rows for a month, and it is cheap: the
         // prefix match walks the primary key.
-        connection.execute(
+        transaction.execute(
             "DELETE FROM cache WHERE cache_key NOT LIKE ?1",
             params![format!("v{CACHE_SCHEMA_VERSION}:%")],
         )?;
+        transaction.commit()?;
         Ok(())
     }
 
@@ -1283,6 +1291,19 @@ mod tests {
         let (db, dir) = temp_db();
         let loaded = db.load_settings().unwrap();
         assert!(!loaded.onboarding_done);
+        drop(db);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn opening_a_profile_configures_a_busy_timeout() {
+        let (db, dir) = temp_db();
+        let connection = db.connection.lock();
+        let timeout: i64 = connection
+            .query_row("PRAGMA busy_timeout", [], |row| row.get(0))
+            .unwrap();
+        assert!(timeout >= 5000, "busy_timeout was {timeout}");
+        drop(connection);
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
     }

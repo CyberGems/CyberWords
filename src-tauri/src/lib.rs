@@ -381,51 +381,77 @@ fn sanitize_tray_size(
     Some((width, height, card_width, card_height))
 }
 
+/// Run a blocking database or clipboard operation on the blocking thread pool
+/// instead of holding a Tokio worker on the single SQLite connection.
+async fn run_blocking<T, F>(work: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T> + Send + 'static,
+{
+    match tauri::async_runtime::spawn_blocking(work).await {
+        Ok(result) => result,
+        Err(error) => Err(AppError::Storage(format!(
+            "blocking task failed: {error}"
+        ))),
+    }
+}
+
 #[tauri::command]
 async fn get_history(
     state: tauri::State<'_, AppState>,
     query: Option<String>,
     limit: Option<i64>,
 ) -> Result<Vec<HistoryRow>> {
-    state
-        .db
-        .history(clamp_history_query(limit), &query.unwrap_or_default())
+    let db = state.db.clone();
+    let query = query.unwrap_or_default();
+    let limit = clamp_history_query(limit);
+    run_blocking(move || db.history(limit, &query)).await
 }
 
 #[tauri::command]
 async fn set_history_saved(state: tauri::State<'_, AppState>, id: i64, saved: bool) -> Result<()> {
-    state.db.set_saved(id, saved)
+    let db = state.db.clone();
+    run_blocking(move || db.set_saved(id, saved)).await
 }
 
 #[tauri::command]
 async fn delete_history_row(state: tauri::State<'_, AppState>, id: i64) -> Result<()> {
-    state.db.delete_history_row(id)
+    let db = state.db.clone();
+    run_blocking(move || db.delete_history_row(id)).await
 }
 
 #[tauri::command]
 async fn clear_history(state: tauri::State<'_, AppState>) -> Result<()> {
-    state.db.clear_history()
+    let db = state.db.clone();
+    run_blocking(move || db.clear_history()).await
 }
 
 #[tauri::command]
 async fn clear_cache(state: tauri::State<'_, AppState>) -> Result<()> {
-    state.db.cache_clear()
+    let db = state.db.clone();
+    run_blocking(move || db.cache_clear()).await
 }
 
 #[tauri::command]
 async fn copy_to_clipboard(app: AppHandle, text: String) -> Result<()> {
-    use tauri_plugin_clipboard_manager::ClipboardExt;
-    app.clipboard()
-        .write_text(text)
-        .map_err(|e| AppError::Storage(e.to_string()))
+    run_blocking(move || {
+        use tauri_plugin_clipboard_manager::ClipboardExt;
+        app.clipboard()
+            .write_text(text)
+            .map_err(|e| AppError::Storage(e.to_string()))
+    })
+    .await
 }
 
 #[tauri::command]
 async fn read_clipboard(app: AppHandle) -> Result<String> {
-    use tauri_plugin_clipboard_manager::ClipboardExt;
-    app.clipboard()
-        .read_text()
-        .map_err(|e| AppError::Storage(e.to_string()))
+    run_blocking(move || {
+        use tauri_plugin_clipboard_manager::ClipboardExt;
+        app.clipboard()
+            .read_text()
+            .map_err(|e| AppError::Storage(e.to_string()))
+    })
+    .await
 }
 
 #[tauri::command]

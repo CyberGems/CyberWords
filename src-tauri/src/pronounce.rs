@@ -22,6 +22,9 @@ use std::time::Duration;
 
 use crate::error::{AppError, Result};
 
+/// Largest audio payload accepted from the online endpoint.
+const MAX_AUDIO_BYTES: usize = 5 * 1024 * 1024;
+
 /// Which route produced the audio, so the UI can be honest about quality.
 #[derive(Debug, Clone, Copy, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -53,16 +56,9 @@ pub async fn fetch_audio(text: &str, language: &str) -> Result<Vec<u8>> {
         crate::providers::urlencoding(language),
         crate::providers::urlencoding(text)
     );
-    let response = reqwest::Client::builder()
-        .user_agent(concat!(
-            "CyberWords/",
-            env!("CARGO_PKG_VERSION"),
-            " (https://github.com/CyberGems/CyberWords)"
-        ))
-        .timeout(Duration::from_secs(10))
-        .build()
-        .map_err(|e| AppError::Network(e.to_string()))?
+    let response = crate::providers::client()?
         .get(&url)
+        .timeout(Duration::from_secs(10))
         .send()
         .await
         .map_err(|e| AppError::Network(e.to_string()))?;
@@ -79,11 +75,7 @@ pub async fn fetch_audio(text: &str, language: &str) -> Result<Vec<u8>> {
         .and_then(|value| value.to_str().ok())
         .unwrap_or("")
         .to_string();
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|e| AppError::Network(e.to_string()))?
-        .to_vec();
+    let bytes = crate::providers::read_limited(response, MAX_AUDIO_BYTES, "pronunciation").await?;
 
     // A rejection still comes back as 200 with an HTML error page, so the
     // audio signature is the real check, not the status code.
