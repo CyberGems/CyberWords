@@ -2,6 +2,42 @@
 
 All notable changes to CyberWords. English and Spanish entries cover the same changes.
 
+## [0.4.0] - 2026-12-28
+
+### 🇺🇸 English
+
+- Added a dedicated About view, opened from Settings, the panel Help menu and the tray Help flyout, with adaptive branding, version, license, update status, featured suite apps, quick setup access, footer links and copyable diagnostics.
+- Redesigned the tray menu as a glass card with side flyouts for Help and More from CyberGems, a clickable brand header, official suite app rows, chord keycaps, a pin check mark, a red exit row and a setting to hide suite recommendations.
+- Aligned the panel and tray Help menus with the suite order and labels, adding diagnostics, website, donate and star entries and renaming the welcome guide to Quick setup in all six languages.
+- Made text-field context menus keyboard accessible: focus lands on the first enabled action, arrows, Home and End navigate, Escape restores focus, and Ctrl+Z/Y/X/C/V/A work through the shared undo stack.
+- Standardized the search field highlight across lookup, settings, history and shortcut search, with an accent icon, animated underline, accent caret, reduced-motion support and a clear button.
+- Translated backend errors and provider notices in all six languages and surfaced global shortcut registration status in Settings.
+- Cleaned Wiktionary HTML, style, script, comment and entity artifacts from definitions and routed definitions by Google's detected language.
+- Fixed classic edit capture offset, limited the cache to complete lookups, layered Escape so it closes only the open menu or dialog, built windows after shared state, and made settings saves partial and synchronized with backend changes.
+- Stabilized tray menu geometry: fixed window and anchored card while flyouts swap, fit for narrow work areas, right-pointing chevrons, and readable white text on pin tip buttons.
+- Validated and normalized settings, profiles, shortcuts, history limits and window sizes; backed up corrupt settings before resetting them; kept existing global shortcuts on duplicate or invalid saves; stopped logging captured words.
+- Moved SQLite and clipboard work off the async runtime, made migrations and cache pruning atomic with a busy timeout, and bounded provider JSON, pronunciation audio and the shared HTTP client.
+- Serialized settings saves with failure rollback, discarded stale history results, and tracked pronunciation per clip with a backend completion event.
+- Fixed keyboard and screen-reader behavior: printable keys and Space no longer switch views on focused controls, loading and errors are announced, language selects are labelled, and the history delete button shows on focus.
+- Pinned all GitHub Actions references by commit SHA across workflows, added build provenance attestations and SBOM publication, and guarded those release protections.
+
+### 🇪🇸 Español
+
+- Añadimos una vista Acerca de dedicada, abierta desde Ajustes, el menú Ayuda del panel y el submenú Ayuda de la bandeja, con marca adaptativa, versión, licencia, estado de actualizaciones, aplicaciones destacadas del conjunto, acceso a la configuración rápida, enlaces en el pie y diagnóstico copiable.
+- Rediseñamos el menú de bandeja como una tarjeta de cristal con submenús laterales para Ayuda y Más de CyberGems, cabecera de marca pulsable, filas con las apps oficiales del conjunto, teclas de atajo, marca de verificación en la fila fijada, fila roja de salida y un ajuste para ocultar las recomendaciones del conjunto.
+- Alineamos los menús Ayuda del panel y de la bandeja con el orden y las etiquetas del conjunto, añadimos diagnóstico, web, donación y estrella, y renombramos la guía de bienvenida como Configuración rápida en los seis idiomas.
+- Hicimos accesibles por teclado los menús contextuales de campos de texto: el foco entra en la primera acción habilitada, las flechas, Inicio y Fin navegan, Escape devuelve el foco y Ctrl+Z/Y/X/C/V/A funcionan con la pila de deshacer compartida.
+- Unificamos el resaltado de los campos de búsqueda en búsqueda, ajustes, historial y hoja de atajos, con icono y cursor de acento, subrayado animado, soporte de movimiento reducido y botón de limpiar.
+- Traducimos los errores del backend y los avisos de proveedores a los seis idiomas y mostramos en Ajustes el estado de registro de los atajos globales.
+- Limpiamos restos de HTML, estilos, scripts, comentarios y entidades de Wiktionary en las definiciones y enrutamos las definiciones según el idioma detectado por Google.
+- Corregimos el desplazamiento en la captura de controles de edición clásicos, limitamos la caché a búsquedas completas, hicimos que Escape cierre solo el menú o diálogo abierto, creamos las ventanas después del estado compartido y enviamos guardados parciales de ajustes sincronizados con el backend.
+- Estabilizamos la geometría del menú de bandeja: ventana fija y tarjeta anclada mientras se cambian los submenús, encaje en áreas estrechas, chevrones hacia la derecha y texto blanco legible en los botones del aviso de fijar.
+- Validamos y normalizamos ajustes, perfiles, atajos, límites de historial y tamaños de ventana; respaldamos los ajustes corruptos antes de restablecerlos; conservamos los atajos globales existentes ante guardados duplicados o inválidos y dejamos de registrar las palabras capturadas.
+- Sacamos el trabajo de SQLite y portapapeles del runtime asíncrono, hicimos atómicas las migraciones y la poda de caché con un tiempo de espera ocupado, y acotamos el JSON de proveedores, el audio de pronunciación y el cliente HTTP compartido.
+- Serializamos los guardados de ajustes con reversión ante fallos, descartamos resultados obsoletos del historial y seguimos la pronunciación por clip con un evento de finalización del backend.
+- Corregimos el comportamiento de teclado y lector de pantalla: las teclas imprimibles y Espacio ya no cambian de vista con controles enfocados, la carga y los errores se anuncian, los selectores de idioma tienen nombre accesible y el botón de borrar del historial se ve al recibir foco.
+- Fijamos todas las referencias de GitHub Actions por SHA de commit en los workflows, añadimos atestaciones de procedencia de compilación y publicación de SBOM, y protegimos esas garantías con una guarda.
+
 ## [0.3.0] - 2026-12-23
 
 ### 🇺🇸 English
