@@ -19,11 +19,7 @@
     "noFallthroughCasesInSwitch": true,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["frontend/src/*"]
-    }
+    "forceConsistentCasingInFileNames": true
   },
   "include": ["frontend/src"],
   "references": [{ "path": "./tsconfig.node.json" }]

@@ -1697,7 +1697,7 @@ pub fn run_app() {
             window.additional_browser_args = Some(args.clone());
         }
     }
-    tauri::Builder::default()
+    let runner = tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::new()
                 // The builder ships with default targets; adding one without
@@ -1955,9 +1955,12 @@ pub fn run_app() {
             about::open_about_link,
             about::is_portable_build,
             github_star::star_repository,
-        ])
-        .run(context)
-        .expect("error while running CyberWords");
+        ]);
+    if let Err(error) = runner.run(context) {
+        log::error!("CyberWords failed to run: {error}");
+        eprintln!("CyberWords failed to run: {error}");
+        std::process::exit(1);
+    }
 }
 
 #[cfg(test)]

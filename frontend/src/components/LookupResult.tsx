@@ -185,9 +185,9 @@ export function LookupResult({
             <section key={`terms-${index}`}>
               {sense.part_of_speech && <div className="pos-label">{sense.part_of_speech}</div>}
               <div className="flex flex-wrap gap-1.5">
-                {sense.terms.map((term) => (
+                {sense.terms.map((term, termIndex) => (
                   <button
-                    key={term}
+                    key={`${term}-${termIndex}`}
                     type="button"
                     className="term-chip"
                     onClick={() => onTermClick(term)}
@@ -248,9 +248,9 @@ export function LookupResult({
             {t('panel.synonyms')}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {entry.synonyms.slice(0, 14).map((word) => (
+            {entry.synonyms.slice(0, 14).map((word, index) => (
               <button
-                key={word}
+                key={`${word}-${index}`}
                 type="button"
                 className="term-chip"
                 onClick={() => onTermClick(word)}
@@ -266,9 +266,9 @@ export function LookupResult({
         <section>
           <div className="section-label">{t('panel.antonyms')}</div>
           <div className="flex flex-wrap gap-1.5">
-            {entry.antonyms.slice(0, 10).map((word) => (
+            {entry.antonyms.slice(0, 10).map((word, index) => (
               <button
-                key={word}
+                key={`${word}-${index}`}
                 type="button"
                 className="term-chip"
                 onClick={() => onTermClick(word)}
