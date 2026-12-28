@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 import { useTheme } from './hooks/useTheme';
-import { TITLEBAR_HOTKEYS, chordFromEvent } from './lib/hotkeys';
+import { TITLEBAR_HOTKEYS, chordFromEvent, isSpaceKey } from './lib/hotkeys';
 import { createLookupTickets } from './lib/lookupTickets';
 import { mergeBackendOwnedSettings, toSettingsUpdate } from './lib/settingsOwnership';
 import { localizeAppError } from './lib/backendErrors';
@@ -522,7 +522,7 @@ export default function App() {
         view !== 'onboarding' &&
         !typing &&
         !activeIsInteractive &&
-        event.key !== ' ' &&
+        !isSpaceKey(event.key) &&
         event.key.length === 1 &&
         !event.ctrlKey &&
         !event.altKey &&
