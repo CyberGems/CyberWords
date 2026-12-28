@@ -53,11 +53,8 @@ export function TextField({
   const localInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? localInputRef;
   const [focused, setFocused] = useState(false);
-  const { menuPos, options, closeMenu, onContextMenu, handleChange } = useTextFieldContextMenu(
-    inputRef,
-    value,
-    onChange
-  );
+  const { menuPos, options, closeMenu, onContextMenu, handleChange, handleKeyDown } =
+    useTextFieldContextMenu(inputRef, value, onChange);
 
   useEffect(() => {
     if (focusSignal === undefined) return;
@@ -97,7 +94,10 @@ export function TextField({
           setFocused(false);
           onBlur?.();
         }}
-        onKeyDown={onKeyDown}
+        onKeyDown={(event) => {
+          handleKeyDown(event);
+          if (!event.defaultPrevented) onKeyDown?.(event);
+        }}
       />
       <ContextMenu position={menuPos} options={options} onClose={closeMenu} />
     </>
