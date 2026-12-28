@@ -24,6 +24,7 @@
  *   wiki-history       History with real seeded lookups, one saved
  *   wiki-settings-general  Settings, General section, theme cards visible
  *   wiki-settings-search   Settings search filtered, matches still visible
+ *   wiki-about         Dedicated About view with suite strip and footer
  *   wiki-shortcuts-sheet   Keyboard shortcuts sheet over the search view
  *   wiki-onboarding    First-run guide, welcome step (Help menu replay)
  *   wiki-tray-menu     Tray menu with the suite flyout open, card left
@@ -306,6 +307,7 @@ const SCENE_VIEWPORT = {
   'wiki-history': { width: 430, height: 520 },
   'wiki-settings-general': { width: 430, height: 620 },
   'wiki-settings-search': { width: 430, height: 620 },
+  'wiki-about': { width: 430, height: 560 },
   'wiki-shortcuts-sheet': { width: 430, height: 460 },
   'wiki-onboarding': { width: 460, height: 540 },
   'wiki-tray-menu': { width: 640, height: 640 },
@@ -352,6 +354,7 @@ function assertPairParity() {
     'wiki-history',
     'wiki-settings-general',
     'wiki-settings-search',
+    'wiki-about',
     'wiki-shortcuts-sheet',
     'wiki-onboarding',
     'wiki-tray-menu',
@@ -532,6 +535,39 @@ async function runLanguage(lang, profile) {
       );
       await sleep(400);
       await screenshot(session, `wiki-settings-search-${lang}.png`);
+
+      // -- about: dedicated view opened from the Help menu while in Settings --
+      const aboutHelpOpened = await session.evaluate(`(() => {
+        const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === ${JSON.stringify(expected.helpAria)});
+        if (!b) return false;
+        b.click();
+        return true;
+      })()`, false);
+      assert(aboutHelpOpened, 'Help menu button not found for About');
+      await session.waitFor(
+        `[...document.querySelectorAll('.help-menu button, .help-menu [role="menuitem"]')].length > 0`,
+        'help menu to open for About',
+        10000,
+      );
+      const aboutPicked = await session.evaluate(`(() => {
+        const item = [...document.querySelectorAll('.help-menu button, .help-menu [role="menuitem"]')].find((el) => /about cyberwords|acerca de cyberwords/i.test(el.textContent ?? ''));
+        if (!item) return false;
+        item.click();
+        return true;
+      })()`, false);
+      assert(aboutPicked, 'About row not found in the help menu');
+      await session.waitFor(
+        `!!document.querySelector('.about-footer') && document.querySelectorAll('.about-suite-app').length === 5 && !!document.querySelector('.about-description')`,
+        'About view with suite strip and footer to render',
+        15000,
+      );
+      await session.waitFor(
+        `document.querySelector('.about-version')?.textContent?.trim().length > 0`,
+        'About version row to render',
+        10000,
+      );
+      await sleep(400);
+      await screenshot(session, `wiki-about-${lang}.png`);
 
       // -- shortcuts sheet: Alt+K over the search view --
       await clickByAria(expected.historyAria, 'history header button');
