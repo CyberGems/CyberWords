@@ -118,7 +118,7 @@ Holding Ctrl, Alt or Shift and clicking a word looks it up the way Babylon did. 
 
 ### About
 
-Open **About** from the panel's **Help** menu, the tray menu's **Help** submenu or **Settings → About**. It shows the adaptive brand, the installed version, the GPL-3.0-only license and, in the portable build, a portable badge.
+Open **About** from the panel's **Help** menu, the tray card header, the tray's **Help** flyout or **Settings → About**. It shows the adaptive brand, the installed version, the GPL-3.0-only license and, in the portable build, a portable badge.
 
 The view checks for updates, links five featured CyberGems apps, reopens the quick setup and offers a footer with the website, wiki, repository, issues, releases, GitHub star, donate and copy diagnostics. Diagnostics report the app and Tauri versions, WebView engine, Windows version, locale, theme and portable status.
 
@@ -180,7 +180,7 @@ You can verify the file independently: compare its SHA-256 with the release, sca
 
 ## 🧭 Using the App
 
-CyberWords starts in the system tray; no main window opens on launch. Left-clicking the tray icon opens the search panel directly, and right-clicking opens the in-panel menu with search, history, settings, help, a pin toggle and the update notice. The tray tooltip shows the lookup shortcut, and the first-run pin tip opens in its own passive window without taking focus.
+CyberWords starts in the system tray; no main window opens on launch. Left-clicking the tray icon opens the search panel directly, and right-clicking opens the themed tray card with search, history, settings, Help and CyberGems suite flyouts, a pin toggle, the update entry and an About header. The CyberGems suite flyout can be hidden in Settings → About. The tray tooltip shows the lookup shortcut, and the first-run pin tip opens in its own passive window without taking focus.
 
 1. Point at a word in the app you are reading and press `Alt+Shift+D` to open the panel beside the pointer.
 2. Type a word in the panel's search field when capture is not available, and choose the target language there.
