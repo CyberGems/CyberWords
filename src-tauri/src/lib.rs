@@ -11,6 +11,7 @@ pub mod capture;
 pub mod click_capture;
 pub mod database;
 pub mod error;
+mod dev_tray_badge;
 mod github_star;
 mod github_star_cli;
 pub mod languages;
@@ -1513,6 +1514,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         });
 
     if let Some(icon) = app.default_window_icon().cloned() {
+        #[cfg(debug_assertions)]
+        let icon = dev_tray_badge::apply(icon);
         builder = builder.icon(icon);
     }
     builder.build(app)?;
