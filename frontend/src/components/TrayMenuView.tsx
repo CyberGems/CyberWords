@@ -640,6 +640,7 @@ export function TrayMenuView({
             <span className="tray-card-header-name">
               <BrandWordmark className="text-[12px]" />
               <span className="tray-card-header-version">v{state?.version ?? '…'}</span>
+              {import.meta.env.DEV && <span className="tray-card-header-dev">Dev</span>}
             </span>
           </button>
           {state?.update_version && (
