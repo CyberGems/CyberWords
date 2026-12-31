@@ -97,7 +97,7 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
     if (!node || !onResize) return;
 
     const measure = () => {
-      const next = Math.min(400, Math.max(210, Math.ceil(node.getBoundingClientRect().height) + 2));
+      const next = Math.min(440, Math.max(210, Math.ceil(node.getBoundingClientRect().height) + 2));
       if (next !== lastHeightRef.current) {
         lastHeightRef.current = next;
         onResize(next);
