@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 import './TrayPinAnimation.css';
 
 interface TrayPinAnimationProps {
@@ -9,25 +11,55 @@ interface TrayPinAnimationProps {
  * the Windows system-tray overflow menu onto the visible taskbar.
  */
 export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProps) {
+  const [iconReady, setIconReady] = useState(false);
+
+  // Hold the choreography until the app icon is decoded, then let it start
+  // from the top so the first run never shows an empty source cell.
+  useEffect(() => {
+    let active = true;
+    const markReady = () => {
+      if (active) setIconReady(true);
+    };
+    if (typeof Image === 'undefined') {
+      markReady();
+      return;
+    }
+    const probe = new Image();
+    probe.onload = markReady;
+    probe.onerror = markReady;
+    probe.src = iconSrc;
+    if (typeof probe.decode === 'function') {
+      probe.decode().then(markReady).catch(markReady);
+    }
+    const timer = window.setTimeout(markReady, 1500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [iconSrc]);
+
   return (
-    <div className="cw-tray-pin-stage" aria-hidden="true">
+    <div
+      className={iconReady ? 'cw-tray-pin-stage is-ready' : 'cw-tray-pin-stage'}
+      aria-hidden="true"
+    >
       <div className="cw-tray-pin-desktop-glow" />
 
       <div className="cw-tray-pin-flyout">
         <div className="cw-tray-pin-tile">
           <span className="cw-tray-pin-placeholder" />
         </div>
-        <div className="cw-tray-pin-tile">
-          <span className="cw-tray-pin-placeholder" />
-        </div>
-        <div className="cw-tray-pin-tile">
-          <span className="cw-tray-pin-placeholder" />
-        </div>
-        <div className="cw-tray-pin-tile">
-          <span className="cw-tray-pin-placeholder" />
-        </div>
         <div className="cw-tray-pin-tile is-source">
           <img src={iconSrc} alt="" draggable={false} />
+        </div>
+        <div className="cw-tray-pin-tile">
+          <span className="cw-tray-pin-placeholder" />
+        </div>
+        <div className="cw-tray-pin-tile">
+          <span className="cw-tray-pin-placeholder" />
+        </div>
+        <div className="cw-tray-pin-tile">
+          <span className="cw-tray-pin-placeholder" />
         </div>
         <div className="cw-tray-pin-tile">
           <span className="cw-tray-pin-placeholder" />

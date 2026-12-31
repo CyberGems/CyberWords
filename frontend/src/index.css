@@ -197,13 +197,24 @@
     display: flex;
     align-items: flex-end;
     height: 100vh;
-    padding: 12px;
+    /* Transparent bleed around the card so the drop shadow fades out instead
+       of being clipped by the window edge. */
+    padding: 44px;
     background: transparent;
   }
 
   .tray-pin-window .panel-surface {
     width: 100%;
     height: auto;
+    box-shadow:
+      0 10px 32px rgba(0, 0, 0, 0.45),
+      0 0 12px rgba(0, 0, 0, 0.16);
+  }
+
+  .light .tray-pin-window .panel-surface {
+    box-shadow:
+      0 10px 32px rgba(30, 34, 48, 0.22),
+      0 0 12px rgba(30, 34, 48, 0.08);
   }
 
   .panel-header {

@@ -224,7 +224,7 @@ impl SettingsUpdate {
 
 const MAIN_WINDOW: &str = "main";
 const TRAY_PIN_TIP_WINDOW: &str = "tray_pin_tip";
-const TRAY_PIN_TIP_WIDTH: f64 = 392.0;
+const TRAY_PIN_TIP_WIDTH: f64 = 456.0;
 const TRAY_PIN_TIP_HEIGHT: f64 = 318.0;
 
 /// Whether the visible tray-pin tip was opened automatically (checkbox shown,
@@ -1215,7 +1215,7 @@ fn tray_pin_tip_monitor(app: &AppHandle, window: &WebviewWindow) -> Option<tauri
 
 fn position_tray_pin_tip(window: &WebviewWindow, logical_height: f64) {
     let clamped_h = if logical_height.is_finite() {
-        logical_height.clamp(120.0, 460.0)
+        logical_height.clamp(120.0, 560.0)
     } else {
         TRAY_PIN_TIP_HEIGHT
     };
@@ -1225,7 +1225,7 @@ fn position_tray_pin_tip(window: &WebviewWindow, logical_height: f64) {
         let area = monitor.work_area();
         let w_px = (TRAY_PIN_TIP_WIDTH * scale).round() as i32;
         let h_px = (clamped_h * scale).round() as i32;
-        /* No extra margin: the card already keeps 12 px of transparent padding
+        /* No extra margin: the card already keeps 44 px of transparent bleed
         inside the window, so the visible edge lands next to the taskbar. */
         let x = area.position.x + area.size.width as i32 - w_px;
         let y = area.position.y + area.size.height as i32 - h_px;

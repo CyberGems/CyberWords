@@ -10,7 +10,8 @@ import { applyThemeClass } from './hooks/useTheme';
 import type { Settings } from './types';
 
 /** Transparent padding plus the card's 1 px border on each side. */
-const CARD_CHROME = 12 * 2 + 2;
+// 44px transparent bleed on both sides plus the 1px border of the card.
+const CARD_CHROME = 44 * 2 + 2;
 
 applyThemeClass('cyberwords');
 
