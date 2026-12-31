@@ -128,7 +128,12 @@
 }
 
 .cw-tray-pin-slot-target {
-  width: 22px;
+  /* Open the slot with the drop, like CyberNotes: the growth pushes the
+     chevron to the left instead of leaving the button still. */
+  width: 0;
+  margin-left: 0;
+  flex: 0 0 auto;
+  overflow: hidden;
   height: 22px;
   border-radius: 5px;
   display: grid;
@@ -294,24 +299,32 @@
 @keyframes cwTrayPinSlotGlow {
   0%,
   35% {
+    width: 0;
+    margin-left: 0;
     border-color: rgba(var(--primary-rgb), 0.34);
     background: rgba(var(--primary-rgb), 0.05);
     box-shadow: none;
   }
   48%,
   62% {
+    width: 24px;
+    margin-left: 2px;
     border-color: rgba(var(--primary-rgb), 0.92);
     background: rgba(var(--primary-rgb), 0.22);
     box-shadow: 0 0 10px rgba(var(--primary-rgb), 0.34);
   }
   68%,
   90% {
+    width: 24px;
+    margin-left: 2px;
     border-color: rgba(var(--primary-rgb), 0.52);
     background: rgba(var(--primary-rgb), 0.14);
     box-shadow: 0 0 5px rgba(var(--primary-rgb), 0.16);
   }
   97%,
   100% {
+    width: 0;
+    margin-left: 0;
     border-color: rgba(var(--primary-rgb), 0.34);
     background: rgba(var(--primary-rgb), 0.05);
     box-shadow: none;
@@ -394,6 +407,8 @@
     opacity: 0;
   }
   .cw-tray-pin-slot-target {
+    width: 24px;
+    margin-left: 2px;
     border-color: rgba(var(--primary-rgb), 0.58);
     background: rgba(var(--primary-rgb), 0.16);
   }
