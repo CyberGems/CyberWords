@@ -645,7 +645,7 @@ async function main() {
       autoState.title === 'Keep CyberWords visible in the tray',
       'the automatic tip title did not render',
     );
-    assert(autoState.width === 392, 'the tip is not in its own 392 px window');
+    assert(autoState.width === 456, 'the tip is not in its own 456 px window');
 
     // Dismissing with the checkbox checked persists the flag and hides it.
     assert(await tip.evaluate(clickButton('Got it')), 'the Got it button was not found');
