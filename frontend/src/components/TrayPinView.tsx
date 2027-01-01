@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronUp, X } from 'lucide-react';
+import { Check, ChevronUp, Settings, ThumbsUp, X } from 'lucide-react';
 
 import { BrandIcon } from './BrandIcon';
 import { TrayPinAnimation } from './TrayPinAnimation';
@@ -185,25 +185,27 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
         </label>
       )}
 
-      <div className="flex items-center justify-end gap-2 pt-0.5">
-        <button
-          type="button"
-          onClick={() => onDismiss(automatic && dontShow)}
-          className="update-secondary"
-        >
-          {t('trayPin.gotIt')}
-        </button>
+      <div className="flex flex-nowrap items-center justify-end gap-2 pt-0.5">
         <button
           type="button"
           onClick={() => onOpenSettings(automatic && dontShow)}
-          className="update-primary"
+          className="update-secondary inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
+        >
+          <Settings size={12} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
+          {t('trayPin.openSettings')}
+        </button>
+        <button
+          type="button"
+          onClick={() => onDismiss(automatic && dontShow)}
+          className="update-primary inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
           style={{
             backgroundColor: primaryFill,
             borderColor: primaryFill,
             color: 'var(--tray-pin-ink)',
           }}
         >
-          {t('trayPin.openSettings')}
+          <ThumbsUp size={12} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
+          {t('trayPin.gotIt')}
         </button>
       </div>
     </div>

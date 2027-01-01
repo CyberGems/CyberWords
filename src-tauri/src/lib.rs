@@ -224,7 +224,7 @@ impl SettingsUpdate {
 
 const MAIN_WINDOW: &str = "main";
 const TRAY_PIN_TIP_WINDOW: &str = "tray_pin_tip";
-const TRAY_PIN_TIP_WIDTH: f64 = 456.0;
+const TRAY_PIN_TIP_WIDTH: f64 = 468.0;
 const TRAY_PIN_TIP_HEIGHT: f64 = 318.0;
 
 /// Whether the visible tray-pin tip was opened automatically (checkbox shown,
