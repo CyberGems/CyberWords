@@ -6,6 +6,13 @@ interface TrayPinAnimationProps {
   iconSrc?: string;
 }
 
+// Half of the open slot width, matching cwTrayPinSlotGlow's 24px.
+const OPEN_SLOT_HALF = 12;
+// Arrow tip inside the cursor SVG viewBox (18x22) and the hold offset: how
+// far the tip sits above-left of the icon centre while the pointer carries it.
+const CURSOR_TIP = { x: 2.2, y: 1.8, viewW: 18, viewH: 22 };
+const CURSOR_HOLD = { x: -6, y: -5 };
+
 /**
  * Animated mini-desktop demonstration showing how to drag an app icon out of
  * the Windows system-tray overflow menu onto the visible taskbar.
@@ -15,55 +22,109 @@ export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProp
   const stageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLSpanElement>(null);
+  const chevronRef = useRef<HTMLSpanElement>(null);
+  const cursorRef = useRef<HTMLDivElement>(null);
 
-  // The dragged icon must land on the centre of the open slot. The slot sits
-  // left of the system-tray icons, so its centre depends on the taskbar layout
-  // (clock width, font metrics) and on the slot opening to the left: a fixed
-  // offset dropped the icon a few pixels to the right, outside the slot. Read
-  // both boxes and feed the drop offset to the keyframes through CSS variables.
-  // Half of the open slot width, matching cwTrayPinSlotGlow's 24px.
-  const OPEN_SLOT_HALF = 12;
-  const DRAG_END_X = 23;
-  const DRAG_END_Y = 67;
-  const CURSOR_END_X = 24;
-  const CURSOR_END_Y = 2;
-
+  // The dragged icon must land on the centre of the open slot and the pointer
+  // must click the middle of the chevron button. Both boxes depend on the
+  // taskbar layout (clock width, font metrics) and on the slot opening to the
+  // left, so fixed offsets missed them. Read the real boxes with the
+  // choreography parked at its first frame and feed the offsets to the
+  // keyframes through CSS variables.
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    const drag = dragRef.current;
-    const slot = slotRef.current;
-    if (!stage || !drag || !slot) return;
+    if (!stage) return;
 
     const place = () => {
-      const stageRect = stage.getBoundingClientRect();
-      const slotRect = slot.getBoundingClientRect();
-      if (stageRect.width <= 0 || slotRect.width <= 0) return;
-      const innerLeft = stageRect.left + stage.clientLeft;
-      const innerTop = stageRect.top + stage.clientTop;
-      // The slot's right edge does not move when it opens to the left, so the
-      // open centre is always that edge minus half the open width.
-      const slotCenterX = slotRect.right - innerLeft - OPEN_SLOT_HALF;
-      const slotCenterY = slotRect.top + slotRect.height / 2 - innerTop;
-      const dragCenterX = drag.offsetLeft + drag.offsetWidth / 2;
-      const dragCenterY = drag.offsetTop + drag.offsetHeight / 2;
-      const endX = slotCenterX - dragCenterX;
-      const endY = slotCenterY - dragCenterY;
-      stage.style.setProperty('--cw-drag-end-x', `${endX.toFixed(2)}px`);
-      stage.style.setProperty('--cw-drag-end-y', `${endY.toFixed(2)}px`);
-      // Keep the pointer over the icon it carries, as before the correction.
-      stage.style.setProperty(
-        '--cw-cursor-end-x',
-        `${(CURSOR_END_X + endX - DRAG_END_X).toFixed(2)}px`
-      );
-      stage.style.setProperty(
-        '--cw-cursor-end-y',
-        `${(CURSOR_END_Y + endY - DRAG_END_Y).toFixed(2)}px`
-      );
+      const drag = dragRef.current;
+      const slot = slotRef.current;
+      const chevron = chevronRef.current;
+      const cursor = cursorRef.current;
+      if (!drag || !slot || !chevron || !cursor) return;
+
+      const tracks =
+        typeof stage.getAnimations === 'function' ? stage.getAnimations({ subtree: true }) : [];
+      const parked = tracks
+        .filter((track) => typeof track.currentTime === 'number')
+        .map((track) => ({ track, at: track.currentTime as number }));
+      for (const item of parked) {
+        try {
+          // Only move the clock. pause()/play() overrides the CSS
+          // animation-play-state, so the choreography stays frozen after is-ready.
+          item.track.currentTime = 0;
+        } catch {
+          /* keep the unfinished frame */
+        }
+      }
+
+      try {
+        const stageRect = stage.getBoundingClientRect();
+        if (stageRect.width <= 0) return;
+        const innerLeft = stageRect.left + stage.clientLeft;
+        const innerTop = stageRect.top + stage.clientTop;
+        const slotRect = slot.getBoundingClientRect();
+        const chevronRect = chevron.getBoundingClientRect();
+        // The slot's right edge does not move when it opens to the left, so
+        // the open centre is always that edge minus half the open width. At
+        // the first frame the slot is closed and the chevron is at rest.
+        const slotCenter = {
+          x: slotRect.right - innerLeft - OPEN_SLOT_HALF,
+          y: slotRect.top + slotRect.height / 2 - innerTop,
+        };
+        const chevronCenter = {
+          x: chevronRect.left - innerLeft + chevronRect.width / 2,
+          y: chevronRect.top - innerTop + chevronRect.height / 2,
+        };
+        const dragCenter = {
+          x: drag.offsetLeft + drag.offsetWidth / 2,
+          y: drag.offsetTop + drag.offsetHeight / 2,
+        };
+        const cursorBox = {
+          x: cursor.offsetLeft,
+          y: cursor.offsetTop,
+          w: cursor.offsetWidth,
+          h: cursor.offsetHeight,
+        };
+        const glyph = Math.min(cursorBox.w / CURSOR_TIP.viewW, cursorBox.h / CURSOR_TIP.viewH);
+        const tip = {
+          x: cursorBox.x + (cursorBox.w - CURSOR_TIP.viewW * glyph) / 2 + CURSOR_TIP.x * glyph,
+          y: cursorBox.y + (cursorBox.h - CURSOR_TIP.viewH * glyph) / 2 + CURSOR_TIP.y * glyph,
+        };
+        const set = (name: string, point: { x: number; y: number }) => {
+          stage.style.setProperty(`--cw-${name}-x`, `${point.x.toFixed(2)}px`);
+          stage.style.setProperty(`--cw-${name}-y`, `${point.y.toFixed(2)}px`);
+        };
+        const aim = (target: { x: number; y: number }) => ({
+          x: target.x + CURSOR_HOLD.x - tip.x,
+          y: target.y + CURSOR_HOLD.y - tip.y,
+        });
+        set('drag-end', {
+          x: slotCenter.x - dragCenter.x,
+          y: slotCenter.y - dragCenter.y,
+        });
+        set('cursor-chev', {
+          x: chevronCenter.x - tip.x,
+          y: chevronCenter.y - tip.y,
+        });
+        set('cursor-pick', aim(dragCenter));
+        set('cursor-drop', aim(slotCenter));
+      } finally {
+        for (const item of parked) {
+          try {
+            item.track.currentTime = item.at;
+          } catch {
+            /* restore the best state we can */
+          }
+        }
+      }
     };
 
     place();
     const observer = new ResizeObserver(place);
     observer.observe(stage);
+    if (document.fonts && document.fonts.ready) {
+      void document.fonts.ready.then(place).catch(() => {});
+    }
     return () => observer.disconnect();
   }, []);
 
@@ -122,7 +183,7 @@ export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProp
       </div>
 
       <div className="cw-tray-pin-taskbar">
-        <span className="cw-tray-pin-chevron">
+        <span ref={chevronRef} className="cw-tray-pin-chevron">
           <svg viewBox="0 0 12 12">
             <path
               d="M3 7.5 6 4.5l3 3"
@@ -169,7 +230,7 @@ export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProp
         <img src={iconSrc} alt="" draggable={false} />
       </div>
 
-      <div className="cw-tray-pin-cursor">
+      <div ref={cursorRef} className="cw-tray-pin-cursor">
         <svg viewBox="0 0 18 22">
           <path
             d="M2.2 1.8 14.8 11.4 9.1 12.2 11.7 18.1 9.5 19.1 6.9 13.2 2.2 16.5 Z"
