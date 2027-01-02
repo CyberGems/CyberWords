@@ -19,6 +19,11 @@
 //!
 //! Every route is best-effort: a failure returns `None` and the next one
 //! runs. Nothing here raises a dialog or blocks the caller for long.
+//!
+//! A selection is a different question from "the word here", so it has its
+//! own routes (`selection_at`): they ask the control that has keyboard focus,
+//! not the point under the pointer, and only a selection of more than one word
+//! counts. The lookup hotkey tries it before the pointer routes.
 
 use serde::Serialize;
 
@@ -32,13 +37,15 @@ pub enum CaptureSource {
     Edit,
     /// MSAA value/name: may be a whole field, needs review.
     Msaa,
+    /// Text selected in the focused control: a phrase or a sentence.
+    Selection,
     /// Nothing usable was under the cursor.
     None,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Capture {
-    /// The resolved word, already trimmed.
+    /// The resolved text, already trimmed: a word, or a phrase for a selection.
     pub word: String,
     /// Which route produced it.
     pub source: CaptureSource,
@@ -81,6 +88,65 @@ pub fn one_word(raw: &str) -> Option<String> {
         return None;
     }
     Some(word)
+}
+
+/// Longest selection a lookup accepts: the same line the lookup draws, so a
+/// captured selection is never refused for its length.
+pub const MAX_SELECTION_CHARS: usize = crate::lookup::MAX_QUERY_CHARS;
+
+/// Characters that end a sentence, Western and CJK alike.
+const SENTENCE_ENDS: [char; 7] = ['.', '!', '?', '。', '！', '？', '…'];
+
+/// Punctuation that may follow a sentence end before the next word starts.
+const SENTENCE_CLOSERS: [char; 4] = ['"', '\u{201D}', ')', ']'];
+
+/// Turn a selection into text a lookup accepts, or `None`.
+///
+/// Only a selection of more than one word is used. A single selected word is
+/// passed over on purpose: the lookup hotkey has always meant "the word under
+/// the pointer", and a word selected earlier (a double click) must not steal
+/// it. Line breaks and runs of spaces become single spaces, and a selection
+/// longer than a lookup accepts is cut after a sentence.
+pub fn selected_text(raw: &str) -> Option<String> {
+    let words: Vec<&str> = raw.split_whitespace().collect();
+    if words.len() < 2 {
+        return None;
+    }
+    Some(cut_at_sentence(&words.join(" "), MAX_SELECTION_CHARS))
+}
+
+/// Cut `text` to at most `limit` characters without breaking a sentence.
+///
+/// The cut goes right after the last sentence end that fits, so a selection
+/// longer than a lookup accepts still translates whole sentences; failing
+/// that, at the last word boundary. Either way the first half is kept: cutting
+/// down to one short sentence and discarding the rest would lose more than it
+/// saves. Sentence ends are matched on the character alone, so a script that
+/// writes no spaces (Japanese, Chinese) is cut as well as one that does.
+pub fn cut_at_sentence(text: &str, limit: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= limit {
+        return text.to_string();
+    }
+    let head = &chars[..limit];
+    let floor = limit / 2;
+
+    // After the last sentence end that fits, past any closing quote.
+    if let Some(end) = (floor..head.len()).rev().find(|&i| SENTENCE_ENDS.contains(&head[i])) {
+        let mut cut = end + 1;
+        while cut < head.len() && SENTENCE_CLOSERS.contains(&head[cut]) {
+            cut += 1;
+        }
+        return head[..cut].iter().collect();
+    }
+
+    // No sentence end in range: the last word boundary that fits, else a hard cut.
+    match head.iter().rposition(|c| c.is_whitespace()) {
+        Some(boundary) if boundary >= floor => {
+            head[..boundary].iter().collect::<String>().trim_end().to_string()
+        }
+        _ => head.iter().collect(),
+    }
 }
 
 /// Locate the word that contains `offset` inside a single line of text.
@@ -178,7 +244,10 @@ pub fn foreground_process() -> String {
 
 #[cfg(target_os = "windows")]
 mod win {
-    use super::{clean_word, one_word, word_span_at_offset, Capture, CaptureSource};
+    use super::{
+        clean_word, one_word, selected_text, word_span_at_offset, Capture, CaptureSource,
+        MAX_SELECTION_CHARS,
+    };
     use std::time::Instant;
 
     use uiautomation::patterns::UITextPattern;
@@ -187,10 +256,12 @@ mod win {
     use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
     use windows::Win32::Graphics::Gdi::ScreenToClient;
     use windows::Win32::UI::Controls::{
-        EM_CHARFROMPOS, EM_GETLINE, EM_LINEINDEX, EM_LINEFROMCHAR, EM_SETSEL,
+        EM_CHARFROMPOS, EM_GETLINE, EM_GETSEL, EM_LINEINDEX, EM_LINEFROMCHAR, EM_SETSEL,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, SendMessageW, WindowFromPoint, WM_GETTEXTLENGTH,
+        GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
+        SendMessageTimeoutW, SendMessageW, SMTO_ABORTIFHUNG, WindowFromPoint, GUITHREADINFO,
+        WM_GETTEXT, WM_GETTEXTLENGTH,
     };
 
     /// Route 1: UI Automation text range at the cursor.
@@ -413,6 +484,172 @@ mod win {
             result
         }
     }
+
+    /// Text selected in the focused control through UI Automation.
+    ///
+    /// The focused element owns the selection the user just made, and its text
+    /// pattern reports it as exact ranges: browsers, Office, WinUI and Electron
+    /// answer here without touching the clipboard.
+    pub fn selection_via_uia() -> Option<Capture> {
+        let started = Instant::now();
+        let automation = UIAutomation::new().ok()?;
+        let element = automation.get_focused_element().ok()?;
+        selection_in_element(&automation, &element, started)
+    }
+
+    /// The selection of one element, read through its text pattern. Split
+    /// from finding the focused element, so a test can hand in its own control.
+    ///
+    /// A selection of several fragments (Ctrl+drag) arrives as several ranges
+    /// and is joined with a space.
+    pub fn selection_in_element(
+        automation: &UIAutomation,
+        element: &UIElement,
+        started: Instant,
+    ) -> Option<Capture> {
+        let pattern = text_pattern_at(automation, element)?;
+        let ranges = pattern.get_selection().ok()?;
+        let mut parts = Vec::new();
+        for range in ranges {
+            // One character over the cap, so the cut can see the text is long.
+            let text = range.get_text((MAX_SELECTION_CHARS + 1) as i32).ok()?;
+            if !text.trim().is_empty() {
+                parts.push(text);
+            }
+        }
+        let word = selected_text(&parts.join(" "))?;
+        Some(Capture {
+            word,
+            source: CaptureSource::Selection,
+            elapsed_ms: started.elapsed().as_millis(),
+            process: String::new(),
+            // The text is already selected; there is nothing to highlight.
+            point: None,
+        })
+    }
+
+    /// Text selected in a classic edit control, read from the control itself
+    /// since it reports no usable text pattern. Notepad and older dialogs
+    /// answer here.
+    pub fn selection_via_edit_control() -> Option<Capture> {
+        let started = Instant::now();
+        let word = selected_text(&edit_selection_text(focused_control()?)?)?;
+        Some(Capture {
+            word,
+            source: CaptureSource::Selection,
+            elapsed_ms: started.elapsed().as_millis(),
+            process: String::new(),
+            point: None,
+        })
+    }
+
+    /// Milliseconds a classic control gets to answer before it is given up on.
+    const EDIT_TIMEOUT_MS: u32 = 500;
+
+    /// Longest control text, in UTF-16 units, that is read to reach a selection.
+    /// A selection further into a document is simply not captured.
+    const MAX_EDIT_READ_UNITS: usize = 1 << 20;
+
+    /// `SendMessageTimeoutW` behind one signature. The control gets
+    /// `EDIT_TIMEOUT_MS` to answer and a hung one is given up on at once,
+    /// instead of parking the capture thread. A zero result is ambiguous (a
+    /// timeout reports zero too, and so does a successful `EM_GETSEL`), so
+    /// every caller validates its own output rather than the return value.
+    fn send_message(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> isize {
+        let mut result = 0_isize;
+        unsafe {
+            let _ = SendMessageTimeoutW(
+                hwnd,
+                message,
+                WPARAM(wparam),
+                LPARAM(lparam),
+                SMTO_ABORTIFHUNG,
+                EDIT_TIMEOUT_MS,
+                Some(&mut result as *mut isize as *mut usize),
+            );
+        }
+        result
+    }
+
+    /// The control that has keyboard focus in the foreground window.
+    ///
+    /// `GetFocus` only answers for the calling thread, so the foreground
+    /// window's thread is asked through `GetGUIThreadInfo` instead.
+    fn focused_control() -> Option<HWND> {
+        unsafe {
+            let foreground = GetForegroundWindow();
+            if foreground.0.is_null() {
+                return None;
+            }
+            focused_control_of(GetWindowThreadProcessId(foreground, None))
+        }
+    }
+
+    /// The control that has keyboard focus in `thread`'s input queue.
+    pub fn focused_control_of(thread: u32) -> Option<HWND> {
+        unsafe {
+            let mut info = GUITHREADINFO {
+                cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+                ..Default::default()
+            };
+            GetGUIThreadInfo(thread, &mut info).ok()?;
+            let focus = info.hwndFocus;
+            if focus.0.is_null() {
+                None
+            } else {
+                Some(focus)
+            }
+        }
+    }
+
+    /// The selected text of a classic edit control.
+    pub fn edit_selection_text(hwnd: HWND) -> Option<String> {
+        unsafe {
+            let mut name_buf = [0u16; 256];
+            let name_len = GetClassNameW(hwnd, &mut name_buf);
+            let class = String::from_utf16_lossy(&name_buf[..name_len.max(0) as usize]);
+            if !class.eq_ignore_ascii_case("Edit") && !class.contains("RichEdit") {
+                return None;
+            }
+
+            // EM_GETSEL writes both ends through its parameters. They start
+            // out of range so a message that was never delivered is told apart
+            // from an empty selection, which also reports equal ends.
+            let mut start = u32::MAX;
+            let mut end = u32::MAX;
+            send_message(
+                hwnd,
+                EM_GETSEL,
+                &mut start as *mut u32 as usize,
+                &mut end as *mut u32 as isize,
+            );
+            if start == u32::MAX || end == u32::MAX || end <= start {
+                return None;
+            }
+
+            // The ends index the control's own UTF-16 text. Only the text up
+            // to the end of the selection is read, so a long document is not
+            // copied whole, and the buffer is never larger than the cap below.
+            let end = end as usize;
+            if end > MAX_EDIT_READ_UNITS {
+                return None;
+            }
+            let mut buffer = vec![0u16; end + 1];
+            let copied = send_message(
+                hwnd,
+                WM_GETTEXT,
+                buffer.len(),
+                buffer.as_mut_ptr() as isize,
+            ) as usize;
+            let copied = copied.min(buffer.len());
+            let start = (start as usize).min(copied);
+            let end = end.min(copied);
+            if end <= start {
+                return None;
+            }
+            Some(String::from_utf16_lossy(&buffer[start..end]))
+        }
+    }
 }
 
 /// Pick the first route that produced a capture and stamp the foreground
@@ -459,6 +696,39 @@ pub fn capture_at(x: i32, y: i32) -> Capture {
 
 #[cfg(not(target_os = "windows"))]
 pub fn capture_at(_x: i32, _y: i32) -> Capture {
+    Capture {
+        word: String::new(),
+        source: CaptureSource::None,
+        elapsed_ms: 0,
+        process: String::new(),
+        point: None,
+    }
+}
+
+/// Text selected in the control that has keyboard focus, when the selection
+/// says more than one word. UI Automation first, classic edit controls second.
+/// The result is empty (`CaptureSource::None`) when nothing is selected, and
+/// the caller then falls back to the word under the pointer.
+#[cfg(target_os = "windows")]
+pub fn selection_at() -> Capture {
+    let process = foreground_process();
+    match win::selection_via_uia().or_else(win::selection_via_edit_control) {
+        Some(mut capture) => {
+            capture.process = process;
+            capture
+        }
+        None => Capture {
+            word: String::new(),
+            source: CaptureSource::None,
+            elapsed_ms: 0,
+            process,
+            point: None,
+        },
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn selection_at() -> Capture {
     Capture {
         word: String::new(),
         source: CaptureSource::None,
@@ -571,6 +841,84 @@ mod tests {
         assert_eq!(one_word("serendipity,"), Some("serendipity".into()));
         assert_eq!(one_word("don't"), Some("don't".into()));
         assert_eq!(one_word("   "), None);
+    }
+
+    /// A single selected word is passed over: the hotkey keeps meaning "the
+    /// word under the pointer", and a word selected earlier must not steal it.
+    #[test]
+    fn a_selection_needs_more_than_one_word() {
+        assert_eq!(selected_text(""), None);
+        assert_eq!(selected_text("   "), None);
+        assert_eq!(selected_text("word"), None);
+        assert_eq!(selected_text("  word  "), None);
+        assert_eq!(selected_text("give up").as_deref(), Some("give up"));
+    }
+
+    /// Line breaks and runs of spaces collapse, so a selection made across
+    /// lines is looked up as one line of text.
+    #[test]
+    fn a_selection_becomes_one_line() {
+        assert_eq!(
+            selected_text("  hello \n\t world  again ").as_deref(),
+            Some("hello world again")
+        );
+    }
+
+    #[test]
+    fn a_short_selection_is_kept_whole() {
+        let text = "The quick brown fox jumps over the lazy dog.";
+        assert_eq!(cut_at_sentence(text, 100), text);
+    }
+
+    /// A long selection is cut after the last sentence that fits, never in
+    /// the middle of one, and a closing quote stays with its sentence. The
+    /// sentences are built long enough to reach the second half of the limit,
+    /// which is the only place the rule applies.
+    #[test]
+    fn a_long_selection_is_cut_after_a_sentence() {
+        let first = format!("{}.", "a".repeat(70));
+        let run_on = format!("{first} Second sentence here. {}", "t".repeat(600));
+        assert_eq!(
+            cut_at_sentence(&run_on, 100),
+            format!("{first} Second sentence here.")
+        );
+
+        let lead = "x".repeat(80);
+        let quoted = format!("{lead} He said \"hello.\" Then {}", "t".repeat(600));
+        assert_eq!(cut_at_sentence(&quoted, 100), format!("{lead} He said \"hello.\""));
+    }
+
+    /// A script that writes no spaces is cut at its own sentence marks.
+    #[test]
+    fn a_selection_without_spaces_is_cut_at_its_sentence_mark() {
+        let text = format!("今日はいい天気ですね。散歩に行きましょう。{}", "晴".repeat(300));
+        // 19 characters would stop inside the second sentence; the first mark
+        // sits at character 11.
+        assert_eq!(cut_at_sentence(&text, 19), "今日はいい天気ですね。");
+    }
+
+    /// With no sentence end in the second half, the cut falls back to a word
+    /// boundary, and it never shrinks below half of the limit.
+    #[test]
+    fn without_a_sentence_the_cut_goes_to_a_word_boundary() {
+        let words = "abcde ".repeat(200);
+        assert_eq!(cut_at_sentence(&words, 100), "abcde ".repeat(16).trim_end());
+
+        // A sentence end in the first half alone is not worth cutting down to.
+        let early = format!("A. {}", "b".repeat(500));
+        assert_eq!(cut_at_sentence(&early, 100).chars().count(), 100);
+    }
+
+    /// The cap is the lookup's own, so a captured selection is never refused.
+    #[test]
+    fn a_selection_over_the_cap_is_shortened_to_fit_a_lookup() {
+        let long = "word ".repeat(200);
+        let selected = selected_text(&long).expect("a long selection is still used");
+        assert!(selected.chars().count() <= MAX_SELECTION_CHARS);
+        assert!(
+            selected.ends_with("word") && !selected.ends_with(' '),
+            "the cut is not at a word boundary: {selected}"
+        );
     }
 
     #[test]
@@ -690,5 +1038,129 @@ mod tests {
             win::getline_text(&[b'T' as u16, b'h' as u16, b'e' as u16], 3),
             "The"
         );
+    }
+
+    /// A classic Win32 edit control on this thread holding `text`, the same
+    /// class Notepad uses.
+    #[cfg(target_os = "windows")]
+    fn hosted_edit(text: &str) -> windows::Win32::Foundation::HWND {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, SendMessageW, WINDOW_EX_STYLE, WM_SETTEXT, WS_OVERLAPPED,
+        };
+        use windows::core::w;
+
+        let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("EDIT"),
+                None,
+                WS_OVERLAPPED,
+                0,
+                0,
+                400,
+                100,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("the EDIT class is registered by the system");
+            // The text is set after creation rather than through the creation
+            // parameters: the control did not take it from there.
+            SendMessageW(
+                hwnd,
+                WM_SETTEXT,
+                None,
+                Some(windows::Win32::Foundation::LPARAM(wide.as_ptr() as isize)),
+            );
+            hwnd
+        }
+    }
+
+    /// The edit route against a real control: the focused control of a thread
+    /// is found, the selection ends are read, and only the text up to the end
+    /// of the selection is copied.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_classic_edit_control_reports_its_selection() {
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::System::Threading::GetCurrentThreadId;
+        use windows::Win32::UI::Controls::EM_SETSEL;
+        use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+        use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, SendMessageW};
+
+        let phrase = "quick brown fox jumps over the lazy dog";
+        let text = format!("The {phrase}. A second sentence follows.");
+        let start = text.find(phrase).unwrap();
+        let end = start + phrase.len();
+        let hwnd = hosted_edit(&text);
+        unsafe {
+            let _ = SetFocus(Some(hwnd));
+            assert_eq!(
+                win::focused_control_of(GetCurrentThreadId()),
+                Some(hwnd),
+                "the focused control of this thread was not found"
+            );
+
+            SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(start)), Some(LPARAM(end as isize)));
+            assert_eq!(
+                win::edit_selection_text(hwnd).as_deref(),
+                Some(phrase),
+                "the selection was not read from the control"
+            );
+            assert_eq!(selected_text(&win::edit_selection_text(hwnd).unwrap()).as_deref(), Some(phrase));
+
+            // One selected word is not a phrase, so nothing is looked up.
+            SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(start)), Some(LPARAM(start as isize + 5)));
+            assert!(selected_text(&win::edit_selection_text(hwnd).unwrap()).is_none());
+
+            // An empty selection is not a selection.
+            SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0)));
+            assert_eq!(win::edit_selection_text(hwnd), None);
+
+            let _ = DestroyWindow(hwnd);
+        }
+    }
+
+    /// A classic edit control exposes no text pattern, which is why the
+    /// selection cascade has an edit route to fall back to. UI Automation is
+    /// needed to prove it, so this is not part of the default run:
+    /// `cargo test -- --ignored uia_finds_no_text_pattern`.
+    #[cfg(target_os = "windows")]
+    #[test]
+    #[ignore = "needs UI Automation on the host desktop"]
+    fn uia_finds_no_text_pattern_in_a_classic_edit_control() {
+        use std::time::Instant;
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::UI::Controls::EM_SETSEL;
+        use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, SendMessageW};
+        use uiautomation::UIAutomation;
+
+        let phrase = "quick brown fox jumps over the lazy dog";
+        let text = format!("The {phrase}. A second sentence follows.");
+        let start = text.find(phrase).unwrap();
+        let hwnd = hosted_edit(&text);
+        let automation = UIAutomation::new().expect("UI Automation is available");
+        let element = automation
+            .element_from_handle(hwnd.into())
+            .expect("the control is exposed to UI Automation");
+        unsafe {
+            SendMessageW(
+                hwnd,
+                EM_SETSEL,
+                Some(WPARAM(start)),
+                Some(LPARAM((start + phrase.len()) as isize)),
+            );
+            // The selection exists, as the edit route reads it, and UI
+            // Automation still has nothing to say about it.
+            assert!(win::edit_selection_text(hwnd).is_some());
+            assert!(
+                win::selection_in_element(&automation, &element, Instant::now()).is_none(),
+                "a classic edit control must not answer through a text pattern, or the edit route is dead code"
+            );
+
+            let _ = DestroyWindow(hwnd);
+        }
     }
 }

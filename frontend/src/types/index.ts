@@ -1,6 +1,7 @@
 /** Shared types mirroring the Rust payloads. */
 
-export type CaptureSource = 'uia' | 'edit' | 'msaa' | 'none';
+/** `selection` is text the user selected in the focused app, a phrase or a sentence. */
+export type CaptureSource = 'uia' | 'edit' | 'msaa' | 'selection' | 'none';
 
 export interface Capture {
   word: string;

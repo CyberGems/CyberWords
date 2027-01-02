@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.4.0",
   "type": "module",
-  "description": "Instant dictionary and translator for the word under your cursor",
+  "description": "Instant dictionary and translator for the word under your cursor or a selected phrase",
   "license": "GPL-3.0-only",
   "scripts": {
     "predev": "node scripts/stop-dev-instance.mjs",

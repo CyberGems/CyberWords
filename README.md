@@ -26,7 +26,7 @@
 
 <div align="center">
 
-### Look up the word under your cursor, anywhere in Windows.
+### Look up the word under your cursor or a selected phrase, anywhere in Windows.
 
 </div>
 
@@ -86,7 +86,7 @@ Babylon had the right idea: definitions and translations available from any wind
 
 | Need | Solution |
 |---|---|
-| Look up a word without leaving your app | Global shortcut reads the word under the pointer and opens a panel beside it |
+| Look up a word without leaving your app | Global shortcut reads the word under the pointer, or the phrase you selected, and opens a panel beside it |
 | Read a real answer, not just a translation | One card with part of speech, definitions, examples, synonyms and antonyms |
 | Work in more than one language | Translation in both directions across 21 languages |
 | Stay offline when a provider fails | 30-day local cache and a searchable history |
@@ -153,7 +153,7 @@ Download `CyberWords_{version}_x64-setup.exe` from the [release list](https://gi
 1. Download and run the installer.
 2. Start CyberWords from the Start menu; it stays in the system tray.
 3. Complete the three-step quick setup, or reopen it later from About.
-4. Point at a word in any application and press `Alt+Shift+D`.
+4. Point at a word in any application and press `Alt+Shift+D`, or select a phrase first to translate the whole thing.
 
 This release targets **Windows 10 and Windows 11, 64-bit**, with the WebView2 runtime (included in both by default).
 
@@ -182,8 +182,8 @@ You can verify the file independently: compare its SHA-256 with the release, sca
 
 CyberWords starts in the system tray; no main window opens on launch. Left-clicking the tray icon opens the search panel directly, and right-clicking opens the themed tray card with search, history, settings, Help and CyberGems suite flyouts, a pin toggle, the update entry and an About header. The CyberGems suite flyout can be hidden in Settings → About. The tray tooltip shows the lookup shortcut, and the first-run pin tip opens in its own passive window without taking focus.
 
-1. Point at a word in the app you are reading and press `Alt+Shift+D` to open the panel beside the pointer.
-2. Type a word in the panel's search field when capture is not available, and choose the target language there.
+1. Point at a word in the app you are reading and press `Alt+Shift+D` to open the panel beside the pointer. Select a phrase or a sentence first and the same shortcut translates the selection, up to 500 characters.
+2. Type a word or a phrase in the panel's search field when capture is not available, and choose the target language there.
 3. Open **History** to revisit or save a lookup, or **Settings** to change languages, sources, shortcuts and the theme; inside Settings, `Ctrl+F` focuses the search field.
 
 Capture depends on the source app exposing text through accessibility; terminals, games and canvas-drawn text have no such tree, so the panel opens with the search field instead. An elevated app cannot be read unless CyberWords also runs elevated. See [How Do You Use CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use) for everyday examples and the full guide.
@@ -280,7 +280,7 @@ English and Spanish are maintained by the author. German, French, Italian and Br
 
 | Shortcut | Action |
 |---|---|
-| `Alt+Shift+D` | Look up the word under the cursor |
+| `Alt+Shift+D` | Look up the word under the cursor, or the selected text |
 | `Alt+Shift+F` | Open the search panel |
 | `Ctrl` / `Alt` / `Shift` + click | Look up a word on click (off by default, Alt as the default modifier) |
 | `Alt+P` / `Alt+H` / `Alt+S` | Pin the panel, open history, open settings |
