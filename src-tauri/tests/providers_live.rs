@@ -243,25 +243,41 @@ async fn pronunciation_covers_several_languages() {
 
 #[tokio::test]
 #[ignore = "hits translate.googleapis.com (tts)"]
-async fn pronunciation_speaks_200_characters_and_refuses_one_more() {
-    // The online voice stops at 200 characters (measured: 199 answers, 201 is
-    // an HTTP 400). A lookup accepts longer text, and the extra falls back to
-    // the system voice; this pins where that hand-over happens.
+async fn pronunciation_speaks_long_text_in_chunks() {
+    // The online endpoint refuses more than 200 characters per request
+    // (measured: 199 answer with audio, 201 is an HTTP 400). A longer text must
+    // be split and its chunks concatenated, adding audio rather than failing.
     let sentence = "It was a bright cold day in April, and the clocks were striking thirteen. ";
     let long: String = sentence.repeat(10);
 
     let fits: String = long.chars().take(199).collect();
-    let bytes = CyberWords::pronounce::fetch_audio(&fits, "en")
+    let single = CyberWords::pronounce::fetch_audio(&fits, "en")
         .await
         .expect("199 characters should be spoken");
-    assert!(bytes.len() > 1000, "only {} bytes", bytes.len());
+    assert!(single.len() > 1000, "only {} bytes", single.len());
 
-    let too_long: String = long.chars().take(201).collect();
-    let error = CyberWords::pronounce::fetch_audio(&too_long, "en")
+    let long_text: String = long.chars().take(450).collect();
+    let chunked = CyberWords::pronounce::fetch_audio(&long_text, "en")
         .await
-        .expect_err("201 characters must be refused");
+        .expect("450 characters should be spoken in chunks");
     assert!(
-        matches!(error, CyberWords::error::AppError::Provider(_)),
-        "expected a provider error, got {error}"
+        chunked.len() > single.len(),
+        "the long text produced no more audio than 199 characters: {} vs {}",
+        chunked.len(),
+        single.len()
+    );
+    assert!(
+        chunked.starts_with(b"ID3") || (chunked[0] == 0xFF && (chunked[1] & 0xE0) == 0xE0),
+        "the concatenated payload is not an MP3: {:?}",
+        &chunked[..3.min(chunked.len())]
+    );
+    // The chunks are joined into one stream and played by the same decoder,
+    // so the concatenation itself has to decode from start to end.
+    let decoded = rodio::Decoder::new(std::io::Cursor::new(chunked.clone()))
+        .expect("the concatenated chunks should decode as one MP3 stream");
+    let samples = decoded.count();
+    assert!(
+        samples > 50_000,
+        "only {samples} samples decoded from the chunked audio"
     );
 }
