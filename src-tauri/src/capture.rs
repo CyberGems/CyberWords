@@ -285,8 +285,10 @@ mod win {
         let automation = UIAutomation::new().ok()?;
         let point = UiaPoint::new(x, y);
         let element = automation.element_from_point(point).ok()?;
-        let pattern = text_pattern_at(&automation, &element)?;
-        let word = word_under_point(&pattern, x, y)?;
+        let pattern = text_pattern_for_point(&automation, &element)?;
+        let word = word_under_point(&pattern, x, y).or_else(|| {
+            word_range_in_document_at_point(&pattern, x, y).and_then(|(text, _)| one_word(&text))
+        })?;
         Some(Capture {
             word,
             source: CaptureSource::Uia,
@@ -338,7 +340,63 @@ mod win {
         None
     }
 
-    /// One screen rectangle of a text range: `left, top, width, height`.
+    /// Nodes inspected while looking for a text pattern below the hit element.
+    const TEXT_PATTERN_DESCENDANT_BUDGET: usize = 512;
+
+    /// Depth limit for the descendant text-pattern search.
+    const TEXT_PATTERN_DESCENDANT_DEPTH: usize = 8;
+
+    /// First text pattern at or below `element`, breadth first.
+    ///
+    /// Chromium-based windows answer `ElementFromPoint` with a coarse `Pane`
+    /// while their accessibility tree is cold, and that pane exposes no text
+    /// pattern through its ancestors. The document pattern sits a couple of
+    /// levels below it; querying it also wakes the provider's accessibility
+    /// tree, so a click after idle still captures text.
+    fn text_pattern_in_subtree(
+        automation: &UIAutomation,
+        element: &UIElement,
+    ) -> Option<UITextPattern> {
+        let walker = automation.get_control_view_walker().ok()?;
+        let mut queue = std::collections::VecDeque::from([(element.clone(), 0usize)]);
+        let mut inspected = 0usize;
+        while let Some((node, depth)) = queue.pop_front() {
+            if inspected >= TEXT_PATTERN_DESCENDANT_BUDGET {
+                return None;
+            }
+            inspected += 1;
+            if let Ok(pattern) = node.get_pattern::<UITextPattern>() {
+                return Some(pattern);
+            }
+            if depth >= TEXT_PATTERN_DESCENDANT_DEPTH {
+                continue;
+            }
+            let Ok(mut child) = walker.get_first_child(&node) else {
+                continue;
+            };
+            loop {
+                queue.push_back((child.clone(), depth + 1));
+                match walker.get_next_sibling(&child) {
+                    Ok(next) => child = next,
+                    Err(_) => break,
+                }
+            }
+        }
+        None
+    }
+
+    /// Text pattern that governs the element at the pointer: first on the
+    /// element or its ancestors, then below it for cold Chromium hit tests
+    /// that return a coarse pane without a text pattern.
+    pub(super) fn text_pattern_for_point(
+        automation: &UIAutomation,
+        element: &UIElement,
+    ) -> Option<UITextPattern> {
+        text_pattern_at(automation, element)
+            .or_else(|| text_pattern_in_subtree(automation, element))
+    }
+
+    /// One rectangle of a text range: `left, top, width, height`.
     type RangeRect = (f64, f64, f64, f64);
 
     /// The word read at one point, with the range's rectangles when the
@@ -394,7 +452,170 @@ mod win {
                 }
             }
         }
-        one_word(&text)
+        // The provider reported a range somewhere else for both points. Its
+        // hit test is broken (WorkBuddy's Chromium bridge answers every point
+        // with the first word of the frame), so hand back nothing instead of
+        // a distant word and let the document-line fallback try.
+        None
+    }
+
+    /// Upper bound on words walked inside one line while locating a point.
+    const FALLBACK_MAX_WORDS: usize = 120;
+
+    /// Maximum number of line-index corrections when a provider's line
+    /// rectangles and line units do not start at the same offset.
+    const FALLBACK_LINE_ADJUSTMENTS: usize = 6;
+
+    /// Vertical distance from `y` to a rectangle (`0` when the row covers it).
+    fn rect_vertical_distance(rect: RangeRect, y: i32) -> f64 {
+        let (_, top, _, height) = rect;
+        let py = f64::from(y);
+        if py < top {
+            top - py
+        } else if py > top + height {
+            py - (top + height)
+        } else {
+            0.0
+        }
+    }
+
+    /// Horizontal distance from `x` to a rectangle (`0` when the column
+    /// covers it).
+    fn rect_horizontal_distance(rect: RangeRect, x: i32) -> f64 {
+        let (left, _, width, _) = rect;
+        let px = f64::from(x);
+        if px < left {
+            left - px
+        } else if px > left + width {
+            px - (left + width)
+        } else {
+            0.0
+        }
+    }
+
+    /// Pick the line rectangle that most likely covers `(x,y)`.
+    ///
+    /// Rows within the click tolerance are compared by horizontal proximity
+    /// first: a line in another column on the same row must not beat the line
+    /// whose text is under the pointer just because one ends a couple of
+    /// pixels above it. Only when no row is close does vertical proximity win.
+    pub(super) fn closest_line_index(rects: &[RangeRect], x: i32, y: i32) -> Option<usize> {
+        let on_pointer_row = rects
+            .iter()
+            .enumerate()
+            .filter(|(_, rect)| rect_vertical_distance(**rect, y) <= WORD_RECT_TOLERANCE_PX)
+            .min_by(|(_, left), (_, right)| {
+                rect_horizontal_distance(**left, x)
+                    .partial_cmp(&rect_horizontal_distance(**right, x))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(index, _)| index);
+        if on_pointer_row.is_some() {
+            return on_pointer_row;
+        }
+        rects
+            .iter()
+            .enumerate()
+            .min_by(|(_, left), (_, right)| {
+                let key = |rect: &RangeRect| {
+                    rect_vertical_distance(*rect, y) * 1000.0
+                        + rect_horizontal_distance(*rect, x)
+                };
+                key(left).partial_cmp(&key(right)).unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(index, _)| index)
+    }
+
+    /// Independent copy of a text range.
+    fn clone_text_range(
+        range: &uiautomation::patterns::UITextRange,
+    ) -> Option<uiautomation::patterns::UITextRange> {
+        unsafe { range.as_ref().Clone().ok().map(Into::into) }
+    }
+
+    /// Locate the word under `(x,y)` through the document's line and word
+    /// ranges without calling `RangeFromPoint`.
+    ///
+    /// Some Chromium/Electron builds (observed in WorkBuddy 5.13, Electron 37)
+    /// expose a working `TextPattern` for selection, `FindText` and range
+    /// movement, but their `RangeFromPoint` answers with an empty range or the
+    /// first word of the frame. The document range still reports one rectangle
+    /// per line and supports `Move(Line, n)` and `Move(Word, n)`, so the line
+    /// covering the pointer is moved to by index and its words are checked by
+    /// their rectangles. This is the generic fallback for any UIA text
+    /// provider whose hit test is unreliable.
+    pub(super) fn word_range_in_document_at_point(
+        pattern: &UITextPattern,
+        x: i32,
+        y: i32,
+    ) -> Option<(String, uiautomation::patterns::UITextRange)> {
+        let document = pattern.get_document_range().ok()?;
+        let line_boxes = range_rects(&document)?;
+        let mut guess = closest_line_index(&line_boxes, x, y)? as i32;
+        let mut tried = Vec::with_capacity(FALLBACK_LINE_ADJUSTMENTS + 1);
+        for _ in 0..=FALLBACK_LINE_ADJUSTMENTS {
+            if guess < 0 || tried.contains(&guess) {
+                return None;
+            }
+            tried.push(guess);
+            let range = clone_text_range(&document)?;
+            range.move_text(TextUnit::Line, guess).ok()?;
+            let line_rects = range_rects(&range)?;
+            if line_rects.iter().any(|&(_, top, _, height)| {
+                let py = f64::from(y);
+                py >= top - WORD_RECT_TOLERANCE_PX && py <= top + height + WORD_RECT_TOLERANCE_PX
+            }) {
+                return word_range_in_line_at_point(range, x, y);
+            }
+            let &(_, top, _, height) = line_rects.first()?;
+            let center = top + height / 2.0;
+            let delta = f64::from(y) - center;
+            let step = if height > 1.0 {
+                (delta / height).round() as i32
+            } else if delta > 0.0 {
+                1
+            } else {
+                -1
+            };
+            let next = guess + if step == 0 { if delta > 0.0 { 1 } else { -1 } } else { step };
+            if next == guess {
+                break;
+            }
+            guess = next;
+        }
+        None
+    }
+
+    /// Walk the words of one line range and return the one whose rectangles
+    /// cover the pointer, together with the range positioned on that word.
+    fn word_range_in_line_at_point(
+        range: uiautomation::patterns::UITextRange,
+        x: i32,
+        y: i32,
+    ) -> Option<(String, uiautomation::patterns::UITextRange)> {
+        range.move_text(TextUnit::Word, 0).ok()?;
+        for _ in 0..FALLBACK_MAX_WORDS {
+            let text = range.get_text(-1).ok()?;
+            let word_rects = range_rects(&range);
+            if let Some(rects) = word_rects.as_deref() {
+                if rects_near_point(rects, x, y) && one_word(&text).is_some() {
+                    return Some((text, range));
+                }
+                // Reading order inside a line runs top to bottom; once the
+                // current word starts below the pointer, no later word can
+                // cover it.
+                if rects
+                    .iter()
+                    .all(|&(_, top, _, _)| top > f64::from(y) + WORD_RECT_TOLERANCE_PX)
+                {
+                    break;
+                }
+            }
+            if range.move_text(TextUnit::Word, 1).ok()? == 0 {
+                break;
+            }
+        }
+        None
     }
 
     /// Whether any rectangle covers the pointer, with a small tolerance for a
@@ -413,7 +634,7 @@ mod win {
     /// The screen rectangles of a text range. The provider allocates a
     /// `SAFEARRAY` of doubles (`left, top, width, height` per rectangle); it is
     /// released here. `None` when the provider reports none.
-    fn range_rects(range: &uiautomation::patterns::UITextRange) -> Option<Vec<RangeRect>> {
+    pub(super) fn range_rects(range: &uiautomation::patterns::UITextRange) -> Option<Vec<RangeRect>> {
         unsafe {
             let array = range.as_ref().GetBoundingRectangles().ok()?;
             if array.is_null() {
@@ -1274,16 +1495,26 @@ fn select_uia_word_at(x: i32, y: i32) -> bool {
     let Ok(element) = automation.element_from_point(point) else {
         return false;
     };
-    let Some(pattern) = win::text_pattern_at(&automation, &element) else {
+    let Some(pattern) = win::text_pattern_for_point(&automation, &element) else {
         return false;
     };
-    let Ok(range) = pattern.get_range_from_point(point) else {
-        return false;
-    };
-    if range.expand_to_enclosing_unit(TextUnit::Word).is_err() {
-        return false;
+    if let Ok(range) = pattern.get_range_from_point(point) {
+        if range.expand_to_enclosing_unit(TextUnit::Word).is_ok() {
+            let text = range.get_text(-1).unwrap_or_default();
+            let rects = win::range_rects(&range);
+            let hits_pointer = rects
+                .as_deref()
+                .is_none_or(|list| win::rects_near_point(list, x, y));
+            if !text.trim().is_empty() && hits_pointer && range.select().is_ok() {
+                return true;
+            }
+        }
     }
-    range.select().is_ok()
+    // WorkBuddy and similar Chromium builds answer RangeFromPoint with an
+    // empty range; locate the same word through the document's line ranges
+    // so the highlight still lands on the captured word.
+    win::word_range_in_document_at_point(&pattern, x, y)
+        .is_some_and(|(_, range)| range.select().is_ok())
 }
 
 #[cfg(target_os = "windows")]
@@ -1423,6 +1654,26 @@ mod tests {
             selected.ends_with("word") && !selected.ends_with(' '),
             "the cut is not at a word boundary: {selected}"
         );
+    }
+
+    /// A line hint from the same row is chosen before a line in another
+    /// column: WorkBuddy's document rectangles include lines from the whole
+    /// window, and the click can land a couple of pixels below the text row.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn the_closest_line_prefers_the_same_row_then_proximity() {
+        let rows = [
+            (-1776.0, 431.0, 448.0, 29.0),
+            (-1776.0, 481.0, 443.0, 28.0),
+            (-1776.0, 530.0, 439.0, 29.0),
+            (-1329.0, 548.0, 115.0, 68.0),
+        ];
+        assert_eq!(super::win::closest_line_index(&rows, -1650, 550), Some(2));
+        assert_eq!(super::win::closest_line_index(&rows, -1300, 550), Some(3));
+        // Two pixels below the text row still belongs to that row.
+        assert_eq!(super::win::closest_line_index(&rows, -1650, 561), Some(2));
+        // Far below all rows, vertical proximity decides.
+        assert_eq!(super::win::closest_line_index(&rows, -1650, 700), Some(3));
     }
 
     #[test]
