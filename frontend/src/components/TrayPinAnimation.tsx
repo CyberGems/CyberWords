@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import './TrayPinAnimation.css';
 
@@ -12,6 +12,60 @@ interface TrayPinAnimationProps {
  */
 export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProps) {
   const [iconReady, setIconReady] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLSpanElement>(null);
+
+  // The dragged icon must land on the centre of the open slot. The slot sits
+  // left of the system-tray icons, so its centre depends on the taskbar layout
+  // (clock width, font metrics) and on the slot opening to the left: a fixed
+  // offset dropped the icon a few pixels to the right, outside the slot. Read
+  // both boxes and feed the drop offset to the keyframes through CSS variables.
+  // Half of the open slot width, matching cwTrayPinSlotGlow's 24px.
+  const OPEN_SLOT_HALF = 12;
+  const DRAG_END_X = 23;
+  const DRAG_END_Y = 67;
+  const CURSOR_END_X = 24;
+  const CURSOR_END_Y = 2;
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const drag = dragRef.current;
+    const slot = slotRef.current;
+    if (!stage || !drag || !slot) return;
+
+    const place = () => {
+      const stageRect = stage.getBoundingClientRect();
+      const slotRect = slot.getBoundingClientRect();
+      if (stageRect.width <= 0 || slotRect.width <= 0) return;
+      const innerLeft = stageRect.left + stage.clientLeft;
+      const innerTop = stageRect.top + stage.clientTop;
+      // The slot's right edge does not move when it opens to the left, so the
+      // open centre is always that edge minus half the open width.
+      const slotCenterX = slotRect.right - innerLeft - OPEN_SLOT_HALF;
+      const slotCenterY = slotRect.top + slotRect.height / 2 - innerTop;
+      const dragCenterX = drag.offsetLeft + drag.offsetWidth / 2;
+      const dragCenterY = drag.offsetTop + drag.offsetHeight / 2;
+      const endX = slotCenterX - dragCenterX;
+      const endY = slotCenterY - dragCenterY;
+      stage.style.setProperty('--cw-drag-end-x', `${endX.toFixed(2)}px`);
+      stage.style.setProperty('--cw-drag-end-y', `${endY.toFixed(2)}px`);
+      // Keep the pointer over the icon it carries, as before the correction.
+      stage.style.setProperty(
+        '--cw-cursor-end-x',
+        `${(CURSOR_END_X + endX - DRAG_END_X).toFixed(2)}px`
+      );
+      stage.style.setProperty(
+        '--cw-cursor-end-y',
+        `${(CURSOR_END_Y + endY - DRAG_END_Y).toFixed(2)}px`
+      );
+    };
+
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
 
   // Hold the choreography until the app icon is decoded, then let it start
   // from the top so the first run never shows an empty source cell.
@@ -40,6 +94,7 @@ export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProp
 
   return (
     <div
+      ref={stageRef}
       className={iconReady ? 'cw-tray-pin-stage is-ready' : 'cw-tray-pin-stage'}
       aria-hidden="true"
     >
@@ -80,7 +135,7 @@ export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProp
           </svg>
         </span>
 
-        <span className="cw-tray-pin-slot-target">
+        <span ref={slotRef} className="cw-tray-pin-slot-target">
           <img src={iconSrc} alt="" draggable={false} />
         </span>
 
@@ -110,7 +165,7 @@ export function TrayPinAnimation({ iconSrc = '/icon.png' }: TrayPinAnimationProp
         <span className="cw-tray-pin-clock">14:30</span>
       </div>
 
-      <div className="cw-tray-pin-drag">
+      <div ref={dragRef} className="cw-tray-pin-drag">
         <img src={iconSrc} alt="" draggable={false} />
       </div>
 
