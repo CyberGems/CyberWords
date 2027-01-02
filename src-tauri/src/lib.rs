@@ -1297,8 +1297,30 @@ fn conceal_tray_pin_tip(window: &WebviewWindow) {
 /// hit-tests the whole window, so the bleed would block the tray icons below
 /// the card. Watch the cursor while the tip is visible: inside the card the
 /// tip takes the mouse, outside clicks pass through to the windows below.
+/// Toggles click-through directly on the window style. Tauri's own
+/// `set_ignore_cursor_events` goes through Tao's window flags, and applying a
+/// flag diff on a window that was revealed with SW_SHOWNOACTIVATE (so Tao still
+/// believes it is hidden) calls ShowWindow(SW_HIDE): the tip vanished as soon
+/// as the pointer entered the card.
 #[cfg(target_os = "windows")]
-fn start_tray_pin_tip_hover_watch(app: &AppHandle, win: &WebviewWindow) {
+fn set_tray_pin_tip_click_through(hwnd_raw: isize, ignore: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, SetWindowLongW, GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    };
+    unsafe {
+        let hwnd = HWND(hwnd_raw as _);
+        let current = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        let mask = WS_EX_TRANSPARENT.0 as i32 | WS_EX_LAYERED.0 as i32;
+        let next = if ignore { current | mask } else { current & !mask };
+        if next != current {
+            SetWindowLongW(hwnd, GWL_EXSTYLE, next);
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn start_tray_pin_tip_hover_watch(win: &WebviewWindow) {
     use std::sync::atomic::{AtomicU64, Ordering};
     use windows::Win32::Foundation::{HWND, POINT, RECT};
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -1309,8 +1331,7 @@ fn start_tray_pin_tip_hover_watch(app: &AppHandle, win: &WebviewWindow) {
     let hwnd_raw = hwnd.0 as isize;
     let pad = (44.0 * win.scale_factor().unwrap_or(1.0)).round() as i32;
     let generation = PIN_TIP_HOVER_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let _ = win.set_ignore_cursor_events(true);
-    let app = app.clone();
+    set_tray_pin_tip_click_through(hwnd_raw, true);
     std::thread::spawn(move || {
         let mut interactive = false;
         loop {
@@ -1340,15 +1361,13 @@ fn start_tray_pin_tip_hover_watch(app: &AppHandle, win: &WebviewWindow) {
                 continue;
             }
             interactive = inside;
-            if let Some(tip) = app.get_webview_window("tray_pin_tip") {
-                let _ = tip.set_ignore_cursor_events(!inside);
-            }
+            set_tray_pin_tip_click_through(hwnd_raw, !inside);
         }
     });
 }
 
 #[cfg(not(target_os = "windows"))]
-fn start_tray_pin_tip_hover_watch(_app: &AppHandle, _win: &tauri::WebviewWindow) {}
+fn start_tray_pin_tip_hover_watch(_win: &tauri::WebviewWindow) {}
 
 pub(crate) fn show_tray_pin_tip_window(app: &AppHandle, automatic: bool) {
     #[cfg(not(target_os = "windows"))]
@@ -1373,7 +1392,7 @@ pub(crate) fn show_tray_pin_tip_window(app: &AppHandle, automatic: bool) {
             serde_json::json!({ "automatic": automatic }),
         );
         position_tray_pin_tip(&window, TRAY_PIN_TIP_HEIGHT);
-        start_tray_pin_tip_hover_watch(app, &window);
+        start_tray_pin_tip_hover_watch(&window);
         reveal_tray_pin_tip(&window);
     }
 }
