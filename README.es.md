@@ -26,7 +26,7 @@
 
 <div align="center">
 
-### Consulta la palabra que está bajo el cursor, en cualquier parte de Windows.
+### Consulta la palabra que está bajo el cursor o una frase seleccionada, en cualquier parte de Windows.
 
 </div>
 
@@ -86,7 +86,7 @@ Babylon tenía la idea correcta: definiciones y traducciones disponibles desde c
 
 | Necesidad | Solución |
 |---|---|
-| Buscar una palabra sin salir de la app | Un atajo global lee la palabra bajo el puntero y abre un panel a su lado |
+| Buscar una palabra sin salir de la app | Un atajo global lee la palabra bajo el puntero, o la frase que hayas seleccionado, y abre un panel a su lado |
 | Obtener una respuesta real, no solo una traducción | Una ficha con categoría gramatical, definiciones, ejemplos, sinónimos y antónimos |
 | Trabajar en más de un idioma | Traducción en ambos sentidos entre 21 idiomas |
 | Seguir funcionando si falla un proveedor | Caché local de 30 días e historial buscable |
@@ -153,7 +153,7 @@ Descarga `CyberWords_{version}_x64-setup.exe` desde la [lista de versiones](http
 1. Descarga y ejecuta el instalador.
 2. Inicia CyberWords desde el menú Inicio; se queda en la bandeja del sistema.
 3. Completa la configuración rápida en tres pasos, o reábrela después desde Acerca de.
-4. Apunta a una palabra en cualquier aplicación y pulsa `Alt+Shift+D`.
+4. Apunta a una palabra en cualquier aplicación y pulsa `Alt+Shift+D`, o selecciona antes una frase para traducirla entera.
 
 Esta versión es para **Windows 10 y Windows 11 de 64 bits**, con el runtime WebView2 (incluido en ambos por defecto).
 
@@ -182,8 +182,8 @@ Puedes verificar el archivo por tu cuenta: compara su SHA-256 con el de la versi
 
 CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal al iniciar. El clic izquierdo en el icono de la bandeja abre directamente el panel de búsqueda, y el clic derecho abre la tarjeta temática de bandeja con búsqueda, historial, ajustes, menús laterales de Ayuda y de la suite de CyberGems, control de fijado, entrada de actualización y cabecera de Acerca de. El menú lateral de la suite de CyberGems se puede ocultar en Ajustes → Acerca de. El tooltip de la bandeja muestra el atajo de consulta, y el aviso de primer arranque para fijar el icono se abre en su propia ventana pasiva sin quitar el foco.
 
-1. Apunta a una palabra en la app que estás leyendo y pulsa `Alt+Shift+D` para abrir el panel junto al puntero.
-2. Escribe una palabra en el campo de búsqueda del panel cuando la captura no esté disponible, y elige allí el idioma de destino.
+1. Apunta a una palabra en la app que estás leyendo y pulsa `Alt+Shift+D` para abrir el panel junto al puntero. Si seleccionas antes una frase o una oración, el mismo atajo traduce la selección, hasta 500 caracteres.
+2. Escribe una palabra o una frase en el campo de búsqueda del panel cuando la captura no esté disponible, y elige allí el idioma de destino.
 3. Abre **Historial** para revisar o guardar una consulta, o **Ajustes** para cambiar idiomas, fuentes, atajos y tema; dentro de Ajustes, `Ctrl+F` enfoca el campo de búsqueda.
 
 La captura depende de que la app de origen exponga texto mediante accesibilidad; los terminales, los juegos y el texto dibujado en canvas no tienen ese árbol, así que el panel se abre con el campo de búsqueda en su lugar. Una app elevada no se puede leer salvo que CyberWords también se ejecute elevado. Consulta [¿Cómo se usa CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use-es) para ver ejemplos cotidianos y la guía completa.
@@ -280,7 +280,7 @@ El inglés y el español los mantiene el autor. El alemán, el francés, el ital
 
 | Atajo | Acción |
 |---|---|
-| `Alt+Shift+D` | Buscar la palabra bajo el cursor |
+| `Alt+Shift+D` | Buscar la palabra bajo el cursor o el texto seleccionado |
 | `Alt+Shift+F` | Abrir el panel de búsqueda |
 | `Ctrl` / `Alt` / `Shift` + clic | Buscar una palabra al hacer clic (desactivado por defecto, Alt como modificador por defecto) |
 | `Alt+P` / `Alt+H` / `Alt+S` | Fijar el panel, abrir el historial, abrir los ajustes |

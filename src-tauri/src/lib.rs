@@ -1642,15 +1642,35 @@ fn trigger_capture(app: &AppHandle) {
     // milliseconds and must not stall the async runtime.
     let handle = app.clone();
     std::thread::spawn(move || {
-        let (x, y) = capture::cursor_position();
-        let captured = capture::capture_at(x, y);
-        log::info!(
-            "capture at ({x},{y}): word_len={} source={:?} {}ms process={}",
-            captured.word.chars().count(),
-            captured.source,
-            captured.elapsed_ms,
-            captured.process
-        );
+        // A selection in the focused control wins over the word under the
+        // pointer, but only when it says more than one word (`selected_text`
+        // decides). Selecting a phrase and pressing the lookup hotkey is the
+        // sentence gesture, and it needs no shortcut of its own. This runs
+        // before the panel takes focus, so the focused control is still the
+        // one the user selected in.
+        let captured = {
+            let selected = capture::selection_at();
+            if selected.word.is_empty() {
+                let (x, y) = capture::cursor_position();
+                let captured = capture::capture_at(x, y);
+                log::info!(
+                    "capture at ({x},{y}): word_len={} source={:?} {}ms process={}",
+                    captured.word.chars().count(),
+                    captured.source,
+                    captured.elapsed_ms,
+                    captured.process
+                );
+                captured
+            } else {
+                log::info!(
+                    "selection capture: len={} {}ms process={}",
+                    selected.word.chars().count(),
+                    selected.elapsed_ms,
+                    selected.process
+                );
+                selected
+            }
+        };
         if captured.word.is_empty() {
             // Still surface the panel: a silent failure looks like a
             // dead hotkey. The frontend explains what happened and offers

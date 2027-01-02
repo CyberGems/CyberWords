@@ -14,6 +14,8 @@ Solo la palabra o frase que consultas, y solo a los servicios que responden:
 
 Esas peticiones llevan el texto de la consulta y el User-Agent propio de la app. Cada servicio aplica su propia política de privacidad. Google Translate, MyMemory, Datamuse y Wiktionary se pueden desactivar en Ajustes, y mientras una fuente está desactivada no se le hace ninguna petición. Free Dictionary API sigue activa para definiciones en inglés.
 
+Cuando seleccionas una frase en otra aplicación y pulsas el atajo de búsqueda, la selección se envía entera, hasta 500 caracteres. Se lee mediante UI Automation o el mensaje de selección del propio control, nunca a través del portapapeles.
+
 Si introduces un correo para elevar la cuota de MyMemory, esa dirección se envía a MyMemory con cada traducción de respaldo, como parámetro `de`. Si dejas el campo vacío, no se envía ninguna dirección.
 
 ### Pronunciación

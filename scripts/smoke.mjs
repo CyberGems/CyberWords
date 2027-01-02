@@ -118,6 +118,76 @@ check('classic edit controls can be re-selected', () => {
   assert(/EM_SETSEL/.test(source), 'edit captures cannot select their own word');
 });
 
+// -- selection capture ----------------------------------------------------
+// Selecting a phrase and pressing the lookup hotkey is the sentence gesture.
+// The selection wins over the word under the pointer, but only a selection of
+// more than one word, and the click gesture keeps its own target.
+check('the lookup hotkey reads a selection before the word under the pointer', () => {
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const start = lib.indexOf('fn trigger_capture');
+  const trigger = lib.slice(start, lib.indexOf('\nfn ', start + 1));
+  const selection = trigger.indexOf('capture::selection_at()');
+  const pointer = trigger.indexOf('capture::capture_at(x, y)');
+  assert(selection !== -1, 'the lookup hotkey no longer asks for a selection');
+  assert(pointer !== -1, 'the lookup hotkey no longer reads the word under the pointer');
+  assert(selection < pointer, 'the pointer word is read before the selection');
+  assert(
+    /if selected\.word\.is_empty\(\) \{[\s\S]{0,400}?capture::capture_at\(x, y\)/.test(trigger),
+    'the word under the pointer is not the fallback for an empty selection'
+  );
+  // The selection is read before the panel is shown, while the source control
+  // still has the keyboard focus.
+  assert(
+    trigger.indexOf('capture::selection_at()') < trigger.indexOf('show_panel('),
+    'the panel takes focus before the selection is read'
+  );
+
+  // The modifier click names its target: the word clicked. A selection in the
+  // same control must not replace it.
+  const install = lib.indexOf('click_capture::install');
+  const click = lib.slice(install, lib.indexOf('click_capture::set_enabled(', install));
+  assert(click.includes('capture::capture_at('), 'the click gesture lost its word capture');
+  assert(!click.includes('selection_at'), 'the click gesture now reads a selection');
+});
+
+check('only a selection of more than one word counts', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
+  // A single selected word is passed over: the hotkey keeps meaning "the word
+  // under the pointer", and a word double-clicked earlier must not steal it.
+  const start = source.indexOf('pub fn selected_text');
+  const body = source.slice(start, source.indexOf('\n}\n', start));
+  assert(
+    /let words: Vec<&str> = raw\.split_whitespace\(\)\.collect\(\);[\s\S]{0,120}?if words\.len\(\) < 2 \{\s*return None;/.test(
+      body
+    ),
+    'a single selected word is captured as a phrase'
+  );
+  // The cut is bounded by the lookup's own cap, so a selection is never refused.
+  assert(
+    body.includes('MAX_SELECTION_CHARS'),
+    'the selection is no longer cut to the lookup cap'
+  );
+  assert(
+    /pub\(crate\) const MAX_QUERY_CHARS: usize = 500;/.test(
+      fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8')
+    ),
+    'the lookup cap the selection reuses is no longer shared'
+  );
+});
+
+check('a selection is never re-selected in its source', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
+  // Both selection routes report no point: the text is already selected, and
+  // asking the source to highlight a word there would replace the selection.
+  const selections = source.match(/source: CaptureSource::Selection,[\s\S]{0,260}?point: None/g);
+  assert(
+    selections?.length === 2,
+    `expected both selection routes without a point, found ${selections?.length ?? 0}`
+  );
+  const types = fs.readFileSync(path.join(root, 'frontend/src/types/index.ts'), 'utf8');
+  assert(types.includes("'msaa' | 'selection' | 'none'"), 'the renderer cannot name a selection capture');
+});
+
 check('tooltips use the shared glass card', () => {
   const tooltip = fs.readFileSync(path.join(root, 'frontend/src/components/Tooltip.tsx'), 'utf8');
   assert(tooltip.includes('role="tooltip"'), 'tooltip is not exposed to assistive technology');

@@ -2,7 +2,7 @@
 name = "CyberWords"
 version = "0.4.0"
 default-run = "CyberWords"
-description = "Instant dictionary and translator for the word under your cursor"
+description = "Instant dictionary and translator for the word under your cursor or a selected phrase"
 authors = ["CyberGems"]
 license = "GPL-3.0-only"
 edition = "2021"

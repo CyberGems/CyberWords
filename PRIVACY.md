@@ -14,6 +14,8 @@ Only the word or phrase you look up, and only to the services that answer it:
 
 Those requests carry the query text and the app's own User-Agent. Each service applies its own privacy policy. Google Translate, MyMemory, Datamuse and Wiktionary can be disabled in Settings, and nothing is requested from a disabled source. Free Dictionary API stays on for English definitions.
 
+When you select a phrase in another application and press the lookup shortcut, the selection is sent whole, up to 500 characters. It is read through UI Automation or the control's own selection message, never through the clipboard.
+
 If you enter an email address to raise the MyMemory quota, that address is sent to MyMemory with each fallback translation, as the `de` parameter. Leave the field empty and no address is sent.
 
 ### Pronunciation
