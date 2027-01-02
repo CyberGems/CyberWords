@@ -222,7 +222,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
             <Tooltip label={t('history.deleteRow')}>
               <button
                 type="button"
-                className="icon-button shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                className="icon-button history-delete shrink-0"
                 onClick={() => setConfirmingDelete(row)}
                 aria-label={t('history.deleteRow')}
               >

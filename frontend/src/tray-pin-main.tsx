@@ -7,6 +7,7 @@ import './index.css';
 import { TrayPinView } from './components/TrayPinView';
 import { trayPinDontShow } from './state/trayPinState';
 import { applyThemeClass } from './hooks/useTheme';
+import { installKeyboardFocus } from './lib/keyboardFocus';
 import type { Settings } from './types';
 
 /** Transparent padding plus the card's 1 px border on each side. */
@@ -14,6 +15,7 @@ import type { Settings } from './types';
 const CARD_CHROME = 44 * 2 + 2;
 
 applyThemeClass('cyberwords');
+installKeyboardFocus();
 
 function TrayPinWindow() {
   const [automatic, setAutomatic] = React.useState(true);

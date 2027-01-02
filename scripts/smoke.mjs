@@ -1295,6 +1295,47 @@ check('every titlebar button advertises the key that actually fires it', () => {
   );
 });
 
+// Focus markers belong to an explicit Tab gesture, never to a WebView
+// restoring focus to the close button on open, and tooltips must not survive
+// the window being hidden or losing focus.
+check('focus markers and tooltips follow deliberate keyboard and pointer use', () => {
+  const main = fs.readFileSync(path.join(root, 'frontend/src/main.tsx'), 'utf8');
+  const trayPin = fs.readFileSync(path.join(root, 'frontend/src/tray-pin-main.tsx'), 'utf8');
+  const keyboardFocus = fs.readFileSync(
+    path.join(root, 'frontend/src/lib/keyboardFocus.ts'),
+    'utf8',
+  );
+  const css = fs.readFileSync(path.join(root, 'frontend/src/index.css'), 'utf8');
+  const tooltip = fs.readFileSync(
+    path.join(root, 'frontend/src/components/Tooltip.tsx'),
+    'utf8',
+  );
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  assert(
+    main.includes('installKeyboardFocus()') && trayPin.includes('installKeyboardFocus()'),
+    'an entry point does not install the Tab-only focus mode',
+  );
+  assert(
+    keyboardFocus.includes("event.key !== 'Tab'") &&
+      keyboardFocus.includes("addEventListener('pointerdown'") &&
+      keyboardFocus.includes("addEventListener('blur'"),
+    'the keyboard focus mode is not tied to Tab and cleared by pointer or blur',
+  );
+  assert(
+    css.includes(':root:not(.keyboard-focus) :focus-visible'),
+    'focus-visible outlines are not gated behind the keyboard focus class',
+  );
+  assert(
+    tooltip.includes("addEventListener('blur'") &&
+      tooltip.includes("addEventListener('visibilitychange'"),
+    'a tooltip can survive the panel losing focus or being hidden',
+  );
+  assert(
+    app.includes('blurActiveElement') && app.includes('const hidePanel = useCallback'),
+    'hiding the panel leaves focus parked on a header button',
+  );
+});
+
 check('the dev script only stops this checkout', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const script = fs.readFileSync(path.join(root, 'scripts/stop-dev-instance.mjs'), 'utf8');

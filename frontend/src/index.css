@@ -177,6 +177,19 @@
   input[type='password']::-ms-clear {
     display: none;
   }
+
+  /* Focus markers belong to an explicit Tab gesture. A WebView can restore
+     focus to the close button when its window opens and still match
+     :focus-visible; only installKeyboardFocus() sets the opt-in class. */
+  :root:not(.keyboard-focus) :focus-visible {
+    outline: none;
+  }
+
+  :root.keyboard-focus
+    :where(button, a[href], summary, [role='button'], [role='menuitem']):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 1px;
+  }
 }
 
 @layer components {
@@ -215,6 +228,15 @@
     box-shadow:
       0 10px 32px rgba(30, 34, 48, 0.22),
       0 0 12px rgba(30, 34, 48, 0.08);
+  }
+
+  .tray-pin-checkbox-face {
+    outline: none;
+  }
+
+  :root.keyboard-focus .peer:focus-visible + .tray-pin-checkbox-face {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 
   .panel-header {
@@ -511,6 +533,18 @@
     background-color: hsl(var(--primary) / 0.14);
   }
 
+  /* The delete action keeps the row clean until hover or an explicit Tab. */
+  .history-delete {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .row-item:hover .history-delete,
+  .history-delete:hover,
+  :root.keyboard-focus .history-delete:focus-visible {
+    opacity: 1;
+  }
+
   .divider {
     @apply h-px w-full;
     background-color: hsl(var(--border) / 0.6);
@@ -730,7 +764,7 @@
   }
 
   .tray-card-header:hover,
-  .tray-card-header:focus-visible {
+  :root.keyboard-focus .tray-card-header:focus-visible {
     background-color: hsl(var(--foreground) / 0.04);
     color: hsl(var(--foreground));
     outline: none;
@@ -807,7 +841,7 @@
   }
 
   .tray-card-update:hover,
-  .tray-card-update:focus-visible {
+  :root.keyboard-focus .tray-card-update:focus-visible {
     background-color: rgba(var(--primary-rgb), 0.26);
     outline: none;
   }
@@ -854,12 +888,12 @@
   /* The suite hover language: the row slides toward the content it opens and
      its icon lifts. */
   .tray-menu-row:hover,
-  .tray-menu-row:focus-visible {
+  :root.keyboard-focus .tray-menu-row:focus-visible {
     background-color: rgba(var(--primary-rgb), 0.12);
     transform: translateX(2px);
   }
 
-  .tray-menu-row:focus-visible {
+  :root.keyboard-focus .tray-menu-row:focus-visible {
     box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb), 0.45);
   }
 
@@ -879,7 +913,7 @@
      stays in the foreground token like every other row: turning the words red
      made the last row shout while saying nothing the icon did not. */
   .tray-menu-row.is-danger:hover,
-  .tray-menu-row.is-danger:focus-visible,
+  :root.keyboard-focus .tray-menu-row.is-danger:focus-visible,
   .tray-menu-row.is-danger:active {
     background-color: hsl(var(--destructive) / 0.14);
   }
@@ -898,7 +932,7 @@
   }
 
   .tray-menu-row:hover .tray-menu-row-icon,
-  .tray-menu-row:focus-visible .tray-menu-row-icon,
+  :root.keyboard-focus .tray-menu-row:focus-visible .tray-menu-row-icon,
   .tray-menu-row.is-open .tray-menu-row-icon {
     color: hsl(var(--primary));
     transform: scale(1.08);
@@ -909,7 +943,7 @@
   }
 
   .tray-menu-row.is-danger:hover .tray-menu-row-icon,
-  .tray-menu-row.is-danger:focus-visible .tray-menu-row-icon {
+  :root.keyboard-focus .tray-menu-row.is-danger:focus-visible .tray-menu-row-icon {
     color: hsl(var(--destructive));
     filter: drop-shadow(0 0 5px hsl(var(--destructive) / 0.5));
     transform: scale(1.08);
@@ -964,7 +998,7 @@
   }
 
   .tray-menu-row:hover .tray-row-key,
-  .tray-menu-row:focus-visible .tray-row-key {
+  :root.keyboard-focus .tray-menu-row:focus-visible .tray-row-key {
     border-color: rgba(var(--primary-rgb), 0.5);
     color: hsl(var(--primary));
   }
@@ -1120,7 +1154,7 @@
   }
 
   .tray-suite-all:hover,
-  .tray-suite-all:focus-visible {
+  :root.keyboard-focus .tray-suite-all:focus-visible {
     border-color: hsl(var(--primary));
     background-color: rgba(var(--primary-rgb), 0.14);
     transform: none;
@@ -1166,18 +1200,18 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tray-menu-row:hover,
-    .tray-menu-row:focus-visible,
+    :root.keyboard-focus .tray-menu-row:focus-visible,
     .tray-menu-row:active,
     .tray-suite-all:hover,
-    .tray-suite-all:focus-visible {
+    :root.keyboard-focus .tray-suite-all:focus-visible {
       transform: none;
     }
 
     .tray-menu-row:hover .tray-menu-row-icon,
-    .tray-menu-row:focus-visible .tray-menu-row-icon,
+    :root.keyboard-focus .tray-menu-row:focus-visible .tray-menu-row-icon,
     .tray-menu-row.is-open .tray-menu-row-icon,
     .tray-menu-row.is-danger:hover .tray-menu-row-icon,
-    .tray-menu-row.is-danger:focus-visible .tray-menu-row-icon,
+    :root.keyboard-focus .tray-menu-row.is-danger:focus-visible .tray-menu-row-icon,
     .tray-menu-row:hover .tray-menu-row-chevron,
     .tray-menu-row.is-open .tray-menu-row-chevron,
     .tray-card-header:hover .tray-card-header-icon,
@@ -1418,9 +1452,9 @@
     background-color: hsl(var(--accent));
   }
 
-  .about-suite-app:focus-visible,
-  .about-footer-button:focus-visible,
-  .about-footer-brand:focus-visible {
+  :root.keyboard-focus .about-suite-app:focus-visible,
+  :root.keyboard-focus .about-footer-button:focus-visible,
+  :root.keyboard-focus .about-footer-brand:focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 1px;
   }

@@ -116,6 +116,18 @@ export default function App() {
   const confirmedSettingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const confirmedShortcutReportRef = useRef<ShortcutReport>(DEFAULT_SHORTCUT_REPORT);
   const focusSearch = () => setFocusSignal((current) => current + 1);
+  // Hiding the panel must not leave focus parked on a header button: the
+  // WebView restores it when the window reopens, which would light up the
+  // close button and can bring its tooltip back. The search view re-focuses
+  // its field from panel-mode when it is the one being shown.
+  const blurActiveElement = useCallback(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  }, []);
+  const hidePanel = useCallback(() => {
+    blurActiveElement();
+    void invoke('hide_panel');
+  }, [blurActiveElement]);
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const replayOnboarding = useCallback(() => {
@@ -330,6 +342,7 @@ export default function App() {
       setError(t('panel.noWordUnderCursor'));
     });
     const unlistenMode = listen<string>('panel-mode', (event) => {
+      blurActiveElement();
       if (event.payload === 'onboarding') {
         setOnboardingReplay(false);
         setView('onboarding');
@@ -360,7 +373,7 @@ export default function App() {
       void unlistenMode.then((off) => off());
       void unlistenTrayHide.then((off) => off());
     };
-  }, [t, drainPendingCapture]);
+  }, [t, drainPendingCapture, blurActiveElement]);
 
   // The tray menu measures itself too: a language with longer labels wraps to
   // more lines and the window has to grow with it. The report carries the
@@ -410,9 +423,10 @@ export default function App() {
       setView('settings');
       return;
     }
+    blurActiveElement();
     await invoke('hide_panel').catch(() => {});
     setView('search');
-  }, [settings, onboardingReplay, persistSettings]);
+  }, [settings, onboardingReplay, persistSettings, blurActiveElement]);
 
   // The same trick for the pin: the keyboard effect must not re-subscribe
   // every time the pin flips, but it still has to call the latest handler.
@@ -463,7 +477,7 @@ export default function App() {
           if (view === 'onboarding') {
             void finishOnboarding();
           } else {
-            void invoke('hide_panel');
+            hidePanel();
           }
           return;
         }
@@ -506,7 +520,7 @@ export default function App() {
           setView('search');
           return;
         }
-        void invoke('hide_panel');
+        hidePanel();
       }
       // A bare printable key in search mode lands in the field, but only when
       // no interactive control owns the keyboard and never for Space, which
@@ -536,7 +550,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [view, finishOnboarding, shortcutsOpen, leaveAbout]);
+  }, [view, finishOnboarding, shortcutsOpen, leaveAbout, hidePanel]);
 
   // -- actions -----------------------------------------------------------
   // Copies when the setting allows it and does nothing otherwise. The phrase
@@ -755,7 +769,7 @@ export default function App() {
                     void finishOnboarding();
                     return;
                   }
-                  void invoke('hide_panel');
+                  hidePanel();
                 }}
                 aria-label={t('common.close')}
               >
