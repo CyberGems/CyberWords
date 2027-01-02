@@ -186,7 +186,7 @@ CyberWords arranca en la bandeja del sistema; no abre ninguna ventana principal 
 2. Escribe una palabra o una frase en el campo de búsqueda del panel cuando la captura no esté disponible, y elige allí el idioma de destino.
 3. Abre **Historial** para revisar o guardar una consulta, o **Ajustes** para cambiar idiomas, fuentes, atajos y tema; dentro de Ajustes, `Ctrl+F` enfoca el campo de búsqueda.
 
-La captura depende de que la app de origen exponga texto mediante accesibilidad; los terminales, los juegos y el texto dibujado en canvas no tienen ese árbol, así que el panel se abre con el campo de búsqueda en su lugar. Una app elevada no se puede leer salvo que CyberWords también se ejecute elevado. Consulta [¿Cómo se usa CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use-es) para ver ejemplos cotidianos y la guía completa.
+La captura depende de que la app de origen exponga texto mediante accesibilidad; los terminales, los juegos y el texto dibujado en canvas no tienen ese árbol, así que el panel se abre con el campo de búsqueda en su lugar. Una app elevada no se puede leer salvo que CyberWords también se ejecute elevado. Cuando otra app no expone su selección mediante accesibilidad, **Ajustes → Captura → Respaldo por portapapeles para selecciones** permite que el atajo de consulta copie la selección con Ctrl+C, la lea y devuelva tu portapapeles a su estado anterior; las terminales conocidas siempre se omiten. Consulta [¿Cómo se usa CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use-es) para ver ejemplos cotidianos y la guía completa.
 
 ---
 

@@ -105,6 +105,7 @@ struct SettingsUpdate {
     shift_click_enabled: Option<bool>,
     shift_click_modifier: Option<String>,
     shift_click_button: Option<String>,
+    clipboard_selection_enabled: Option<bool>,
     use_google_translate: Option<bool>,
     use_mymemory: Option<bool>,
     use_datamuse: Option<bool>,
@@ -173,6 +174,9 @@ impl SettingsUpdate {
             if let Some(normalized) = database::normalize_click_button(&value) {
                 settings.shift_click_button = normalized;
             }
+        }
+        if let Some(value) = self.clipboard_selection_enabled {
+            settings.clipboard_selection_enabled = value;
         }
         if let Some(value) = self.use_google_translate {
             settings.use_google_translate = value;
@@ -1638,6 +1642,12 @@ pub(crate) fn open_tray_menu_window(app: &AppHandle) -> tauri::Result<()> {
 
 /// Capture the word under the pointer and open the panel with it.
 fn trigger_capture(app: &AppHandle) {
+    // Read the option before spawning: the capture thread must use the value
+    // that was active when the user pressed the shortcut, and a settings lock
+    // must never be held during the capture itself.
+    let allow_clipboard = app
+        .try_state::<AppState>()
+        .is_some_and(|state| state.settings_snapshot().clipboard_selection_enabled);
     // Do the capture on a blocking thread: UIA calls can take tens of
     // milliseconds and must not stall the async runtime.
     let handle = app.clone();
@@ -1649,7 +1659,7 @@ fn trigger_capture(app: &AppHandle) {
         // before the panel takes focus, so the focused control is still the
         // one the user selected in.
         let captured = {
-            let selected = capture::selection_at();
+            let selected = capture::selection_at(allow_clipboard);
             if selected.word.is_empty() {
                 let (x, y) = capture::cursor_position();
                 let captured = capture::capture_at(x, y);
@@ -1663,8 +1673,9 @@ fn trigger_capture(app: &AppHandle) {
                 captured
             } else {
                 log::info!(
-                    "selection capture: len={} {}ms process={}",
+                    "selection capture: len={} source={:?} {}ms process={}",
                     selected.word.chars().count(),
+                    selected.source,
                     selected.elapsed_ms,
                     selected.process
                 );
@@ -2221,6 +2232,7 @@ mod tests {
             "accent_tint": " SILVER ",
             "shift_click_modifier": "Ctrl",
             "shift_click_button": "RIGHT",
+            "clipboard_selection_enabled": true,
             "history_limit": 99999
         }))
         .unwrap();
@@ -2234,6 +2246,7 @@ mod tests {
         assert_eq!(settings.accent_tint, "silver");
         assert_eq!(settings.shift_click_modifier, "Ctrl");
         assert_eq!(settings.shift_click_button, "right");
+        assert!(settings.clipboard_selection_enabled);
         assert_eq!(settings.history_limit, crate::database::HISTORY_LIMIT_MAX);
     }
 

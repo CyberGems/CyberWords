@@ -14,7 +14,7 @@ Solo la palabra o frase que consultas, y solo a los servicios que responden:
 
 Esas peticiones llevan el texto de la consulta y el User-Agent propio de la app. Cada servicio aplica su propia política de privacidad. Google Translate, MyMemory, Datamuse y Wiktionary se pueden desactivar en Ajustes, y mientras una fuente está desactivada no se le hace ninguna petición. Free Dictionary API sigue activa para definiciones en inglés.
 
-Cuando seleccionas una frase en otra aplicación y pulsas el atajo de búsqueda, la selección se envía entera, hasta 500 caracteres. Se lee mediante UI Automation o el mensaje de selección del propio control, nunca a través del portapapeles.
+Cuando seleccionas una frase en otra aplicación y pulsas el atajo de búsqueda, la selección se envía entera, hasta 500 caracteres. Se lee mediante UI Automation o el mensaje de selección del propio control. Si activas el respaldo por portapapeles en Ajustes y esas rutas no encuentran nada, CyberWords envía Ctrl+C a la aplicación activa, lee el texto copiado y devuelve tu portapapeles a su estado anterior. La selección puede aparecer igualmente en el historial del portapapeles de Windows, y a las terminales conocidas nunca se les envía Ctrl+C.
 
 Si introduces un correo para elevar la cuota de MyMemory, esa dirección se envía a MyMemory con cada traducción de respaldo, como parámetro `de`. Si dejas el campo vacío, no se envía ninguna dirección.
 
@@ -37,7 +37,7 @@ El perfil vive en `%APPDATA%\CyberWords` en las versiones instaladas, y en una c
 
 ## Portapapeles
 
-El panel lee el portapapeles solo cuando abres el menú de contexto de un campo de texto, para decidir si Pegar puede aplicarse, y copia texto solo cuando se lo pides.
+El panel lee el portapapeles cuando abres el menú de contexto de un campo de texto, para decidir si Pegar puede aplicarse, cuando pegas, y durante el respaldo opcional de selección por portapapeles descrito arriba. Escribe en el portapapeles solo cuando se lo pides, y el respaldo restaura tu portapapeles anterior después de leer la selección.
 
 ## Nada se sincroniza
 

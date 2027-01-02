@@ -66,6 +66,8 @@ export interface Settings {
   shift_click_enabled: boolean;
   shift_click_modifier: string;
   shift_click_button: string;
+  /** Read selections through Ctrl+C and the clipboard when accessibility fails. */
+  clipboard_selection_enabled: boolean;
   use_google_translate: boolean;
   use_mymemory: boolean;
   use_datamuse: boolean;

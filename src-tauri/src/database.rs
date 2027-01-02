@@ -182,6 +182,11 @@ pub struct Settings {
     /// Which mouse button triggers capture: "left" or "right".
     #[serde(default = "default_left")]
     pub shift_click_button: String,
+    /// Read a selection through Ctrl+C and the clipboard when UI Automation
+    /// and edit controls cannot expose it. Off by default: the route replaces
+    /// the clipboard for a moment and sends Ctrl+C to the focused app.
+    #[serde(default)]
+    pub clipboard_selection_enabled: bool,
     /// Use the unofficial Google endpoint for translation cards.
     pub use_google_translate: bool,
     /// Use MyMemory as a translation fallback.
@@ -243,6 +248,7 @@ impl Default for Settings {
             shift_click_enabled: false,
             shift_click_modifier: "Alt".into(),
             shift_click_button: "left".into(),
+            clipboard_selection_enabled: false,
             use_google_translate: true,
             use_mymemory: true,
             use_datamuse: true,
@@ -780,11 +786,13 @@ mod tests {
         let mut settings = db.load_settings().unwrap();
         settings.theme = "light".into();
         settings.history_limit = 420;
+        settings.clipboard_selection_enabled = true;
         db.save_settings(&settings).unwrap();
 
         let reloaded = db.load_settings().unwrap();
         assert_eq!(reloaded.theme, "light");
         assert_eq!(reloaded.history_limit, 420);
+        assert!(reloaded.clipboard_selection_enabled);
         drop(db);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1323,6 +1331,10 @@ mod tests {
         let migrated = db.load_settings().unwrap();
         assert!(migrated.onboarding_done);
         assert_eq!(migrated.theme, "gray");
+        assert!(
+            !migrated.clipboard_selection_enabled,
+            "a profile written before the clipboard fallback must start with it off"
+        );
         let reloaded = db.load_settings().unwrap();
         assert!(reloaded.onboarding_done);
         drop(db);

@@ -69,6 +69,7 @@ const DEFAULT_SETTINGS: Settings = {
   shift_click_enabled: false,
   shift_click_modifier: 'Alt',
   shift_click_button: 'left',
+  clipboard_selection_enabled: false,
   use_google_translate: true,
   use_mymemory: true,
   use_datamuse: true,

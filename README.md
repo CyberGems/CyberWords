@@ -186,7 +186,7 @@ CyberWords starts in the system tray; no main window opens on launch. Left-click
 2. Type a word or a phrase in the panel's search field when capture is not available, and choose the target language there.
 3. Open **History** to revisit or save a lookup, or **Settings** to change languages, sources, shortcuts and the theme; inside Settings, `Ctrl+F` focuses the search field.
 
-Capture depends on the source app exposing text through accessibility; terminals, games and canvas-drawn text have no such tree, so the panel opens with the search field instead. An elevated app cannot be read unless CyberWords also runs elevated. See [How Do You Use CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use) for everyday examples and the full guide.
+Capture depends on the source app exposing text through accessibility; terminals, games and canvas-drawn text have no such tree, so the panel opens with the search field instead. An elevated app cannot be read unless CyberWords also runs elevated. When another app exposes no selection through accessibility, **Settings → Capture → Clipboard fallback for selections** lets the lookup shortcut copy the selection with Ctrl+C, read it and put your clipboard back; known terminals are always skipped. See [How Do You Use CyberWords?](https://github.com/CyberGems/CyberWords/wiki/How-Do-You-Use) for everyday examples and the full guide.
 
 ---
 
