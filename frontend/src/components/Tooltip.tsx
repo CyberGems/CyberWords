@@ -111,15 +111,22 @@ export function Tooltip({
       if ((event as CustomEvent).detail !== id) hide();
     };
     const onGlobal = () => hide();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hide();
+    };
     window.addEventListener(ACTIVE_EVENT, onActive);
     window.addEventListener('scroll', onGlobal, true);
     window.addEventListener('wheel', onGlobal, true);
     window.addEventListener('resize', onGlobal);
+    window.addEventListener('blur', onGlobal);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener(ACTIVE_EVENT, onActive);
       window.removeEventListener('scroll', onGlobal, true);
       window.removeEventListener('wheel', onGlobal, true);
       window.removeEventListener('resize', onGlobal);
+      window.removeEventListener('blur', onGlobal);
+      document.removeEventListener('visibilitychange', onVisibility);
       clearTimer();
     };
   }, [id, hide, clearTimer]);

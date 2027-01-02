@@ -155,7 +155,7 @@ export function TrayPinView({ automatic, onDismiss, onOpenSettings, onResize }: 
             className="peer sr-only"
           />
           <span
-            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background ${
+            className={`tray-pin-checkbox-face flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
               dontShow
                 ? ''
                 : 'border-border bg-input text-transparent group-hover:border-primary/70'
