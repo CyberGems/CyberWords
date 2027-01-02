@@ -38,6 +38,8 @@
     "noWordHint": "Zeige auf ein Wort in einer anderen App und drücke {{shortcut}}, oder tippe hier eines ein.",
     "definition": "Definition",
     "translation": "Übersetzung",
+    "phraseHeading": "Wendung",
+    "original": "Originaltext",
     "synonyms": "Synonyme",
     "antonyms": "Antonyme",
     "attribution": "Daten von {{sources}}",

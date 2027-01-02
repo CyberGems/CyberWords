@@ -45,6 +45,53 @@ async fn google_translate_dictionary_block_is_optional() {
 }
 
 #[tokio::test]
+#[ignore = "hits translate.googleapis.com"]
+async fn google_translate_translates_a_sentence() {
+    // The same endpoint answers whole sentences, which is what a phrase card
+    // relies on. `auto` must come back as the detected language.
+    let sentence = "The quick brown fox jumps over the lazy dog.";
+    let entry = providers::google_translate(sentence, "auto", "es")
+        .await
+        .expect("google translate should translate a sentence");
+    assert_eq!(entry.query, sentence);
+    assert!(
+        !entry.translation.trim().is_empty(),
+        "the sentence translation must not be empty"
+    );
+    assert_eq!(entry.source_lang, "en");
+}
+
+#[tokio::test]
+#[ignore = "hits translate.googleapis.com"]
+async fn google_translate_keeps_the_spacing_between_sentences() {
+    // A Spanish answer arrives as one segment per sentence, each with its own
+    // trailing space, so joining them must not grow a double gap.
+    let spanish = providers::google_translate("Hello world. How are you? I am fine.", "en", "es")
+        .await
+        .expect("google translate should translate a paragraph");
+    assert!(
+        !spanish.translation.contains("  "),
+        "sentences were joined with an extra space: {}",
+        spanish.translation
+    );
+
+    // A Japanese answer carries no space after its sentence marks, and the
+    // join must not write one.
+    let japanese = providers::google_translate(
+        "The weather is nice today. Let's go for a walk.",
+        "en",
+        "ja",
+    )
+    .await
+    .expect("google translate should translate into Japanese");
+    assert!(
+        !japanese.translation.contains("。 "),
+        "a space was written after a Japanese sentence: {}",
+        japanese.translation
+    );
+}
+
+#[tokio::test]
 #[ignore = "hits api.datamuse.com"]
 async fn datamuse_returns_synonyms_and_antonyms() {
     let synonyms = providers::datamuse_synonyms("happy")
@@ -68,6 +115,27 @@ async fn free_dictionary_returns_definitions() {
     assert!(
         entry.senses.iter().any(|s| !s.definition.is_empty()),
         "at least one sense should carry definition text"
+    );
+}
+
+#[tokio::test]
+#[ignore = "hits api.dictionaryapi.dev"]
+async fn free_dictionary_knows_short_phrases_and_answers_404_for_sentences() {
+    // A phrasal verb is a real entry, which is why a short phrase still asks
+    // the dictionary.
+    let entry = providers::free_dictionary("give up")
+        .await
+        .expect("give up is a dictionary entry");
+    assert!(!entry.senses.is_empty(), "give up should have definitions");
+
+    // A sentence is not an entry, and the 404 it gets is the answer the
+    // lookup treats as "nothing here" instead of a provider failure.
+    let error = providers::free_dictionary("the quick brown fox")
+        .await
+        .expect_err("a sentence is not a dictionary entry");
+    assert!(
+        error.is_not_found(),
+        "a sentence must come back as a missing entry, got {error}"
     );
 }
 
@@ -101,6 +169,19 @@ async fn mymemory_translates() {
         .await
         .expect("mymemory should answer");
     assert!(!entry.translation.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "hits api.mymemory.translated.net"]
+async fn mymemory_translates_a_sentence() {
+    // MyMemory is the fallback when Google is down or throttled, so a phrase
+    // card must be able to show its answer.
+    let sentence = "No dejes para mañana lo que puedas hacer hoy.";
+    let entry = providers::mymemory_translate(sentence, "es", "en", "")
+        .await
+        .expect("mymemory should translate a sentence");
+    assert!(!entry.translation.is_empty());
+    assert_eq!(entry.query, sentence);
 }
 
 #[tokio::test]
@@ -158,4 +239,29 @@ async fn pronunciation_covers_several_languages() {
             .unwrap_or_else(|e| panic!("{lang} failed: {e}"));
         assert!(bytes.len() > 1000, "{lang}: only {} bytes", bytes.len());
     }
+}
+
+#[tokio::test]
+#[ignore = "hits translate.googleapis.com (tts)"]
+async fn pronunciation_speaks_200_characters_and_refuses_one_more() {
+    // The online voice stops at 200 characters (measured: 199 answers, 201 is
+    // an HTTP 400). A lookup accepts longer text, and the extra falls back to
+    // the system voice; this pins where that hand-over happens.
+    let sentence = "It was a bright cold day in April, and the clocks were striking thirteen. ";
+    let long: String = sentence.repeat(10);
+
+    let fits: String = long.chars().take(199).collect();
+    let bytes = CyberWords::pronounce::fetch_audio(&fits, "en")
+        .await
+        .expect("199 characters should be spoken");
+    assert!(bytes.len() > 1000, "only {} bytes", bytes.len());
+
+    let too_long: String = long.chars().take(201).collect();
+    let error = CyberWords::pronounce::fetch_audio(&too_long, "en")
+        .await
+        .expect_err("201 characters must be refused");
+    assert!(
+        matches!(error, CyberWords::error::AppError::Provider(_)),
+        "expected a provider error, got {error}"
+    );
 }

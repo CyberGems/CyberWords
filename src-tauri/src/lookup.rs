@@ -14,6 +14,11 @@
 //! Definitions also run on a shorter budget than the translation. A dictionary
 //! that stalls must not hold a card Google already answered, so each of those
 //! requests is cut off at `DEFINITION_BUDGET` and reported as a notice.
+//!
+//! A phrase or a sentence takes the same path as a word. Only the definition
+//! providers narrow: they know single words and a few short entries ("give
+//! up"), and a dictionary that answers "no such entry" (HTTP 404) has answered
+//! the question rather than failed, so it is not reported as a notice.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,6 +29,21 @@ use crate::providers::{self, WordEntry};
 pub struct LookupService {
     db: Arc<Database>,
 }
+
+/// Longest text a lookup accepts, in characters.
+///
+/// A word needs a fraction of this. The limit exists for sentences: the
+/// translation travels in a GET URL, the fallback translator documents a
+/// 500-byte ceiling per request, and the online voice refuses more than 200
+/// characters (longer text then falls back to the system voice).
+const MAX_QUERY_CHARS: usize = 500;
+
+/// Most words a text may have and still be asked to a dictionary.
+///
+/// The English dictionary has real entries for phrasal verbs and idioms, which
+/// are two to four words. A sentence never matches one, and asking would only
+/// add a request to every sentence lookup, so longer texts skip it.
+const MAX_DICTIONARY_WORDS: usize = 5;
 
 /// How long a definition or synonym provider may take before it is dropped.
 ///
@@ -71,13 +91,31 @@ fn definition_route<'a>(
     settings: &Settings,
 ) -> DefinitionRoute<'a> {
     let english = source_lang.eq_ignore_ascii_case("en");
-    let single_word = !word.contains(' ');
+    let words = word.split_whitespace().count();
+    let single_word = words == 1;
     DefinitionRoute {
-        dictionary: english,
+        // "give up" and "break the ice" are real dictionary entries; a whole
+        // sentence is not, and the request would only delay its card.
+        dictionary: english && words <= MAX_DICTIONARY_WORDS,
         wiktionary: settings.use_wiktionary && single_word,
         datamuse: settings.use_datamuse && single_word && english,
         wiki_lang: source_lang,
     }
+}
+
+/// Trim a query and refuse one that cannot be looked up.
+///
+/// The message is one of the codes `AppError` maps for the frontend, so it must
+/// stay exactly `empty query` or `query too long`.
+fn validate_query(raw: &str) -> std::result::Result<&str, AppError> {
+    let query = raw.trim();
+    if query.is_empty() {
+        return Err(AppError::Invalid("empty query".into()));
+    }
+    if query.chars().count() > MAX_QUERY_CHARS {
+        return Err(AppError::Invalid("query too long".into()));
+    }
+    Ok(query)
 }
 
 async fn db_blocking<T, F>(work: F) -> Result<T>
@@ -113,13 +151,7 @@ impl LookupService {
         target: &str,
         settings: &Settings,
     ) -> Result<WordEntry> {
-        let word = word.trim();
-        if word.is_empty() {
-            return Err(AppError::Invalid("empty query".into()));
-        }
-        if word.chars().count() > 200 {
-            return Err(AppError::Invalid("query too long".into()));
-        }
+        let word = validate_query(word)?;
 
         // The requested source and the one used for routing are different
         // things. "auto" asks Google to detect the language itself, which is
@@ -264,6 +296,9 @@ impl LookupService {
         );
 
         // Definitions: the free dictionary covers English, Wiktionary the rest.
+        // A 404 from either means the text is not in it, which is the normal
+        // answer for a sentence: it is dropped instead of becoming a notice, so
+        // the card does not report a failure and can still be cached.
         match dictionary {
             Some(Ok(definitions)) => {
                 if entry.phonetic.is_empty() {
@@ -275,6 +310,7 @@ impl LookupService {
                 entry.sources.extend(definitions.sources);
                 answered = true;
             }
+            Some(Err(error)) if error.is_not_found() => {}
             Some(Err(error)) => notices.push(ProviderNotice::from_error("dictionary", &error)),
             None => {}
         }
@@ -287,6 +323,7 @@ impl LookupService {
                 entry.sources.extend(definitions.sources);
                 answered = true;
             }
+            Some(Err(error)) if error.is_not_found() => {}
             Some(Err(error)) => notices.push(ProviderNotice::from_error("wiktionary", &error)),
             None => {}
         }
@@ -455,6 +492,79 @@ mod tests {
         let phrase = definition_route("es", "buenos días", &settings);
         assert!(!phrase.wiktionary);
         assert!(!phrase.datamuse);
+    }
+
+    /// "give up" is a real dictionary entry, so a short phrase still asks the
+    /// dictionary. Wiktionary and Datamuse only know single words.
+    #[test]
+    fn a_short_phrase_still_asks_the_dictionary() {
+        let settings = Settings {
+            use_wiktionary: true,
+            use_datamuse: true,
+            ..Settings::default()
+        };
+
+        let phrasal = definition_route("en", "give up", &settings);
+        assert!(
+            phrasal.dictionary,
+            "the dictionary has real entries for phrasal verbs and idioms"
+        );
+        assert!(!phrasal.wiktionary);
+        assert!(!phrasal.datamuse);
+    }
+
+    /// A sentence is never a dictionary entry, and asking would only hold its
+    /// card back. The limit is the entry length, not the character count.
+    #[test]
+    fn a_sentence_skips_every_definition_provider() {
+        let settings = Settings {
+            use_wiktionary: true,
+            use_datamuse: true,
+            ..Settings::default()
+        };
+        let sentence = "The quick brown fox jumps over the lazy dog";
+
+        let route = definition_route("en", sentence, &settings);
+        assert!(!route.dictionary, "a sentence was sent to the dictionary");
+        assert!(!route.wiktionary);
+        assert!(!route.datamuse);
+
+        // Exactly at the limit is still asked; one word more is not.
+        assert!(definition_route("en", "as soon as you can", &settings).dictionary);
+        assert!(!definition_route("en", "as soon as you possibly can", &settings).dictionary);
+    }
+
+    /// Words split on any whitespace, so a pasted line break does not pass two
+    /// words off as one to the single-word providers.
+    #[test]
+    fn words_split_on_every_whitespace_not_only_on_spaces() {
+        let settings = Settings {
+            use_wiktionary: true,
+            use_datamuse: true,
+            ..Settings::default()
+        };
+        for text in ["hello\tworld", "hello\nworld"] {
+            let route = definition_route("en", text, &settings);
+            assert!(!route.wiktionary, "{text:?} reached Wiktionary as a single word");
+            assert!(!route.datamuse, "{text:?} reached Datamuse as a single word");
+        }
+    }
+
+    #[test]
+    fn queries_are_trimmed_and_capped_for_sentences() {
+        assert_eq!(validate_query("  brief ").ok(), Some("brief"));
+
+        let at_limit = "a".repeat(MAX_QUERY_CHARS);
+        assert_eq!(validate_query(&at_limit).ok(), Some(at_limit.as_str()));
+
+        let too_long = validate_query(&"a".repeat(MAX_QUERY_CHARS + 1)).unwrap_err();
+        assert!(
+            matches!(&too_long, AppError::Invalid(message) if message == "query too long"),
+            "the message is a code the frontend translates: {too_long}"
+        );
+
+        let empty = validate_query("   \n ").unwrap_err();
+        assert!(matches!(&empty, AppError::Invalid(message) if message == "empty query"));
     }
 
     #[test]

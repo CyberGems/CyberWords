@@ -26,7 +26,7 @@ import { AboutView } from './components/AboutView';
 import { BrandIcon, BrandWordmark } from './components/BrandIcon';
 import { TextField } from './components/TextField';
 import { Tooltip } from './components/Tooltip';
-import { LookupResult, langLabel, speechKey } from './components/LookupResult';
+import { LookupResult, isPhrase, langLabel, speechKey } from './components/LookupResult';
 import { HelpMenu } from './components/HelpMenu';
 import { HistoryView } from './components/HistoryView';
 import { OnboardingView } from './components/OnboardingView';
@@ -537,19 +537,30 @@ export default function App() {
   }, [view, finishOnboarding, shortcutsOpen, leaveAbout]);
 
   // -- actions -----------------------------------------------------------
+  // Copies when the setting allows it and does nothing otherwise. The phrase
+  // card uses it for its translation: looking a sentence up again as if it
+  // were a candidate word would only translate it back.
+  const copyText = useCallback(
+    async (text: string) => {
+      if (!settings.copy_on_click) return;
+      try {
+        await invoke('copy_to_clipboard', { text });
+      } catch {
+        /* nothing else to do */
+      }
+    },
+    [settings.copy_on_click]
+  );
+
   const copyTerm = useCallback(
     async (term: string) => {
       if (!settings.copy_on_click) {
         void runLookup(term);
         return;
       }
-      try {
-        await invoke('copy_to_clipboard', { text: term });
-      } catch {
-        /* nothing else to do */
-      }
+      await copyText(term);
     },
-    [settings.copy_on_click, runLookup]
+    [settings.copy_on_click, copyText, runLookup]
   );
 
   const togglePin = useCallback(async () => {
@@ -638,8 +649,12 @@ export default function App() {
 
           {view === 'lookup' && entry ? (
             <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-              <h1 className="word-heading">{entry.query}</h1>
-              {entry.phonetic && (
+              {/* A phrase is read in full inside the card; the header only
+                  names it, so a sentence never crowds out the language chip. */}
+              <h1 className="word-heading">
+                {isPhrase(entry.query) ? t('panel.phraseHeading') : entry.query}
+              </h1>
+              {entry.phonetic && !isPhrase(entry.query) && (
                 <span className="truncate text-[12px] text-muted-foreground">{entry.phonetic}</span>
               )}
               <span className="lang-chip ml-auto shrink-0">
@@ -647,7 +662,9 @@ export default function App() {
               </span>
             </div>
           ) : view === 'lookup' ? (
-            <h1 className="word-heading flex-1">{query}</h1>
+            <h1 className="word-heading flex-1">
+              {isPhrase(query) ? t('panel.phraseHeading') : query}
+            </h1>
           ) : view === 'onboarding' ? (
             <h1 className="flex min-w-0 flex-1 items-center gap-2" aria-label={headerTitle}>
               <BrandIcon className="h-[18px] w-[18px] shrink-0 select-none" />
@@ -833,6 +850,7 @@ export default function App() {
             error === null ? null : typeof error === 'string' ? error : localizeAppError(t, error)
           }
           onTermClick={(term) => void copyTerm(term)}
+          onCopyText={(text) => void copyText(text)}
           onPronounce={(text, language) => void pronounceText(text, language)}
           speakingKey={speakingKey}
         />

@@ -94,6 +94,16 @@ impl AppError {
             detail: detail.into(),
         }
     }
+
+    /// Whether a provider answered "there is no such entry".
+    ///
+    /// A dictionary reports a word it does not know with HTTP 404. That is an
+    /// answer, not an outage: every sentence gets one, so turning it into a
+    /// notice would flag a normal phrase card as a failure and keep it out of
+    /// the cache.
+    pub fn is_not_found(&self) -> bool {
+        matches!(self, AppError::Provider(message) if http_status(message) == Some(404))
+    }
 }
 
 impl std::fmt::Display for AppError {
@@ -258,5 +268,20 @@ mod tests {
             .unwrap();
         assert_eq!(coded["code"], "updateNotReady");
         assert_eq!(coded.as_object().unwrap().len(), 1);
+    }
+
+    /// Only a 404 means "no entry". Any other status is still a failure, and
+    /// a rate limit (429) in particular must keep reaching the card.
+    #[test]
+    fn only_a_404_is_a_missing_entry() {
+        let missing = AppError::Provider("free_dictionary: HTTP 404".into());
+        assert!(missing.is_not_found());
+
+        let throttled = AppError::Provider("google_translate: HTTP 429".into());
+        assert!(!throttled.is_not_found());
+
+        let broken = AppError::Provider("free_dictionary: empty result".into());
+        assert!(!broken.is_not_found());
+        assert!(!AppError::Timeout(6).is_not_found());
     }
 }

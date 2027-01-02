@@ -38,6 +38,8 @@
     "noWordHint": "Pointez un mot dans une autre application et appuyez sur {{shortcut}}, ou saisissez-en un ici.",
     "definition": "Définition",
     "translation": "Traduction",
+    "phraseHeading": "Expression",
+    "original": "Texte original",
     "synonyms": "Synonymes",
     "antonyms": "Antonymes",
     "attribution": "Données de {{sources}}",

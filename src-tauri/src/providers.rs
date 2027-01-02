@@ -191,6 +191,24 @@ fn google_url(text: &str, source: &str, target: &str) -> String {
     )
 }
 
+/// Assemble the translated segments the way they arrive.
+///
+/// Google answers with one segment per sentence, and each segment already
+/// carries the whitespace that follows it: a trailing space for a target that
+/// uses them ("Hola Mundo. ") and none for one that does not (Japanese,
+/// Chinese). Both were verified against the endpoint. Concatenating keeps both
+/// right; joining with a space doubled the gap between Spanish sentences and
+/// inserted spaces Japanese never writes. A segment without `trans` (a
+/// transliteration block) contributes nothing.
+fn assemble_segments(segments: &[GtxSentence]) -> String {
+    segments
+        .iter()
+        .map(|segment| segment.trans.as_str())
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
 /// `client=gtx` is the endpoint Google's own web client uses. It is not a
 /// documented public API, so it is labelled as unofficial in Settings and can
 /// be disabled. `dt=bd` asks for the dictionary block, which is what makes a
@@ -198,7 +216,7 @@ fn google_url(text: &str, source: &str, target: &str) -> String {
 ///
 /// `source` accepts `auto`: the endpoint then detects the language itself and
 /// reports it in `src`, which is what the caller should trust over a local
-/// guess.
+/// guess. Words, phrases and sentences all take this route.
 pub async fn google_translate(
     text: &str,
     source: &str,
@@ -231,14 +249,7 @@ pub async fn google_translate(
         ..Default::default()
     };
     entry.sources.push("Google Translate".into());
-
-    let joined: String = payload
-        .sentences
-        .iter()
-        .map(|s| s.trans.as_str())
-        .collect::<Vec<_>>()
-        .join(" ");
-    entry.translation = joined.trim().to_string();
+    entry.translation = assemble_segments(&payload.sentences);
 
     // The dict block is absent for words Google has no dictionary card for
     // (verified: "serendipity" returns only sentences, "brief" returns dict).
@@ -826,6 +837,31 @@ mod tests {
     fn the_gtranslate_url_keeps_an_explicit_source() {
         let url = google_url("brief", "en", "es");
         assert!(url.contains("sl=en&"), "an explicit source was replaced: {url}");
+    }
+
+    /// Each segment carries its own trailing whitespace, so the segments are
+    /// concatenated. A space between them doubled the gap in Spanish and
+    /// wrote one Japanese never uses.
+    #[test]
+    fn sentence_segments_keep_their_own_spacing() {
+        let latin = vec![
+            GtxSentence { trans: "Hola Mundo. ".into() },
+            GtxSentence { trans: "¿Cómo estás? ".into() },
+            GtxSentence { trans: "Estoy bien.".into() },
+        ];
+        assert_eq!(assemble_segments(&latin), "Hola Mundo. ¿Cómo estás? Estoy bien.");
+
+        let japanese = vec![
+            GtxSentence { trans: "今日はいい天気ですね。".into() },
+            GtxSentence { trans: "散歩に行きましょう。".into() },
+        ];
+        assert_eq!(assemble_segments(&japanese), "今日はいい天気ですね。散歩に行きましょう。");
+
+        let with_transliteration = vec![
+            GtxSentence { trans: String::new() },
+            GtxSentence { trans: " breve".into() },
+        ];
+        assert_eq!(assemble_segments(&with_transliteration), "breve");
     }
 
     #[test]

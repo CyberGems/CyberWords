@@ -1749,6 +1749,115 @@ check('only complete lookups are cached', () => {
   );
 });
 
+// -- phrases and sentences ----------------------------------------------
+// A phrase takes the same lookup path as a word. The differences live in what
+// the definition providers are asked and in how the card presents the answer,
+// and each one is easy to undo without noticing.
+check('a phrase asks only the providers that know phrases', () => {
+  const lookup = fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8');
+  // The English dictionary has real entries for phrasal verbs and idioms, so a
+  // short phrase still asks it; Wiktionary and Datamuse only know single words.
+  assert(
+    /dictionary: english && words <= MAX_DICTIONARY_WORDS,/.test(lookup),
+    'the dictionary is asked for every phrase again, or no longer asked for short ones',
+  );
+  assert(
+    /wiktionary: settings\.use_wiktionary && single_word,/.test(lookup),
+    'Wiktionary is asked for a phrase',
+  );
+  assert(
+    /datamuse: settings\.use_datamuse && single_word && english,/.test(lookup),
+    'Datamuse is asked for a phrase',
+  );
+  // Any whitespace separates words, so a pasted line break cannot pass two
+  // words off as one.
+  assert(
+    /let words = word\.split_whitespace\(\)\.count\(\);/.test(lookup),
+    'words are no longer counted on every whitespace',
+  );
+});
+
+check('a missing dictionary entry is not a provider failure', () => {
+  const lookup = fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8');
+  const error = fs.readFileSync(path.join(root, 'src-tauri/src/error.rs'), 'utf8');
+  // Every sentence gets a 404 from a dictionary. Turned into a notice, that
+  // would flag a normal phrase card as failed and keep it out of the cache.
+  assert(
+    (lookup.match(/Some\(Err\(error\)\) if error\.is_not_found\(\) => \{\}/g) ?? [])
+      .length === 2,
+    'the dictionary and Wiktionary must both drop a 404',
+  );
+  assert(
+    /http_status\(message\) == Some\(404\)/.test(error),
+    'only a 404 means a missing entry; a 429 or a 503 is still a failure',
+  );
+});
+
+check('the lookup accepts a sentence', () => {
+  const lookup = fs.readFileSync(path.join(root, 'src-tauri/src/lookup.rs'), 'utf8');
+  assert(
+    /const MAX_QUERY_CHARS: usize = 500;/.test(lookup),
+    'the query cap no longer admits a sentence of a few hundred characters',
+  );
+  // The message is a code the frontend translates; it must not drift.
+  assert(
+    /AppError::Invalid\("query too long"\.into\(\)\)/.test(lookup),
+    'the too-long error no longer uses the code the frontend translates',
+  );
+});
+
+check('Google sentence segments are concatenated, not joined with a space', () => {
+  const providers = fs.readFileSync(path.join(root, 'src-tauri/src/providers.rs'), 'utf8');
+  // Each segment arrives with the whitespace that follows it: a trailing space
+  // in Spanish, none in Japanese. Joining with a space doubled one and
+  // invented the other.
+  assert(
+    providers.includes('fn assemble_segments('),
+    'the segment assembly helper is missing',
+  );
+  assert(
+    /entry\.translation = assemble_segments\(&payload\.sentences\);/.test(providers),
+    'the translation is no longer assembled from the segments by the helper',
+  );
+  // The segments are read in exactly one place. (`strip_html` collapses
+  // whitespace with its own join, which has nothing to do with this.)
+  assert(
+    (providers.match(/payload\.sentences/g) ?? []).length === 1,
+    'the segments are read somewhere other than the assembly helper',
+  );
+});
+
+check('the phrase card shows the translation and its original', () => {
+  const card = fs.readFileSync(path.join(root, 'frontend/src/components/LookupResult.tsx'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'frontend/src/App.tsx'), 'utf8');
+  const history = fs.readFileSync(
+    path.join(root, 'frontend/src/components/HistoryView.tsx'),
+    'utf8',
+  );
+  // The card and the backend must draw the phrase line the same way.
+  assert(
+    /text\.trim\(\)\.split\(\/\\s\+\/\)\.length > 1/.test(card),
+    'the card no longer splits a phrase on every whitespace',
+  );
+  // The header only names a phrase; the card carries the text in full.
+  assert(
+    /isPhrase\(entry\.query\) \? t\('panel\.phraseHeading'\) : entry\.query/.test(app),
+    'a sentence is still written into the header',
+  );
+  assert(card.includes("t('panel.original')"), 'the phrase card lost its original text');
+  // Looking a translated sentence up again would only translate it back, so
+  // the headline copies instead of calling the term handler.
+  assert(
+    /phrase \? onCopyText\(entry\.translation\) : onTermClick\(entry\.translation\)/.test(card),
+    'the phrase translation is looked up again on click',
+  );
+  // A sentence must not fill the delete confirmation on its own.
+  assert(
+    /entryLabel\(confirmingDelete\.word\)/.test(history),
+    'the delete confirmation shows a whole sentence',
+  );
+});
+
 // -- window creation waits for shared state -----------------------------
 // Tauri creates configured windows before the setup hook. Those windows can
 // invoke `get_settings` before `.manage(AppState)` and fail with "state not
