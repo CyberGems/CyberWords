@@ -964,7 +964,7 @@ async function main() {
           (() => {
             const footer = document.querySelector('.about-footer');
             return Boolean(footer)
-              && document.querySelectorAll('.about-suite-app').length === 5
+              && document.querySelectorAll('.about-suite-app').length === 10
               && Boolean(document.querySelector('.about-description'));
           })()
         `).catch(() => false),

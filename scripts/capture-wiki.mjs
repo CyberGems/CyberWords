@@ -557,7 +557,7 @@ async function runLanguage(lang, profile) {
       })()`, false);
       assert(aboutPicked, 'About row not found in the help menu');
       await session.waitFor(
-        `!!document.querySelector('.about-footer') && document.querySelectorAll('.about-suite-app').length === 5 && !!document.querySelector('.about-description')`,
+        `!!document.querySelector('.about-footer') && document.querySelectorAll('.about-suite-app').length === 10 && !!document.querySelector('.about-description')`,
         'About view with suite strip and footer to render',
         15000,
       );
