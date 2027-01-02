@@ -39,7 +39,12 @@ function translatorFor(locale) {
 
 const en = translatorFor('en');
 const fr = translatorFor('fr');
-const baseContext = { shiftClickEnabled: false, useMyMemory: true, isWindows: true };
+const baseContext = {
+  shiftClickEnabled: false,
+  clipboardSelectionEnabled: false,
+  useMyMemory: true,
+  isWindows: true,
+};
 const baseOptions = { uiLanguages: ['English', 'Español', 'Deutsch'] };
 
 function ids(query, t = en, context = baseContext, options = baseOptions) {
@@ -132,6 +137,22 @@ test('availability hides conditional controls from matching', () => {
   assert.deepEqual(ids('quota', en, { ...baseContext, useMyMemory: true }), [
     'providers.myMemory',
   ]);
+});
+
+test('clipboard selection fallback is opt-in and its warning follows the switch', () => {
+  assert.deepEqual(ids('clipboard', en), ['capture.clipboardSelection']);
+  assert.deepEqual(
+    ids('terminals', en, { ...baseContext, clipboardSelectionEnabled: false }),
+    []
+  );
+  assert.deepEqual(
+    ids('terminals', en, { ...baseContext, clipboardSelectionEnabled: true }),
+    ['capture.clipboardSelection']
+  );
+  assert.deepEqual(
+    ids('terminals', en, { ...baseContext, clipboardSelectionEnabled: true, isWindows: false }),
+    ['capture.clipboardSelection']
+  );
 });
 
 test('empty, whitespace-only and no-match queries return no results', () => {

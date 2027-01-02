@@ -15,6 +15,7 @@ export const SETTINGS_SEARCH_SECTION_ORDER: readonly SettingsSearchSection[] = [
 
 export interface SettingsSearchContext {
   shiftClickEnabled: boolean;
+  clipboardSelectionEnabled: boolean;
   useMyMemory: boolean;
   isWindows: boolean;
 }
@@ -104,6 +105,20 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             t('settings.clickButtonRight'),
             t('settings.clickCost'),
             ...(context.isWindows ? [] : [t('settings.shiftClickUnavailable')]),
+          ]
+        : []),
+    ],
+  },
+  {
+    id: 'capture.clipboardSelection',
+    section: 'capture',
+    texts: (t, context) => [
+      t('settings.clipboardSelection'),
+      t('settings.clipboardSelectionHint'),
+      ...(context.clipboardSelectionEnabled
+        ? [
+            t('settings.clipboardSelectionCost'),
+            ...(context.isWindows ? [] : [t('settings.clipboardSelectionUnavailable')]),
           ]
         : []),
     ],

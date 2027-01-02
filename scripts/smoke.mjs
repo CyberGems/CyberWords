@@ -147,7 +147,7 @@ check('the lookup hotkey reads a selection before the word under the pointer', (
   const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
   const start = lib.indexOf('fn trigger_capture');
   const trigger = lib.slice(start, lib.indexOf('\nfn ', start + 1));
-  const selection = trigger.indexOf('capture::selection_at()');
+  const selection = trigger.indexOf('capture::selection_at(');
   const pointer = trigger.indexOf('capture::capture_at(x, y)');
   assert(selection !== -1, 'the lookup hotkey no longer asks for a selection');
   assert(pointer !== -1, 'the lookup hotkey no longer reads the word under the pointer');
@@ -159,7 +159,7 @@ check('the lookup hotkey reads a selection before the word under the pointer', (
   // The selection is read before the panel is shown, while the source control
   // still has the keyboard focus.
   assert(
-    trigger.indexOf('capture::selection_at()') < trigger.indexOf('show_panel('),
+    trigger.indexOf('capture::selection_at(') < trigger.indexOf('show_panel('),
     'the panel takes focus before the selection is read'
   );
 
@@ -198,15 +198,58 @@ check('only a selection of more than one word counts', () => {
 
 check('a selection is never re-selected in its source', () => {
   const source = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
-  // Both selection routes report no point: the text is already selected, and
+  // Every selection route reports no point: the text is already selected, and
   // asking the source to highlight a word there would replace the selection.
   const selections = source.match(/source: CaptureSource::Selection,[\s\S]{0,260}?point: None/g);
   assert(
-    selections?.length === 2,
-    `expected both selection routes without a point, found ${selections?.length ?? 0}`
+    selections?.length === 3,
+    `expected all three selection routes without a point, found ${selections?.length ?? 0}`
   );
   const types = fs.readFileSync(path.join(root, 'frontend/src/types/index.ts'), 'utf8');
   assert(types.includes("'msaa' | 'selection' | 'none'"), 'the renderer cannot name a selection capture');
+});
+
+check('clipboard selection fallback is opt-in and guarded', () => {
+  const capture = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
+  const db = fs.readFileSync(path.join(root, 'src-tauri/src/database.rs'), 'utf8');
+  const lib = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const settingsView = fs.readFileSync(
+    path.join(root, 'frontend/src/components/SettingsView.tsx'),
+    'utf8'
+  );
+  const helper = fs.readFileSync(path.join(root, 'frontend/src/lib/settingsSearch.ts'), 'utf8');
+  assert(capture.includes('pub fn selection_via_clipboard'), 'clipboard selection route is missing');
+  assert(
+    capture.includes('EnumClipboardFormats') &&
+      capture.includes('SetClipboardData') &&
+      capture.includes('restore_clipboard'),
+    'the clipboard is overwritten without snapshotting every format and restoring it'
+  );
+  assert(
+    capture.includes('wait_for_modifiers_released'),
+    'Ctrl+C can fire while the hotkey modifiers are still held'
+  );
+  assert(
+    capture.includes('TERMINAL_PROCESSES') && capture.includes('foreground_is_own'),
+    'the clipboard route lacks the terminal or self-process guards'
+  );
+  assert(
+    /pub clipboard_selection_enabled: bool/.test(db) &&
+      /clipboard_selection_enabled: false/.test(db),
+    'the clipboard fallback is not off by default'
+  );
+  assert(
+    lib.includes('selection_at(allow_clipboard)'),
+    'the lookup trigger does not pass the stored clipboard option'
+  );
+  assert(
+    settingsView.includes('data-settings-search-unit="capture.clipboardSelection"'),
+    'Settings lacks the clipboard selection toggle'
+  );
+  assert(
+    helper.includes("id: 'capture.clipboardSelection'"),
+    'settings search does not index the clipboard selection toggle'
+  );
 });
 
 check('tooltips use the shared glass card', () => {

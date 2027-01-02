@@ -23,7 +23,9 @@
 //! A selection is a different question from "the word here", so it has its
 //! own routes (`selection_at`): they ask the control that has keyboard focus,
 //! not the point under the pointer, and only a selection of more than one word
-//! counts. The lookup hotkey tries it before the pointer routes.
+//! counts. The lookup hotkey tries it before the pointer routes. UI Automation
+//! and classic edit controls answer without touching the clipboard; an opt-in
+//! clipboard route covers applications that expose neither.
 
 use serde::Serialize;
 
@@ -248,15 +250,28 @@ mod win {
         clean_word, one_word, selected_text, word_span_at_offset, Capture, CaptureSource,
         MAX_SELECTION_CHARS,
     };
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     use uiautomation::patterns::UITextPattern;
     use uiautomation::types::{Point as UiaPoint, TextUnit};
     use uiautomation::{UIAutomation, UIElement};
-    use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
+    use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND, LPARAM, POINT, WPARAM};
     use windows::Win32::Graphics::Gdi::ScreenToClient;
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
+        GetClipboardSequenceNumber, OpenClipboard, SetClipboardData,
+    };
+    use windows::Win32::System::Memory::{
+        GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE, GMEM_ZEROINIT,
+    };
+    use windows::Win32::System::Ole::CF_UNICODETEXT;
+    use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::Controls::{
         EM_CHARFROMPOS, EM_GETLINE, EM_GETSEL, EM_LINEINDEX, EM_LINEFROMCHAR, EM_SETSEL,
+    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        keybd_event, GetAsyncKeyState, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VK_C, VK_CONTROL,
+        VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
@@ -674,6 +689,358 @@ mod win {
         })
     }
 
+    /// Console hosts and common terminal emulators. Ctrl+C in a terminal is an
+    /// interrupt, not a copy, so the clipboard route never sends it there.
+    const TERMINAL_PROCESSES: [&str; 13] = [
+        "windowsterminal.exe",
+        "wt.exe",
+        "openconsole.exe",
+        "conhost.exe",
+        "cmd.exe",
+        "powershell.exe",
+        "pwsh.exe",
+        "mintty.exe",
+        "alacritty.exe",
+        "wezterm-gui.exe",
+        "kitty.exe",
+        "hyper.exe",
+        "tabby.exe",
+    ];
+
+    /// How long the route waits for the shortcut modifiers to be released.
+    const MODIFIER_RELEASE_TIMEOUT_MS: u64 = 800;
+
+    /// How long the source application gets to put the text on the clipboard.
+    const CLIPBOARD_COPY_TIMEOUT_MS: u64 = 600;
+
+    /// Poll interval while waiting for the clipboard to change.
+    const CLIPBOARD_POLL_MS: u64 = 20;
+
+    /// Longest clipboard text, in UTF-16 units, read for a selection. Enough
+    /// for more than `MAX_SELECTION_CHARS` characters even with surrogate pairs.
+    const MAX_CLIPBOARD_READ_UNITS: usize = (MAX_SELECTION_CHARS + 1) * 2;
+
+    /// Whether the clipboard route may send Ctrl+C to `process`.
+    ///
+    /// An unknown process name is refused too: without knowing what the
+    /// foreground app is, there is no way to rule out a terminal.
+    pub(super) fn clipboard_copy_allowed(process: &str) -> bool {
+        let name = process.trim().to_ascii_lowercase();
+        !name.is_empty()
+            && name != "cyberwords.exe"
+            && !TERMINAL_PROCESSES.contains(&name.as_str())
+    }
+
+    /// Whether the current foreground window belongs to this process.
+    fn foreground_is_own() -> bool {
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if hwnd.0.is_null() {
+                return true;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            pid != 0 && pid == GetCurrentProcessId()
+        }
+    }
+
+    /// Wait until no modifier is physically held.
+    ///
+    /// The lookup shortcut itself uses modifiers (Ctrl, Alt or Shift). Sending
+    /// Ctrl+C while one is still held would reach the application as
+    /// Ctrl+Shift+C or Ctrl+Alt+C, never as a copy. Returns false on timeout.
+    fn wait_for_modifiers_released(timeout: Duration) -> bool {
+        let modifiers = [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN];
+        let started = Instant::now();
+        loop {
+            let held = modifiers
+                .iter()
+                .any(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } < 0);
+            if !held {
+                return true;
+            }
+            if started.elapsed() >= timeout {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+    }
+
+    /// Send a clean Ctrl+C to the foreground window.
+    fn send_ctrl_c() {
+        unsafe {
+            keybd_event(VK_CONTROL.0 as u8, 0, KEYBD_EVENT_FLAGS(0), 0);
+            keybd_event(VK_C.0 as u8, 0, KEYBD_EVENT_FLAGS(0), 0);
+            keybd_event(VK_C.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+            keybd_event(VK_CONTROL.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+        }
+    }
+
+    /// One clipboard format and its bytes, copied before Ctrl+C replaces the
+    /// clipboard.
+    pub(super) struct ClipboardFormat {
+        format: u32,
+        bytes: Vec<u8>,
+    }
+
+    /// Formats whose clipboard handle is not an HGLOBAL and therefore cannot
+    /// be copied as bytes: GDI bitmaps, palettes, metafiles, owner-drawn
+    /// formats and the private/GDI-object ranges. Text, files, DIB/PNG images,
+    /// HTML and RTF are all HGLOBAL.
+    pub(super) fn is_global_memory_format(format: u32) -> bool {
+        !matches!(
+            format,
+            2 // CF_BITMAP
+                | 3 // CF_METAFILEPICT
+                | 9 // CF_PALETTE
+                | 14 // CF_ENHMETAFILE
+                | 0x0080 // CF_OWNERDISPLAY
+                | 0x0082 // CF_DSPBITMAP
+                | 0x0083 // CF_DSPMETAFILEPICT
+                | 0x008E // CF_DSPENHMETAFILE
+        ) && !(0x0200..=0x03FF).contains(&format) // CF_PRIVATEFIRST..CF_GDIOBJLAST
+    }
+
+    /// Copy every HGLOBAL clipboard format into owned memory while the
+    /// clipboard is open. Taking the bytes rather than an OLE clipboard
+    /// pointer is what lets the copy survive Ctrl+C replacing the clipboard.
+    unsafe fn collect_clipboard_formats() -> Vec<ClipboardFormat> {
+        let mut formats = Vec::new();
+        let mut format = EnumClipboardFormats(0);
+        while format != 0 {
+            if is_global_memory_format(format) {
+                if let Some(bytes) = clipboard_format_bytes(format) {
+                    formats.push(ClipboardFormat { format, bytes });
+                }
+            }
+            format = EnumClipboardFormats(format);
+        }
+        formats
+    }
+
+    unsafe fn clipboard_format_bytes(format: u32) -> Option<Vec<u8>> {
+        let handle = GetClipboardData(format).ok()?;
+        let global = HGLOBAL(handle.0);
+        let pointer = GlobalLock(global) as *const u8;
+        if pointer.is_null() {
+            return None;
+        }
+        let size = GlobalSize(global);
+        let bytes = if size == 0 {
+            Vec::new()
+        } else {
+            std::slice::from_raw_parts(pointer, size).to_vec()
+        };
+        let _ = GlobalUnlock(global);
+        Some(bytes)
+    }
+
+    /// Snapshot the clipboard, retrying briefly while another application
+    /// holds it open. `None` means the clipboard could not be read and the
+    /// route must not overwrite it.
+    pub(super) fn snapshot_clipboard() -> Option<Vec<ClipboardFormat>> {
+        for _ in 0..10 {
+            unsafe {
+                if OpenClipboard(None).is_ok() {
+                    let snapshot = collect_clipboard_formats();
+                    let _ = CloseClipboard();
+                    return Some(snapshot);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        None
+    }
+
+    /// Put `snapshot` back on the clipboard as static data owned by Windows.
+    pub(super) fn restore_clipboard(snapshot: &[ClipboardFormat]) -> Result<(), String> {
+        for _ in 0..10 {
+            unsafe {
+                if OpenClipboard(None).is_ok() {
+                    let result = restore_clipboard_formats(snapshot);
+                    let _ = CloseClipboard();
+                    return result;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Err("the clipboard stayed busy".into())
+    }
+
+    unsafe fn restore_clipboard_formats(snapshot: &[ClipboardFormat]) -> Result<(), String> {
+        EmptyClipboard().map_err(|error| format!("EmptyClipboard: {error}"))?;
+        for entry in snapshot {
+            let size = entry.bytes.len().max(1);
+            let global = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, size)
+                .map_err(|error| format!("GlobalAlloc: {error}"))?;
+            let pointer = GlobalLock(global) as *mut u8;
+            if pointer.is_null() {
+                return Err("GlobalLock returned null".into());
+            }
+            if !entry.bytes.is_empty() {
+                std::ptr::copy_nonoverlapping(entry.bytes.as_ptr(), pointer, entry.bytes.len());
+            }
+            let _ = GlobalUnlock(global);
+            SetClipboardData(entry.format, Some(HANDLE(global.0)))
+                .map_err(|error| format!("SetClipboardData({}): {error}", entry.format))?;
+        }
+        Ok(())
+    }
+
+    /// Read the Unicode text on the clipboard, retrying briefly while another
+    /// application still holds it open.
+    pub(super) fn read_unicode_clipboard() -> Option<String> {
+        for _ in 0..10 {
+            unsafe {
+                if OpenClipboard(None).is_ok() {
+                    let text = GetClipboardData(u32::from(CF_UNICODETEXT.0))
+                        .ok()
+                        .and_then(|handle| read_clipboard_handle(handle));
+                    let _ = CloseClipboard();
+                    return text;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        None
+    }
+
+    /// Copy the text behind a clipboard handle while the clipboard is open.
+    unsafe fn read_clipboard_handle(handle: HANDLE) -> Option<String> {
+        let global = HGLOBAL(handle.0);
+        let pointer = GlobalLock(global) as *const u16;
+        if pointer.is_null() {
+            return None;
+        }
+        let mut units = Vec::new();
+        for index in 0..MAX_CLIPBOARD_READ_UNITS {
+            let unit = *pointer.add(index);
+            if unit == 0 {
+                break;
+            }
+            units.push(unit);
+        }
+        let _ = GlobalUnlock(global);
+        if units.is_empty() {
+            None
+        } else {
+            Some(String::from_utf16_lossy(&units))
+        }
+    }
+
+    /// Wait until Ctrl+C changed the clipboard and read the copied text.
+    fn wait_for_copied_text(sequence_before: u32) -> Option<String> {
+        let deadline = Instant::now() + Duration::from_millis(CLIPBOARD_COPY_TIMEOUT_MS);
+        let mut changed_at: Option<Instant> = None;
+        loop {
+            if unsafe { GetClipboardSequenceNumber() } != sequence_before {
+                if let Some(text) = read_unicode_clipboard() {
+                    return Some(text);
+                }
+                // Changed to something without text (an image, files). Give it
+                // a moment in case formats arrive separately, then stop.
+                if changed_at.get_or_insert_with(Instant::now).elapsed()
+                    >= Duration::from_millis(150)
+                {
+                    return None;
+                }
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(CLIPBOARD_POLL_MS));
+        }
+    }
+
+    /// Route 4: copy the selection with Ctrl+C when no accessibility route can
+    /// read it, then restore the previous clipboard.
+    ///
+    /// Runs on its own thread so the clipboard waits never block the caller.
+    /// The route refuses to run when it cannot snapshot the current clipboard,
+    /// because losing what the user had copied is worse than a missing lookup.
+    pub fn selection_via_clipboard(process: &str) -> Option<Capture> {
+        if foreground_is_own() || !clipboard_copy_allowed(process) {
+            return None;
+        }
+        let worker = std::thread::Builder::new()
+            .name("cyberwords-clipboard".into())
+            .spawn(clipboard_selection_worker)
+            .ok()?;
+        worker.join().ok()?
+    }
+
+    fn clipboard_selection_worker() -> Option<Capture> {
+        let started = Instant::now();
+        let foreground = unsafe { GetForegroundWindow() };
+        if foreground.0.is_null() {
+            return None;
+        }
+        // Snapshot before touching the clipboard. If the existing contents
+        // cannot be captured, refuse rather than lose them.
+        let snapshot = snapshot_clipboard()?;
+        let sequence_before = unsafe { GetClipboardSequenceNumber() };
+
+        // The hotkey is still held when this route starts. Sending Ctrl+C
+        // while a modifier is physically down would reach the app as
+        // Ctrl+Shift+C or Ctrl+Alt+C, so wait for every modifier to come up.
+        if !wait_for_modifiers_released(Duration::from_millis(MODIFIER_RELEASE_TIMEOUT_MS)) {
+            return None;
+        }
+        // Focus may have moved while waiting: copy only from the window the
+        // user had focused when the shortcut was pressed, and never ourselves.
+        if unsafe { GetForegroundWindow() } != foreground || foreground_is_own() {
+            return None;
+        }
+
+        send_ctrl_c();
+        let copied = wait_for_copied_text(sequence_before);
+        if unsafe { GetClipboardSequenceNumber() } != sequence_before {
+            if let Err(error) = restore_clipboard(&snapshot) {
+                log::warn!("clipboard restore failed: {error}");
+            }
+        }
+        let word = selected_text(copied.as_deref()?)?;
+        Some(Capture {
+            word,
+            source: CaptureSource::Selection,
+            elapsed_ms: started.elapsed().as_millis(),
+            process: String::new(),
+            point: None,
+        })
+    }
+
+    /// Write `text` as the clipboard's Unicode text. Test-only helper for the
+    /// ignored snapshot round-trip check.
+    #[cfg(test)]
+    pub(super) fn write_clipboard_text(text: &str) -> bool {
+        use windows::Win32::System::DataExchange::{EmptyClipboard, SetClipboardData};
+        use windows::Win32::System::Memory::{GlobalAlloc, GMEM_MOVEABLE};
+
+        unsafe {
+            if OpenClipboard(None).is_err() {
+                return false;
+            }
+            let mut written = false;
+            if EmptyClipboard().is_ok() {
+                let units: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+                if let Ok(global) = GlobalAlloc(GMEM_MOVEABLE, units.len() * 2) {
+                    let pointer = GlobalLock(global) as *mut u16;
+                    if !pointer.is_null() {
+                        std::ptr::copy_nonoverlapping(units.as_ptr(), pointer, units.len());
+                        let _ = GlobalUnlock(global);
+                        written = SetClipboardData(
+                            u32::from(CF_UNICODETEXT.0),
+                            Some(HANDLE(global.0)),
+                        )
+                        .is_ok();
+                    }
+                }
+            }
+            let _ = CloseClipboard();
+            written
+        }
+    }
+
     /// Milliseconds a classic control gets to answer before it is given up on.
     const EDIT_TIMEOUT_MS: u32 = 500;
 
@@ -837,13 +1204,19 @@ pub fn capture_at(_x: i32, _y: i32) -> Capture {
 }
 
 /// Text selected in the control that has keyboard focus, when the selection
-/// says more than one word. UI Automation first, classic edit controls second.
-/// The result is empty (`CaptureSource::None`) when nothing is selected, and
-/// the caller then falls back to the word under the pointer.
+/// says more than one word. UI Automation first, classic edit controls second,
+/// and, only when `allow_clipboard` is on, a Ctrl+C round trip through the
+/// clipboard as the last resort. The result is empty
+/// (`CaptureSource::None`) when nothing is selected, and the caller then falls
+/// back to the word under the pointer.
 #[cfg(target_os = "windows")]
-pub fn selection_at() -> Capture {
+pub fn selection_at(allow_clipboard: bool) -> Capture {
     let process = foreground_process();
-    match win::selection_via_uia().or_else(win::selection_via_edit_control) {
+    let mut selected = win::selection_via_uia().or_else(win::selection_via_edit_control);
+    if selected.is_none() && allow_clipboard {
+        selected = win::selection_via_clipboard(&process);
+    }
+    match selected {
         Some(mut capture) => {
             capture.process = process;
             capture
@@ -859,7 +1232,7 @@ pub fn selection_at() -> Capture {
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn selection_at() -> Capture {
+pub fn selection_at(_allow_clipboard: bool) -> Capture {
     Capture {
         word: String::new(),
         source: CaptureSource::None,
@@ -1053,12 +1426,75 @@ mod tests {
     }
 
     #[test]
-    fn word_at_offset_finds_the_containing_word() {
-        let line = "The serendipity of discovery";
+    fn word_at_offset_finds_the_containing_word() {        let line = "The serendipity of discovery";
         assert_eq!(word_at_offset(line, 0), "The");
         assert_eq!(word_at_offset(line, 6), "serendipity");
         assert_eq!(word_at_offset(line, 12), "serendipity");
         assert_eq!(word_at_offset(line, 23), "discovery");
+    }
+
+    /// The clipboard route sends Ctrl+C, which is an interrupt in a console
+    /// and must never reach one, nor our own panel.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn known_terminals_and_ourselves_are_not_sent_ctrl_c() {
+        for process in [
+            "WindowsTerminal.exe",
+            "cmd.exe",
+            "powershell.exe",
+            "pwsh.exe",
+            "conhost.exe",
+            "mintty.exe",
+        ] {
+            assert!(
+                !win::clipboard_copy_allowed(process),
+                "{process} must not receive Ctrl+C"
+            );
+        }
+        assert!(win::clipboard_copy_allowed("notepad.exe"));
+        assert!(win::clipboard_copy_allowed("WINWORD.EXE"));
+        assert!(!win::clipboard_copy_allowed("CyberWords.exe"));
+        assert!(!win::clipboard_copy_allowed(""));
+    }
+
+    /// Only HGLOBAL formats can be copied as bytes; GDI handles and the
+    /// private ranges are passed over instead of being read as memory.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn non_global_clipboard_handles_are_not_copied_as_bytes() {
+        assert!(win::is_global_memory_format(13), "CF_UNICODETEXT is HGLOBAL");
+        assert!(win::is_global_memory_format(8), "CF_DIB is HGLOBAL");
+        assert!(win::is_global_memory_format(15), "CF_HDROP is HGLOBAL");
+        assert!(win::is_global_memory_format(0xC000), "registered formats are HGLOBAL");
+        assert!(!win::is_global_memory_format(2), "CF_BITMAP is a GDI handle");
+        assert!(!win::is_global_memory_format(0x0082), "CF_DSPBITMAP is a GDI handle");
+        assert!(!win::is_global_memory_format(0x0200), "private formats are owner handles");
+        assert!(!win::is_global_memory_format(0x0300), "GDI-object formats are handles");
+    }
+
+    /// The clipboard snapshot must survive writing new text and restore the
+    /// previous clipboard in full. Touches the real clipboard, so it is opt-in:
+    /// `cargo test -- --ignored clipboard_snapshot`.
+    #[cfg(target_os = "windows")]
+    #[test]
+    #[ignore = "replaces the real clipboard for a moment"]
+    fn clipboard_snapshot_restores_the_real_clipboard() {
+        let snapshot = win::snapshot_clipboard().expect("clipboard should be readable");
+        let before = win::read_unicode_clipboard();
+        assert!(
+            win::write_clipboard_text("cyberwords clipboard test"),
+            "the test writer failed"
+        );
+        assert_eq!(
+            win::read_unicode_clipboard().as_deref(),
+            Some("cyberwords clipboard test")
+        );
+        win::restore_clipboard(&snapshot).expect("the clipboard restore should succeed");
+        assert_eq!(
+            win::read_unicode_clipboard(),
+            before,
+            "the previous clipboard text was not restored"
+        );
     }
 
     #[test]

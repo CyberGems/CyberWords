@@ -136,6 +136,11 @@ test('About view and welcome-guide placement stay wired', () => {
     ['Tray Help About entry', trayMenuView, ["t('help.about')", 'onShowAbout()']],
     ['Settings About entry', settingsView, ['onShowAbout', 'data-settings-search-unit="about.open"']],
     ['Settings General welcome guide row', settingsView, ['data-settings-search-unit="general.showOnboarding"']],
+    ['Settings clipboard selection toggle', settingsView, [
+      'data-settings-search-unit="capture.clipboardSelection"',
+      "t('settings.clipboardSelection')",
+      "t('settings.clipboardSelectionHint')",
+    ]],
     ['About view uses adaptive branding and allowlisted links', aboutView, [
       '<BrandIcon',
       '<BrandWordmark',

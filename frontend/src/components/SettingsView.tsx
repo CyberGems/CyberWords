@@ -280,6 +280,7 @@ export function SettingsView({
     (key) => t(key),
     {
       shiftClickEnabled: settings.shift_click_enabled,
+      clipboardSelectionEnabled: settings.clipboard_selection_enabled,
       useMyMemory: settings.use_mymemory,
       isWindows,
     },
@@ -648,6 +649,26 @@ export function SettingsView({
                 {settings.shift_click_enabled && !isWindows && (
                   <p className="pl-6 text-[12px] leading-snug text-destructive">
                     {t('settings.shiftClickUnavailable')}
+                  </p>
+                )}
+              </div>
+            )}
+            {visible('capture.clipboardSelection') && (
+              <div className="space-y-2" data-settings-search-unit="capture.clipboardSelection">
+                <Toggle
+                  checked={settings.clipboard_selection_enabled}
+                  onChange={(next) => update({ clipboard_selection_enabled: next })}
+                  label={t('settings.clipboardSelection')}
+                  hint={t('settings.clipboardSelectionHint')}
+                />
+                {settings.clipboard_selection_enabled && (
+                  <p className="pl-6 text-[12px] leading-snug text-muted-foreground">
+                    {t('settings.clipboardSelectionCost')}
+                  </p>
+                )}
+                {settings.clipboard_selection_enabled && !isWindows && (
+                  <p className="pl-6 text-[12px] leading-snug text-destructive">
+                    {t('settings.clipboardSelectionUnavailable')}
                   </p>
                 )}
               </div>

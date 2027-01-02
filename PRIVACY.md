@@ -14,7 +14,7 @@ Only the word or phrase you look up, and only to the services that answer it:
 
 Those requests carry the query text and the app's own User-Agent. Each service applies its own privacy policy. Google Translate, MyMemory, Datamuse and Wiktionary can be disabled in Settings, and nothing is requested from a disabled source. Free Dictionary API stays on for English definitions.
 
-When you select a phrase in another application and press the lookup shortcut, the selection is sent whole, up to 500 characters. It is read through UI Automation or the control's own selection message, never through the clipboard.
+When you select a phrase in another application and press the lookup shortcut, the selection is sent whole, up to 500 characters. It is read through UI Automation or the control's own selection message. If you turn on the clipboard fallback in Settings and those routes find nothing, CyberWords sends Ctrl+C to the focused application, reads the copied text and puts your clipboard back. The selection may still appear in Windows clipboard history, and known terminals are never sent Ctrl+C.
 
 If you enter an email address to raise the MyMemory quota, that address is sent to MyMemory with each fallback translation, as the `de` parameter. Leave the field empty and no address is sent.
 
@@ -37,7 +37,7 @@ The profile lives in `%APPDATA%\CyberWords` for installed builds, and in a `data
 
 ## Clipboard
 
-The panel reads the clipboard only when you open a text field's context menu, to decide whether Paste can apply, and copies text only when you ask it to.
+The panel reads the clipboard when you open a text field's context menu, to decide whether Paste can apply, when you paste, and during the optional clipboard selection fallback described above. It writes the clipboard only when you ask it to, and the fallback restores your previous clipboard after reading the selection.
 
 ## Nothing is synced
 

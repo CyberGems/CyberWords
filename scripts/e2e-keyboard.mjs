@@ -833,6 +833,32 @@ async function main() {
         'Escape to clear the settings search query and keep Settings open',
       );
 
+      await typeText(session, 'clipboard');
+      await waitFor(
+        async () => session.evaluate(`
+          (() => {
+            const status = document.querySelector('.settings-search-status');
+            const input = document.querySelector('${settingsSearch}');
+            return Boolean(status)
+              && status.textContent.trim() === '1 setting found'
+              && input?.value === 'clipboard'
+              && Boolean(document.querySelector('[data-settings-search-unit="capture.clipboardSelection"]'))
+              && !document.querySelector('[data-settings-search-unit="general.language"]');
+          })()
+        `).catch(() => false),
+        'settings search to find the clipboard selection fallback',
+      );
+      await press(session, KEY.Escape);
+      await waitFor(
+        async () => session.evaluate(`
+          (() => {
+            const input = document.querySelector('${settingsSearch}');
+            return Boolean(input) && input.value === '' && document.activeElement === input;
+          })()
+        `).catch(() => false),
+        'Escape to clear the clipboard search query',
+      );
+
       await typeText(session, 'zzzz');
       await waitFor(
         async () => session.evaluate(`
@@ -860,6 +886,7 @@ async function main() {
               && document.activeElement === input
               && Boolean(document.querySelector('[data-settings-search-unit="general.language"]'))
               && Boolean(document.querySelector('[data-settings-search-unit="general.showOnboarding"]'))
+              && Boolean(document.querySelector('[data-settings-search-unit="capture.clipboardSelection"]'))
               && Boolean(document.querySelector('[data-settings-search-unit="about.info"]'))
               && Boolean(document.querySelector('[data-settings-search-unit="about.open"]'));
           })()
