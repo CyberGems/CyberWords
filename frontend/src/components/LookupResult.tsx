@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, BookOpen, Languages, Tag, Volume2 } from 'lucide-react';
+import clsx from 'clsx';
+import { AlertCircle, AlignLeft, BookOpen, Languages, Tag, Volume2 } from 'lucide-react';
 import type { WordEntry } from '../types';
 import { groupNotices, noticeMessage, providerLabel } from '../lib/notices';
 import { Tooltip } from './Tooltip';
@@ -10,6 +11,12 @@ interface LookupResultProps {
   loading: boolean;
   error: string | null;
   onTermClick: (term: string) => void;
+  /**
+   * Copy `text` when the copy-on-click setting is on, and do nothing otherwise.
+   * Used where looking the text up again makes no sense, such as the
+   * translation of a phrase.
+   */
+  onCopyText: (text: string) => void;
   /** Speak a term in the given language. */
   onPronounce: (text: string, language: string) => void;
   /** Key of the clip currently playing, so only its button stays active. */
@@ -69,6 +76,15 @@ export function speechKey(text: string, language: string): string {
 }
 
 /**
+ * Whether a query is a phrase: more than one word, split on any whitespace.
+ * It is the same line the backend draws to decide which providers to ask, so
+ * the card and the lookup must agree on it.
+ */
+export function isPhrase(text: string): boolean {
+  return text.trim().split(/\s+/).length > 1;
+}
+
+/**
  * The result body. It shows what each provider actually returned and stays
  * honest when a provider contributed nothing: a translation-only card is
  * labelled as such instead of pretending there are definitions.
@@ -78,6 +94,7 @@ export function LookupResult({
   loading,
   error,
   onTermClick,
+  onCopyText,
   onPronounce,
   speakingKey,
 }: LookupResultProps) {
@@ -126,6 +143,7 @@ export function LookupResult({
 
   const hasDefinitions = entry.senses.some((sense) => sense.definition.trim().length > 0);
   const hasTerms = entry.senses.some((sense) => sense.terms.length > 0);
+  const phrase = isPhrase(entry.query);
 
   return (
     <div className="scroll-area space-y-3 fade-in">
@@ -140,8 +158,14 @@ export function LookupResult({
             <Tooltip label={t('panel.clickToCopy')}>
               <button
                 type="button"
-                onClick={() => onTermClick(entry.translation)}
-                className="min-w-0 text-left text-[15px] font-medium leading-snug transition-colors hover:text-primary"
+                onClick={() =>
+                  phrase ? onCopyText(entry.translation) : onTermClick(entry.translation)
+                }
+                className={clsx(
+                  'min-w-0 text-left text-[15px] font-medium transition-colors hover:text-primary',
+                  // A sentence wraps inside the card instead of running off it.
+                  phrase ? 'flex-1 leading-relaxed' : 'leading-snug'
+                )}
               >
                 {entry.translation}
               </button>
@@ -154,7 +178,7 @@ export function LookupResult({
               label={t('panel.pronounce')}
             />
           </div>
-          {entry.phonetic && (
+          {entry.phonetic && !phrase && (
             <div className="flex items-center gap-1.5 px-2">
               <span className="text-[12.5px] italic text-muted-foreground">{entry.phonetic}</span>
               <SpeakButton
@@ -175,6 +199,29 @@ export function LookupResult({
           <AlertCircle size={13} className="mt-0.5 shrink-0 text-destructive" />
           {t('panel.translationMissing')}
         </p>
+      )}
+
+      {/* A phrase shows the text it came from: the header only names it, and
+          the user must be able to check what was translated. */}
+      {phrase && (
+        <section>
+          <div className="section-label flex items-center gap-1">
+            <AlignLeft size={10} />
+            {t('panel.original')}
+          </div>
+          <div className="flex items-start gap-1.5 px-2 py-1">
+            <p className="min-w-0 flex-1 whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground">
+              {entry.query}
+            </p>
+            <SpeakButton
+              text={entry.query}
+              language={entry.source_lang}
+              active={speakingKey === speechKey(entry.query, entry.source_lang)}
+              onPronounce={onPronounce}
+              label={t('panel.pronounce')}
+            />
+          </div>
+        </section>
       )}
 
       {/* Dictionary card, grouped by part of speech --------------------- */}

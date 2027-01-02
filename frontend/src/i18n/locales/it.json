@@ -38,6 +38,8 @@
     "noWordHint": "Indica una parola in un'altra app e premi {{shortcut}}, oppure scrivine una qui.",
     "definition": "Definizione",
     "translation": "Traduzione",
+    "phraseHeading": "Frase",
+    "original": "Testo originale",
     "synonyms": "Sinonimi",
     "antonyms": "Contrari",
     "attribution": "Dati da {{sources}}",

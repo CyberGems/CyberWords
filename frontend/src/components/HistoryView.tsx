@@ -24,6 +24,23 @@ function relativeTime(seconds: number, language: string): string {
   return formatter.format(-Math.round(delta / 86400), 'day');
 }
 
+/** Characters of an entry the delete confirmation shows at most. */
+const CONFIRM_LABEL_CHARS = 60;
+
+/**
+ * Shortens an entry for the delete confirmation. A sentence of a few hundred
+ * characters would fill the dialog on its own; its first words identify it.
+ * Cut by code points so a surrogate pair is never split in half.
+ */
+function entryLabel(word: string): string {
+  const chars = Array.from(word.trim());
+  if (chars.length <= CONFIRM_LABEL_CHARS) return chars.join('');
+  return `${chars
+    .slice(0, CONFIRM_LABEL_CHARS - 1)
+    .join('')
+    .trimEnd()}…`;
+}
+
 /**
  * Compact history list, mirroring the density of CyberPaste's Compact mode:
  * one line per lookup with the word prominent and the translation muted.
@@ -232,7 +249,7 @@ export function HistoryView({ onSelect }: HistoryViewProps) {
 
       {confirmingDelete && (
         <ConfirmDialog
-          message={t('history.deleteConfirm', { word: confirmingDelete.word })}
+          message={t('history.deleteConfirm', { word: entryLabel(confirmingDelete.word) })}
           confirmLabel={t('history.deleteRow')}
           cancelLabel={t('common.cancel')}
           danger
