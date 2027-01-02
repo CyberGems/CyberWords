@@ -26,6 +26,7 @@ pub fn resolve_link(target: &str) -> Option<&'static str> {
         "app:cybermanager" => Some("https://cybergems.org/apps/cybermanager/"),
         "app:cybernotes" => Some("https://cybergems.org/apps/cybernotes/"),
         "app:cyberpaste" => Some("https://cybergems.org/apps/cyberpaste/"),
+        "app:cyberpdf" => Some("https://cybergems.org/apps/cyberpdf/"),
         "app:cybersnap" => Some("https://cybergems.org/apps/cybersnap/"),
         "app:cybertray" => Some("https://cybergems.org/apps/cybertray/"),
         "app:cyberviewer" => Some("https://cybergems.org/apps/cyberviewer/"),
@@ -52,13 +53,14 @@ pub fn is_portable_build() -> bool {
 mod tests {
     use super::resolve_link;
 
-    const SUITE_APPS: [&str; 10] = [
+    const SUITE_APPS: [&str; 11] = [
         "cyberclock",
         "cyberfeeds",
         "cyberlauncher",
         "cybermanager",
         "cybernotes",
         "cyberpaste",
+        "cyberpdf",
         "cybersnap",
         "cybertray",
         "cyberviewer",
@@ -83,6 +85,7 @@ mod tests {
             "app:cybermanager",
             "app:cybernotes",
             "app:cyberpaste",
+            "app:cyberpdf",
             "app:cybersnap",
             "app:cybertray",
             "app:cyberviewer",
