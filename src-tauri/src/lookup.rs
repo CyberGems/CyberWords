@@ -34,9 +34,10 @@ pub struct LookupService {
 ///
 /// A word needs a fraction of this. The limit exists for sentences: the
 /// translation travels in a GET URL, the fallback translator documents a
-/// 500-byte ceiling per request, and the online voice refuses more than 200
-/// characters (longer text then falls back to the system voice). The selection
-/// capture in `capture` cuts a longer selection down to the same line.
+/// 500-byte ceiling per request, and the online voice accepts up to 200
+/// characters per request (the pronunciation module splits longer text into
+/// chunks). The selection capture in `capture` cuts a longer selection down to
+/// the same line.
 pub(crate) const MAX_QUERY_CHARS: usize = 500;
 
 /// Most words a text may have and still be asked to a dictionary.

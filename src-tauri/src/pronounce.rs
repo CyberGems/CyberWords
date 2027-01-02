@@ -25,6 +25,19 @@ use crate::error::{AppError, Result};
 /// Largest audio payload accepted from the online endpoint.
 const MAX_AUDIO_BYTES: usize = 5 * 1024 * 1024;
 
+/// Characters the online voice accepts in one request.
+///
+/// Measured against the endpoint: 199 characters answer with an MP3 and 201
+/// answer with HTTP 400. Anything longer is split by `split_for_speech` and
+/// the chunks are spoken one after another.
+const ONLINE_VOICE_MAX_CHARS: usize = 200;
+
+/// Sentence-ending marks used to split a spoken text, Western and CJK alike.
+const SENTENCE_ENDS: [char; 7] = ['.', '!', '?', '。', '！', '？', '…'];
+
+/// Punctuation that may close a sentence right after its end.
+const SENTENCE_CLOSERS: [char; 4] = ['"', '\u{201D}', ')', ']'];
+
 /// Which route produced the audio, so the UI can be honest about quality.
 #[derive(Debug, Clone, Copy, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -41,16 +54,90 @@ pub struct Pronunciation {
     pub language: String,
 }
 
+/// Split `text` into pieces the online voice accepts in one request.
+///
+/// The endpoint stops at 200 characters (verified: 199 answer with audio, 201
+/// with HTTP 400). A longer text is cut after the last sentence end that fits
+/// the second half of the limit, then at the last word boundary there, and only
+/// then in the middle of a word for a script written without spaces. Runs of
+/// whitespace collapse to one space, so joining the chunks with a space
+/// reproduces the normalised text.
+fn split_for_speech(text: &str, limit: usize) -> Vec<String> {
+    let normalized = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut remaining: Vec<char> = normalized.chars().collect();
+    let mut chunks = Vec::new();
+    while !remaining.is_empty() {
+        if remaining.len() <= limit {
+            chunks.push(remaining.iter().collect::<String>());
+            break;
+        }
+        let head = &remaining[..limit];
+        let floor = limit / 2;
+
+        // Last sentence end in the second half, with any closing quote.
+        if let Some(end) = (floor..head.len())
+            .rev()
+            .find(|&index| SENTENCE_ENDS.contains(&head[index]))
+        {
+            let mut cut = end + 1;
+            while cut < head.len() && SENTENCE_CLOSERS.contains(&head[cut]) {
+                cut += 1;
+            }
+            chunks.push(head[..cut].iter().collect());
+            remaining.drain(..cut);
+            while remaining.first().is_some_and(|c| c.is_whitespace()) {
+                remaining.remove(0);
+            }
+            continue;
+        }
+
+        // Otherwise the last word boundary in the second half.
+        if let Some(space) = (floor..head.len())
+            .rev()
+            .find(|&index| head[index].is_whitespace())
+        {
+            chunks.push(head[..space].iter().collect());
+            remaining.drain(..=space);
+            continue;
+        }
+
+        // No boundary at all (a script written without spaces): hard cut.
+        chunks.push(head.iter().collect());
+        remaining.drain(..limit);
+    }
+    chunks
+}
+
 /// Fetch the MP3 for `text` in `language`.
 ///
 /// `client=tw-ob` is the identifier the web translator uses. It is not a
 /// documented API, so a failure here is expected sometimes and is handled by
 /// falling back to the system voice rather than surfacing an error.
+///
+/// Text longer than the endpoint's 200-character request limit is split at
+/// sentence or word boundaries and the chunks are concatenated into one MPEG
+/// stream, so a long phrase or sentence keeps the online voice.
 pub async fn fetch_audio(text: &str, language: &str) -> Result<Vec<u8>> {
     let text = text.trim();
     if text.is_empty() {
         return Err(AppError::Invalid("nothing to pronounce".into()));
     }
+
+    let mut audio = Vec::new();
+    for chunk in split_for_speech(text, ONLINE_VOICE_MAX_CHARS) {
+        let bytes = fetch_chunk(&chunk, language).await?;
+        if audio.len() + bytes.len() > MAX_AUDIO_BYTES {
+            return Err(AppError::Provider(format!(
+                "pronunciation: audio exceeds {MAX_AUDIO_BYTES} bytes"
+            )));
+        }
+        audio.extend(bytes);
+    }
+    Ok(audio)
+}
+
+/// Fetch one request's MP3. `text` must fit `ONLINE_VOICE_MAX_CHARS`.
+async fn fetch_chunk(text: &str, language: &str) -> Result<Vec<u8>> {
     let url = format!(
         "https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl={}&q={}",
         crate::providers::urlencoding(language),
@@ -247,5 +334,57 @@ mod tests {
         assert!(!looks_like_audio(&html));
         assert!(!looks_like_audio(&[0xFF, 0xF3, 0x84]));
         assert!(!looks_like_audio(&[]));
+    }
+
+    #[test]
+    fn a_short_text_is_one_chunk() {
+        assert_eq!(split_for_speech("Hello world", 200), vec!["Hello world"]);
+        assert_eq!(split_for_speech("   ", 200), Vec::<String>::new());
+        assert_eq!(split_for_speech("", 200), Vec::<String>::new());
+        // Runs of whitespace collapse, so every chunk is clean single-line text.
+        assert_eq!(split_for_speech("  hello \n\t world ", 200), vec!["hello world"]);
+    }
+
+    /// A long text is cut after a full sentence when one ends in the second
+    /// half of the limit, and a closing quote stays with its sentence.
+    #[test]
+    fn a_long_text_is_cut_after_a_sentence() {
+        let sentence = "The quick brown fox jumps over the lazy dog near the river bank and keeps running across the meadow until the sun sets down.";
+        let text = format!("{sentence} {sentence}");
+        let chunks = split_for_speech(&text, 200);
+        assert_eq!(chunks, vec![sentence.to_string(), sentence.to_string()]);
+
+        let quoted = "He said \"Hello.\" More text after.";
+        let chunks = split_for_speech(quoted, 18);
+        assert_eq!(chunks, vec!["He said \"Hello.\"".to_string(), "More text after.".to_string()]);
+    }
+
+    /// A sentence longer than the limit is cut at a word boundary, never in the
+    /// middle of a word, and no chunk exceeds the limit.
+    #[test]
+    fn a_long_sentence_is_cut_at_a_word_boundary() {
+        let text = "word ".repeat(100);
+        let normalized = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let chunks = split_for_speech(&text, 200);
+        assert!(chunks.len() >= 2);
+        for chunk in &chunks {
+            assert!(chunk.chars().count() <= 200, "chunk too long: {}", chunk.chars().count());
+            assert_eq!(chunk.trim(), chunk.as_str(), "chunk carries edge whitespace: {chunk:?}");
+        }
+        assert_eq!(chunks.join(" "), normalized);
+    }
+
+    /// A script written without spaces has no word boundary to cut at, so the
+    /// cut falls at the character limit (or a sentence mark when there is one)
+    /// and nothing is lost.
+    #[test]
+    fn a_text_without_spaces_is_cut_at_the_character_limit() {
+        let text = "今日はいい天気ですね。散歩に行きましょう。".repeat(4);
+        let chunks = split_for_speech(&text, 20);
+        assert!(chunks.len() > 1);
+        for chunk in &chunks {
+            assert!(chunk.chars().count() <= 20, "chunk too long: {}", chunk.chars().count());
+        }
+        assert_eq!(chunks.concat(), text);
     }
 }
