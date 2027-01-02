@@ -7,7 +7,7 @@
   "license": "GPL-3.0-only",
   "scripts": {
     "predev": "node scripts/stop-dev-instance.mjs",
-    "dev": "vite --force",
+    "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
