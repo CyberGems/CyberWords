@@ -24,7 +24,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const scriptRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// C:\CyberGems is a junction to E:\CyberGems. Use the real path for the binary
+// so a dev instance started from either side is recognized as this checkout.
+const root = fs.realpathSync(scriptRoot);
 const devBinary = path.join(root, 'src-tauri', 'target', 'debug', 'CyberWords.exe');
 
 /** The dev server port, read from the Vite config so the two cannot drift. */
@@ -46,9 +49,14 @@ function powershell(script) {
   }
 }
 
-/** Normalizes a Windows path for comparison: forward slashes, lower case. */
+/** Normalizes a Windows path for comparison: real target, back slashes, lower case. */
 function normalizePath(value) {
-  return (value ?? '').replaceAll('/', '\\').toLowerCase();
+  const raw = (value ?? '').replaceAll('/', '\\');
+  try {
+    return fs.realpathSync.native(raw).replaceAll('/', '\\').toLowerCase();
+  } catch {
+    return raw.toLowerCase();
+  }
 }
 
 /**
@@ -111,10 +119,20 @@ const app = stopOwned(appProcesses(), (entry) => normalizePath(entry.exe) === wa
 const port = devPort();
 let freedPort = null;
 if (port) {
-  const ourRoot = normalizePath(root);
-  freedPort = stopOwned(portOwners(port), (entry) =>
-    (entry.cmd ?? '').toLowerCase().includes(ourRoot)
-  );
+  // Node realpaths the entry script, so `root` alone loses the C:\ alias the
+  // user launched from. Add the invocation folder when it is this checkout.
+  const ourRoots = new Set([
+    scriptRoot.replaceAll('/', '\\').toLowerCase(),
+    normalizePath(root),
+  ]);
+  const cwd = process.cwd();
+  if (normalizePath(cwd) === normalizePath(root)) {
+    ourRoots.add(cwd.replaceAll('/', '\\').toLowerCase());
+  }
+  freedPort = stopOwned(portOwners(port), (entry) => {
+    const cmd = (entry.cmd ?? '').replaceAll('/', '\\').toLowerCase();
+    return [...ourRoots].some((rootPath) => cmd.includes(rootPath));
+  });
 }
 
 if (app.stopped > 0) {
