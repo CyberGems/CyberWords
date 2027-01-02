@@ -158,8 +158,8 @@ test('About view and welcome-guide placement stay wired', () => {
   }
   assert.equal(
     suiteManifest.apps.length,
-    10,
-    `suite.json should list 10 apps, found ${suiteManifest.apps.length}`
+    11,
+    `suite.json should list 11 apps, found ${suiteManifest.apps.length}`
   );
   assert.ok(
     !suiteManifest.apps.some((app) => app.slug === 'cyberwords'),

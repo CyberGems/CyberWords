@@ -1597,11 +1597,11 @@ check('About view is wired with adaptive branding and allowlisted links', () => 
   );
   const manifestApps = suiteManifest.apps ?? [];
   assert(
-    manifestApps.length === 10 && suiteManifest.count === manifestApps.length,
-    'suite.json does not declare its 10 apps consistently'
+    manifestApps.length === 11 && suiteManifest.count === manifestApps.length,
+    'suite.json does not declare its 11 apps consistently'
   );
   const slugs = manifestApps.map((app) => app.slug);
-  assert(slugs.length === 10, `expected 10 suite apps, found ${slugs.length}`);
+  assert(slugs.length === 11, `expected 11 suite apps, found ${slugs.length}`);
   assert(
     JSON.stringify(slugs) === JSON.stringify(manifestApps.map((app) => app.slug)),
     'suiteApps.ts slugs drifted from suite.json'

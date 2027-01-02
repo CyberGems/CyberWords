@@ -22,8 +22,8 @@ import type { Settings } from '../types';
 import { BrandIcon, BrandWordmark } from './BrandIcon';
 import { Tooltip } from './Tooltip';
 
-/** The five featured apps in the suite strip, kept in a stable order. */
-const SUITE_STRIP = SUITE_APPS.slice(0, 5);
+/** Every sister app in the suite strip, kept in canonical order. */
+const SUITE_STRIP = SUITE_APPS;
 
 interface AboutViewProps {
   settings: Settings;
