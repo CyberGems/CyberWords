@@ -1289,6 +1289,19 @@ check('the dev script only stops this checkout', () => {
     script.includes('another project'),
     'the dev script does not report a foreign process on the dev port',
   );
+
+  // C:\CyberGems is a junction to E:\CyberGems. Vite realpaths module ids, so
+  // keeping the raw root or cwd makes it deny its own files (raw TSX) or crash
+  // its dependency optimizer; both must resolve to the real path.
+  const viteConfig = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8');
+  assert(
+    viteConfig.includes('realpathSync') && viteConfig.includes('process.chdir'),
+    'the Vite config does not resolve the junction to the real root',
+  );
+  assert(
+    script.includes('realpathSync'),
+    'the dev script compares paths across the junction without resolving them',
+  );
 });
 
 check('the tray menu is the panel view, not a native menu', () => {
