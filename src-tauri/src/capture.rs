@@ -271,10 +271,7 @@ mod win {
         let point = UiaPoint::new(x, y);
         let element = automation.element_from_point(point).ok()?;
         let pattern = text_pattern_at(&automation, &element)?;
-        let range = pattern.get_range_from_point(point).ok()?;
-        range.expand_to_enclosing_unit(TextUnit::Word).ok()?;
-        let text = range.get_text(-1).ok()?;
-        let word = one_word(&text)?;
+        let word = word_under_point(&pattern, x, y)?;
         Some(Capture {
             word,
             source: CaptureSource::Uia,
@@ -286,8 +283,22 @@ mod win {
         })
     }
 
-    /// The text pattern that governs `element`, walking up the control view
-    /// when the element itself exposes none.
+    /// How far above the element the text pattern may live.
+    ///
+    /// Firefox reports a link as a `Hyperlink` that exposes no text pattern;
+    /// the document's pattern is the nearest ancestor, and the depth depends on
+    /// how the page nests its elements. Measured on real Firefox windows: a
+    /// link on the add-ons site sat nine control-view levels below it, and a
+    /// YouTube title sits under the site's own custom elements as well. Eight
+    /// was too low for both.
+    const TEXT_PATTERN_ANCESTOR_LIMIT: usize = 32;
+
+    /// The pointer may land in the gap between two words, a few pixels outside
+    /// the rectangle of the word it expands to. That word is still the answer.
+    const WORD_RECT_TOLERANCE_PX: f64 = 8.0;
+
+    /// The selection that governs `element`, walking up the control view when
+    /// the element itself exposes none.
     ///
     /// A link is the common case: the pointer lands on a `Hyperlink`, which
     /// carries no pattern of its own, while the document above it does. The
@@ -300,7 +311,7 @@ mod win {
         }
         let walker = automation.get_control_view_walker().ok()?;
         let mut node = element.clone();
-        for _ in 0..8 {
+        for _ in 0..TEXT_PATTERN_ANCESTOR_LIMIT {
             let Ok(parent) = walker.get_parent(&node) else {
                 return None;
             };
@@ -310,6 +321,126 @@ mod win {
             node = parent;
         }
         None
+    }
+
+    /// One screen rectangle of a text range: `left, top, width, height`.
+    type RangeRect = (f64, f64, f64, f64);
+
+    /// The word read at one point, with the range's rectangles when the
+    /// provider reports any.
+    type WordAtPoint = (String, Option<Vec<RangeRect>>);
+
+    /// The word at `x,y`, expanding the range the pattern reports at the point.
+    fn word_at_point(pattern: &UITextPattern, point: UiaPoint) -> Option<WordAtPoint> {
+        let range = pattern.get_range_from_point(point).ok()?;
+        range.expand_to_enclosing_unit(TextUnit::Word).ok()?;
+        let text = range.get_text(-1).ok()?;
+        let rects = range_rects(&range);
+        Some((text, rects))
+    }
+
+    /// The word under the pointer, with a workaround for Firefox's high-DPI
+    /// range lookup.
+    ///
+    /// Software renders `RangeFromPoint` with the point scaled by the screen's
+    /// DPI factor (measured on Firefox 162 at 125 %: passing the physical screen
+    /// point returned the last word of the document instead of the word under
+    /// the pointer, while the point multiplied by 1.25 returned the right
+    /// word). The range is accepted only when one of its rectangles lands at
+    /// the pointer, so a provider that follows the specification (Chromium,
+    /// Edge, WebView2) keeps using the physical point untouched, and the
+    /// scaled point is tried only when the first answer is somewhere else.
+    fn word_under_point(pattern: &UITextPattern, x: i32, y: i32) -> Option<String> {
+        let (text, rects) = word_at_point(pattern, UiaPoint::new(x, y))?;
+        if rects
+            .as_deref()
+            .is_none_or(|rects| rects_near_point(rects, x, y))
+        {
+            return one_word(&text);
+        }
+
+        // The range is not at the pointer: retry with the point compensated
+        // for the window's DPI scale, and accept it only if its rectangle
+        // covers the real pointer position.
+        let scale = dpi_scale_at(x, y);
+        if (scale - 1.0).abs() > 0.001 {
+            let scaled = UiaPoint::new(
+                (f64::from(x) * scale).round() as i32,
+                (f64::from(y) * scale).round() as i32,
+            );
+            if let Some((scaled_text, scaled_rects)) = word_at_point(pattern, scaled) {
+                if scaled_rects
+                    .as_deref()
+                    .is_some_and(|rects| rects_near_point(rects, x, y))
+                {
+                    if let Some(word) = one_word(&scaled_text) {
+                        return Some(word);
+                    }
+                }
+            }
+        }
+        one_word(&text)
+    }
+
+    /// Whether any rectangle covers the pointer, with a small tolerance for a
+    /// click in the gap between two words. Rectangles are `[left, top, width,
+    /// height]` in the provider's screen coordinates.
+    pub(super) fn rects_near_point(rects: &[(f64, f64, f64, f64)], x: i32, y: i32) -> bool {
+        let (px, py) = (f64::from(x), f64::from(y));
+        rects.iter().any(|&(left, top, width, height)| {
+            px >= left - WORD_RECT_TOLERANCE_PX
+                && px <= left + width + WORD_RECT_TOLERANCE_PX
+                && py >= top - WORD_RECT_TOLERANCE_PX
+                && py <= top + height + WORD_RECT_TOLERANCE_PX
+        })
+    }
+
+    /// The screen rectangles of a text range. The provider allocates a
+    /// `SAFEARRAY` of doubles (`left, top, width, height` per rectangle); it is
+    /// released here. `None` when the provider reports none.
+    fn range_rects(range: &uiautomation::patterns::UITextRange) -> Option<Vec<RangeRect>> {
+        unsafe {
+            let array = range.as_ref().GetBoundingRectangles().ok()?;
+            if array.is_null() {
+                return None;
+            }
+            let count = (*array).rgsabound[0].cElements as usize;
+            let data = (*array).pvData as *const f64;
+            let mut rects = Vec::with_capacity(count / 4);
+            for index in 0..count / 4 {
+                let base = index * 4;
+                rects.push((
+                    *data.add(base),
+                    *data.add(base + 1),
+                    *data.add(base + 2),
+                    *data.add(base + 3),
+                ));
+            }
+            let _ = windows::Win32::System::Ole::SafeArrayDestroy(array);
+            if rects.is_empty() {
+                None
+            } else {
+                Some(rects)
+            }
+        }
+    }
+
+    /// Screen scale factor of the window under the pointer (1.0 at 100 %).
+    fn dpi_scale_at(x: i32, y: i32) -> f64 {
+        use windows::Win32::UI::HiDpi::GetDpiForWindow;
+
+        unsafe {
+            let hwnd = WindowFromPoint(POINT { x, y });
+            if hwnd.0.is_null() {
+                return 1.0;
+            }
+            let dpi = GetDpiForWindow(hwnd);
+            if dpi == 0 {
+                1.0
+            } else {
+                f64::from(dpi) / 96.0
+            }
+        }
     }
 
     /// Decode the line copied by `EM_GETLINE`.
@@ -1038,6 +1169,27 @@ mod tests {
             win::getline_text(&[b'T' as u16, b'h' as u16, b'e' as u16], 3),
             "The"
         );
+    }
+
+    /// The UIA word range is accepted only when a rectangle of it holds the
+    /// pointer, with a small tolerance for a click in the gap between words.
+    /// Firefox's high-DPI range lookup returns a word at the end of the
+    /// document instead, far from the pointer.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_word_rectangle_must_hold_the_pointer() {
+        use super::win::rects_near_point;
+
+        let word = (170.0, 397.0, 52.0, 20.0);
+        assert!(rects_near_point(&[word], 198, 406), "a point inside the word");
+        // A click in the gap just after the word is still that word.
+        assert!(rects_near_point(&[word], 228, 406), "a point in the next gap");
+        // The bogus end-of-document word sits far from the pointer.
+        assert!(!rects_near_point(&[word], 263, 406), "a word far along the line");
+        assert!(!rects_near_point(&[word], 198, 300), "a word on another line");
+        // A wrapped word reports one rectangle per line; any of them counts.
+        let second = (300.0, 500.0, 40.0, 20.0);
+        assert!(rects_near_point(&[word, second], 310, 505));
     }
 
     /// A classic Win32 edit control on this thread holding `text`, the same
