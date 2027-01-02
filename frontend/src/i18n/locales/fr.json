@@ -252,7 +252,6 @@
     "settings": "Paramètres…",
     "history": "Historique…",
     "updateAvailable": "Mettre à jour vers v{{version}}",
-    "checkUpdates": "Rechercher des mises à jour…",
     "quit": "Quitter CyberWords",
     "close": "Fermer le menu",
     "suite": {

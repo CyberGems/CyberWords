@@ -251,7 +251,6 @@
     "settings": "Settings…",
     "history": "History…",
     "updateAvailable": "Update to v{{version}}",
-    "checkUpdates": "Check for updates…",
     "quit": "Quit CyberWords",
     "close": "Close menu",
     "suite": {

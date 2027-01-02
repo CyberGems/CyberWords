@@ -698,9 +698,11 @@ export function TrayMenuView({
 
               <div className="divider" />
 
-              {/* The two stateful rows. Their trailing mark or description is
-                the point of the row: it answers "why is this panel still here"
-                without opening Settings. */}
+              {/* The stateful rows. A trailing mark or description is the point
+                  of a row like this: it answers "why is this panel still here"
+                  without opening Settings. The update row only exists once a
+                  new version is waiting; checking on demand lives in Help, and
+                  a second "Check for updates" here repeated it. */}
               <MenuRow
                 icon={pinned ? <Pin size={14} /> : <PinOff size={14} />}
                 label={pinned ? t('trayMenu.unpinAction') : t('trayMenu.pinAction')}
@@ -710,17 +712,11 @@ export function TrayMenuView({
                 hotkey={TITLEBAR_HOTKEYS.pin}
                 onClick={onTogglePin}
               />
-              {state?.update_version ? (
+              {state?.update_version && (
                 <MenuRow
                   icon={<Download size={14} />}
                   label={t('trayMenu.updateAvailable', { version: state.update_version })}
                   active
-                  onClick={() => onNavigate('update')}
-                />
-              ) : (
-                <MenuRow
-                  icon={<RefreshCw size={14} />}
-                  label={t('trayMenu.checkUpdates')}
                   onClick={() => onNavigate('update')}
                 />
               )}

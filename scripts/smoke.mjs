@@ -1627,6 +1627,21 @@ check('settings search is wired into the settings view', () => {
   assert(app.includes('[data-shortcut-recorder]'), 'App does not yield keys to the shortcut recorder');
 });
 
+// -- tray card update entry ------------------------------------------------
+// "Check for updates" lives in Help. A second copy in the card repeated the
+// same action two rows apart; the card keeps only the row that announces a
+// version that is waiting to install, and the header notice for the same.
+check('the tray card does not repeat the update check', () => {
+  const view = fs.readFileSync(path.join(root, 'frontend/src/components/TrayMenuView.tsx'), 'utf8');
+  assert(view.includes("t('help.checkUpdates')"), 'Help lost its update entry');
+  assert(!view.includes('trayMenu.checkUpdates'), 'the tray card repeats the update check from Help');
+  assert(
+    /state\?\.update_version && \([\s\S]{0,400}?trayMenu\.updateAvailable/.test(view) &&
+      view.includes('className="tray-card-update"'),
+    'the tray card no longer announces a waiting update'
+  );
+});
+
 // -- About view ---------------------------------------------------------
 check('About view is wired with adaptive branding and allowlisted links', () => {
   const aboutView = fs.readFileSync(

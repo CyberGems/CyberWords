@@ -180,7 +180,7 @@ You can verify the file independently: compare its SHA-256 with the release, sca
 
 ## 🧭 Using the App
 
-CyberWords starts in the system tray; no main window opens on launch. Left-clicking the tray icon opens the search panel directly, and right-clicking opens the themed tray card with search, history, settings, Help and CyberGems suite flyouts, a pin toggle, the update entry and an About header. The CyberGems suite flyout can be hidden in Settings → About. The tray tooltip shows the lookup shortcut, and the first-run pin tip opens in its own passive window without taking focus.
+CyberWords starts in the system tray; no main window opens on launch. Left-clicking the tray icon opens the search panel directly, and right-clicking opens the themed tray card with search, history, settings, Help and CyberGems suite flyouts, a pin toggle, a row and a header notice when a new version is waiting (checking on demand lives in Help) and an About header. The CyberGems suite flyout can be hidden in Settings → About. The tray tooltip shows the lookup shortcut, and the first-run pin tip opens in its own passive window without taking focus.
 
 1. Point at a word in the app you are reading and press `Alt+Shift+D` to open the panel beside the pointer. Select a phrase or a sentence first and the same shortcut translates the selection, up to 500 characters.
 2. Type a word or a phrase in the panel's search field when capture is not available, and choose the target language there.
