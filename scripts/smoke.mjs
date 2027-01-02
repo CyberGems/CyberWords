@@ -139,6 +139,30 @@ check('UIA word capture handles deep pages and Firefox high-DPI ranges', () => {
   assert(source.includes('SafeArrayDestroy'), 'the bounding rectangle array is never released');
 });
 
+// WorkBuddy's chat column has a broken RangeFromPoint and block rectangles
+// that do not map to line units; its Text elements still carry their message
+// text, so FindText plus word ranges locates the clicked word, while broken
+// document-only hit tests keep the line fallback and the cold-tree search.
+check('UIA capture falls back when RangeFromPoint is broken or the tree is cold', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
+  assert(
+    source.includes('word_range_in_element') && source.includes('.find_text('),
+    'the element-text FindText fallback is missing'
+  );
+  assert(
+    source.includes('word_range_in_document_at_point'),
+    'the document line fallback is missing'
+  );
+  assert(
+    source.includes('text_pattern_for_point') && source.includes('text_pattern_in_subtree'),
+    'the cold-tree descendant text pattern lookup is missing'
+  );
+  assert(
+    source.includes('rects_intersect_element'),
+    'a repeated element text is accepted without overlapping its rectangle'
+  );
+});
+
 // -- selection capture ----------------------------------------------------
 // Selecting a phrase and pressing the lookup hotkey is the sentence gesture.
 // The selection wins over the word under the pointer, but only a selection of

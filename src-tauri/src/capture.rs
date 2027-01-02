@@ -253,7 +253,9 @@ mod win {
     use std::time::{Duration, Instant};
 
     use uiautomation::patterns::UITextPattern;
-    use uiautomation::types::{Point as UiaPoint, TextUnit};
+    use uiautomation::types::{
+        ControlType, Point as UiaPoint, TextPatternRangeEndpoint, TextUnit,
+    };
     use uiautomation::{UIAutomation, UIElement};
     use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND, LPARAM, POINT, WPARAM};
     use windows::Win32::Graphics::Gdi::ScreenToClient;
@@ -286,9 +288,15 @@ mod win {
         let point = UiaPoint::new(x, y);
         let element = automation.element_from_point(point).ok()?;
         let pattern = text_pattern_for_point(&automation, &element)?;
-        let word = word_under_point(&pattern, x, y).or_else(|| {
-            word_range_in_document_at_point(&pattern, x, y).and_then(|(text, _)| one_word(&text))
-        })?;
+        let word = word_under_point(&pattern, x, y)
+            .or_else(|| {
+                word_range_in_element(&pattern, &element, x, y)
+                    .and_then(|(text, _)| one_word(&text))
+            })
+            .or_else(|| {
+                word_range_in_document_at_point(&pattern, x, y)
+                    .and_then(|(text, _)| one_word(&text))
+            })?;
         Some(Capture {
             word,
             source: CaptureSource::Uia,
@@ -459,8 +467,147 @@ mod win {
         None
     }
 
-    /// Upper bound on words walked inside one line while locating a point.
+    /// Longest element name (in characters) used to locate a paragraph by text.
+    const FALLBACK_NAME_MAX_CHARS: usize = 2048;
+
+    /// How many occurrences of the same paragraph text may be tried.
+    const FALLBACK_MAX_OCCURRENCES: usize = 4;
+
+    /// Upper bound on words walked inside one element while locating a point.
     const FALLBACK_MAX_WORDS: usize = 120;
+
+    /// Collapse runs of whitespace so an accessible name and the document
+    /// text compare equal even when one uses line breaks or double spaces.
+    fn normalized_spaces(text: &str) -> String {
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// Locate the word that contains `(x,y)` inside the element under the
+    /// pointer without relying on `RangeFromPoint`.
+    ///
+    /// WorkBuddy's chat column exposes each message as a `Text` element whose
+    /// `Name` is the message text. Its `RangeFromPoint` is broken and its
+    /// document rectangles group whole paragraphs, so the line fallback below
+    /// cannot map the pointer to a line there. `FindText` still finds the
+    /// element's own text in the document, and walking that range by word
+    /// supplies the rectangles that identify the clicked word.
+    pub(super) fn word_range_in_element(
+        pattern: &UITextPattern,
+        element: &UIElement,
+        x: i32,
+        y: i32,
+    ) -> Option<(String, uiautomation::patterns::UITextRange)> {
+        if let Ok(control) = element.get_control_type() {
+            if matches!(
+                control,
+                ControlType::Document | ControlType::Pane | ControlType::Window
+            ) {
+                return None;
+            }
+        }
+        let name = element.get_name().ok()?;
+        if name.trim().is_empty() || name.chars().count() > FALLBACK_NAME_MAX_CHARS {
+            return None;
+        }
+        let wanted = normalized_spaces(&name);
+        let element_rect = element.get_bounding_rectangle().ok();
+        let search = pattern.get_document_range().ok()?;
+        for attempt in 0..FALLBACK_MAX_OCCURRENCES {
+            let found = search.find_text(&name, false, false).ok()?;
+            let found_text = found.get_text(-1).unwrap_or_default();
+            // Chromium's FindText can return an unrelated non-empty range
+            // when the exact text is missing (truncated button labels). Only
+            // accept an occurrence whose text matches the element's name.
+            if normalized_spaces(&found_text) != wanted {
+                return None;
+            }
+            let range_boxes = range_rects(&found);
+            if let (Some(boxes), Some(rect)) = (range_boxes.as_deref(), element_rect.as_ref()) {
+                if !rects_intersect_element(boxes, rect) {
+                    // The same text exists elsewhere (another column, the
+                    // other side of a split view); continue after this match.
+                    if search
+                        .move_endpoint_by_range(
+                            TextPatternRangeEndpoint::Start,
+                            &found,
+                            TextPatternRangeEndpoint::End,
+                        )
+                        .is_err()
+                    {
+                        return None;
+                    }
+                    continue;
+                }
+            }
+            // Keep `search` after this occurrence before walking `found` in place.
+            let _ = search.move_endpoint_by_range(
+                TextPatternRangeEndpoint::Start,
+                &found,
+                TextPatternRangeEndpoint::End,
+            );
+            if let Some(result) = word_in_range_at_point(found, &name, x, y) {
+                return Some(result);
+            }
+            if attempt + 1 == FALLBACK_MAX_OCCURRENCES {
+                break;
+            }
+        }
+        None
+    }
+
+    /// Walk the words of a paragraph range and return the one whose rectangle
+    /// holds the pointer, together with the range positioned on that word.
+    fn word_in_range_at_point(
+        range: uiautomation::patterns::UITextRange,
+        name: &str,
+        x: i32,
+        y: i32,
+    ) -> Option<(String, uiautomation::patterns::UITextRange)> {
+        range.move_text(TextUnit::Word, 0).ok()?;
+        let limit = (name.chars().count() + 2).min(FALLBACK_MAX_WORDS * 2);
+        for _ in 0..limit {
+            let text = range.get_text(-1).ok()?;
+            let word_rects = range_rects(&range);
+            if let Some(rects) = word_rects.as_deref() {
+                if rects_near_point(rects, x, y) && one_word(&text).is_some() {
+                    return Some((text, range));
+                }
+                // Reading order inside a paragraph runs top to bottom; once
+                // the current word starts below the pointer, no later word
+                // can cover it.
+                if rects
+                    .iter()
+                    .all(|&(_, top, _, _)| top > f64::from(y) + WORD_RECT_TOLERANCE_PX)
+                {
+                    break;
+                }
+            }
+            if range.move_text(TextUnit::Word, 1).ok()? == 0 {
+                break;
+            }
+        }
+        None
+    }
+
+    /// Whether any rectangle overlaps the element's bounding rectangle.
+    pub(super) fn rects_intersect_element(
+        rects: &[RangeRect],
+        rect: &uiautomation::types::Rect,
+    ) -> bool {
+        let element_left = f64::from(rect.get_left());
+        let element_top = f64::from(rect.get_top());
+        let element_right = f64::from(rect.get_right());
+        let element_bottom = f64::from(rect.get_bottom());
+        rects.iter().any(|&(left, top, width, height)| {
+            left < element_right
+                && left + width > element_left
+                && top < element_bottom
+                && top + height > element_top
+        })
+    }
+
+    /// Upper bound on words walked inside one line while locating a point.
+    const FALLBACK_MAX_WORDS_PER_LINE: usize = 120;
 
     /// Maximum number of line-index corrections when a provider's line
     /// rectangles and line units do not start at the same offset.
@@ -594,7 +741,7 @@ mod win {
         y: i32,
     ) -> Option<(String, uiautomation::patterns::UITextRange)> {
         range.move_text(TextUnit::Word, 0).ok()?;
-        for _ in 0..FALLBACK_MAX_WORDS {
+        for _ in 0..FALLBACK_MAX_WORDS_PER_LINE {
             let text = range.get_text(-1).ok()?;
             let word_rects = range_rects(&range);
             if let Some(rects) = word_rects.as_deref() {
@@ -1511,9 +1658,11 @@ fn select_uia_word_at(x: i32, y: i32) -> bool {
         }
     }
     // WorkBuddy and similar Chromium builds answer RangeFromPoint with an
-    // empty range; locate the same word through the document's line ranges
-    // so the highlight still lands on the captured word.
-    win::word_range_in_document_at_point(&pattern, x, y)
+    // empty range; try the hit element's own text first (the chat column),
+    // then locate the same word through the document's line ranges so the
+    // highlight still lands on the captured word.
+    win::word_range_in_element(&pattern, &element, x, y)
+        .or_else(|| win::word_range_in_document_at_point(&pattern, x, y))
         .is_some_and(|(_, range)| range.select().is_ok())
 }
 
@@ -1654,6 +1803,31 @@ mod tests {
             selected.ends_with("word") && !selected.ends_with(' '),
             "the cut is not at a word boundary: {selected}"
         );
+    }
+
+    /// A repeated paragraph string is only accepted when its range overlaps
+    /// the element under the pointer; the same text in another column must not
+    /// supply the word rectangles.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_fallback_paragraph_must_overlap_the_element() {
+        use super::win::rects_intersect_element;
+        use uiautomation::types::Rect;
+
+        let element = Rect::new(100, 200, 400, 260);
+        assert!(rects_intersect_element(&[(120.0, 210.0, 80.0, 20.0)], &element));
+        assert!(rects_intersect_element(
+            &[(50.0, 180.0, 70.0, 30.0)],
+            &element
+        ));
+        assert!(!rects_intersect_element(
+            &[(500.0, 210.0, 80.0, 20.0)],
+            &element
+        ));
+        assert!(!rects_intersect_element(
+            &[(120.0, 300.0, 80.0, 20.0)],
+            &element
+        ));
     }
 
     /// A line hint from the same row is chosen before a line in another
