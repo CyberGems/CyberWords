@@ -118,6 +118,27 @@ check('classic edit controls can be re-selected', () => {
   assert(/EM_SETSEL/.test(source), 'edit captures cannot select their own word');
 });
 
+// -- Firefox UIA capture ----------------------------------------------------
+// Firefox exposes the text pattern only on the document, so a link's pattern
+// sits many levels above it, and its RangeFromPoint rounds the point by the
+// screen's DPI factor (measured on Firefox 162 at 125 %: the physical point
+// returned the last word of the document). Both are what broke a modifier
+// click on a YouTube title.
+check('UIA word capture handles deep pages and Firefox high-DPI ranges', () => {
+  const source = fs.readFileSync(path.join(root, 'src-tauri/src/capture.rs'), 'utf8');
+  assert(
+    /const TEXT_PATTERN_ANCESTOR_LIMIT: usize = 32;/.test(source),
+    'the text pattern walk is too shallow for a Firefox link'
+  );
+  assert(source.includes('GetDpiForWindow'), 'the Firefox high-DPI range compensation is missing');
+  assert(
+    /rects_near_point\(rects, x, y\)|rects_near_point\(r, x, y\)/.test(source) &&
+      source.includes('fn rects_near_point('),
+    'a range is accepted without sitting at the pointer'
+  );
+  assert(source.includes('SafeArrayDestroy'), 'the bounding rectangle array is never released');
+});
+
 // -- selection capture ----------------------------------------------------
 // Selecting a phrase and pressing the lookup hotkey is the sentence gesture.
 // The selection wins over the word under the pointer, but only a selection of
