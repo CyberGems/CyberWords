@@ -1290,6 +1290,15 @@ check('the dev script only stops this checkout', () => {
     'the dev script does not report a foreign process on the dev port',
   );
 
+  // Vite invalidates its dependency cache from the lockfile and config hash
+  // already. Forcing re-optimization on every start wipes node_modules/.vite
+  // on each config-change restart, which raced the initial optimizer and left
+  // the dev server without a listener.
+  assert(
+    !/\bvite\b[^\n]*--force/.test(pkg.scripts.dev ?? ''),
+    'the dev script forces Vite dependency re-optimization on every start',
+  );
+
   // C:\CyberGems is a junction to E:\CyberGems. Vite realpaths module ids, so
   // keeping the raw root or cwd makes it deny its own files (raw TSX) or crash
   // its dependency optimizer; both must resolve to the real path.
